@@ -7,3 +7,16 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Project conventions
+
+Plan and decisions: `docs/plans/tender-evaluator/README.md` (one file per slice next to it). Work one slice at a time, one branch and one PR per slice. No CI, no GitHub Actions.
+
+- npm, Node 24, TypeScript strict, `@/*` → `src/*`. Next.js 16 App Router; Cache Components off (D13); pages that read the database call `await connection()`.
+- All cost, currency, scoring and date maths lives in `src/domain/calc/` (pure, imports only `decimal.js`; public surface `src/domain/calc/index.ts`). Never JS floats for money: `dec("…")` in code, Postgres `numeric` read as strings. Round only in `src/domain/calc/format.ts`.
+- FX rate = local units per 1 EUR; EUR = local / rate. Show the formula and rate beside every converted number; currency in every money column header.
+- Offer fields: keys and zod schemas in `src/domain/offer-fields.ts`. SQL NULL = "not stated". A field counts only when `confirmed` or `corrected` (`src/domain/offer-terms.ts`). Never fill from the benchmark.
+- Database: Drizzle schema per feature in `src/db/schema/`, migrations in `drizzle/` (`npm run db:generate`). App uses pooled `DATABASE_URL`; migrations and seed use `DATABASE_URL_UNPOOLED` (`src/db/target.ts`). Neon branches: `production` (demo data), `dev` (local), `test` (tests only; guarded).
+- Seed: `seed/` is the single source of the fictional data; idempotent upserts by fixed ids (`seed/ids.ts`); dates relative to the seed day. Sample tenders (`is_sample`) never count in reports, savings or the benchmark (D22).
+- Tests: `npm test` (Vitest unit + integration on the `test` branch), `npm run test:e2e` (Playwright demo path, no API key; browsers in `node_modules`). Never print secrets; name missing variables only.
+- No real company, agency, brand or person names; every page shows "Demo with fictional data".

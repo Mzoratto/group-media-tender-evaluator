@@ -40,6 +40,7 @@ Opening bids = round 1. Final bids = each participant's last round. Winner = low
 
 ## Validation rules
 
+- An auction recorded on a sample tender (D22) shows its savings on the auction page with a "Sample: not counted in reports" note; slice 11's report queries already exclude sample tenders.
 - Round n requires round n−1 recorded; a participant's bid in a round may not exceed their previous bid (reverse auction) unless a note is given; amounts > 0, 2 decimals; closing requires at least one round with two participants.
 - Closed auctions are read-only; every change audited.
 

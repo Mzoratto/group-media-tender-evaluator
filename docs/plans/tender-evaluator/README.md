@@ -54,7 +54,7 @@ flowchart LR
 ### Conventions
 
 - npm. Node 24. TypeScript strict. `@/*` maps to `src/*`.
-- Money and rates: `decimal.js` in code, Postgres `numeric` (drizzle `mode: "string"`) in the database. Never JS floats for money. Round only in formatters (`src/lib/format.ts`): money to 2 decimals, scores to 2, percentages to 1.
+- Money and rates: `decimal.js` in code, Postgres `numeric` (drizzle `mode: "string"`) in the database. Never JS floats for money. Round only in formatters (`src/domain/calc/format.ts`, shared by formula strings and the UI): money to 2 decimals, scores to 2, percentages to 1.
 - FX rate = local currency units per 1 EUR. `EUR = local / rate`. Conversions use unrounded local amounts.
 - Every money column header names its currency, e.g. "Total (EUR)", "Budget (local)" with the currency code in each cell.
 - `null` in an offer field value means "not stated". The UI shows "not stated"; calculations treat it as missing, never zero.
@@ -217,6 +217,7 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D19 | Quote check: exact substring after normalising whitespace, curly quotes and dashes; case-sensitive | assumption |
 | D20 | Seed upserts by fixed ids, re-anchors dates to the seed day, never touches rows it did not create | assumption |
 | D21 | Planted test cases (paraphrased quote → "unverified"; instruction line in offer text → no effect) live only in the separate "Sample: planted test cases" tender and its hand-written fixture, labelled as planted and never re-recorded. The four main offers contain no planted cases. Both are described in the project README (slice 13) | owner, item 3 |
+| D22 | `tenders.is_sample` marks the "Sample: planted test cases" tender. Sample tenders never count in the dashboard, reports, savings figures or the benchmark database, and their offers never feed the benchmark. Exclusions are built into slices 07 and 11; new tenders are never samples (slice 08) | owner, after PR #1 |
 
 ## Verification commands (every slice)
 
@@ -234,7 +235,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 
 | # | Slice | Status | PR |
 |---|---|---|---|
-| 01 | Seeded tender and cost normalisation | ☐ | |
+| 01 | Seeded tender and cost normalisation | ☑ | #2 |
 | 02 | Award scenarios, role switcher and audit log | ☐ | |
 | 03 | Offer comparison on seeded documents | ☐ | |
 | 04 | Contract and compliance flags | ☐ | |

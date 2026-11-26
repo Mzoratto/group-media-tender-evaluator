@@ -1,0 +1,32 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+export function TenderNav({ tenderId }: { tenderId: string }) {
+  const pathname = usePathname();
+  const base = `/tenders/${tenderId}`;
+  const items = [
+    { href: base, label: "Overview" },
+    { href: `${base}/costs`, label: "Costs" },
+  ];
+  return (
+    <nav aria-label="Tender" className="flex gap-1 border-b border-slate-200">
+      {items.map((item) => {
+        const active = pathname === item.href;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+              active ? "border-slate-900 text-slate-900" : "border-transparent text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

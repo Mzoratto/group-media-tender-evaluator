@@ -41,6 +41,7 @@ latestYearSample(records: BenchmarkRecord[]): { year: number; values: Decimal[] 
 
 ## Validation rules
 
+- Sample tenders (D22): `syncOfferFieldToBenchmark` does nothing for offers of a tender with `is_sample = true`; `listBenchmarks`, `getComparisonSample` and the reference CPM snapshot also filter out any record whose `source_offer_field_id` belongs to a sample tender (defence in depth). Integration test: confirming a field on the sample offer creates no record, and the benchmark list and medians are unchanged.
 - Comparisons only within the same metric, country and channel/role, in local currency (D18); commission % compared across the group.
 - A field corrected after feeding updates its record; a field returning to pending removes it.
 - The offer being compared is excluded from its own sample.
