@@ -237,7 +237,7 @@ export function countryCost(plan: CountryPlan, terms: OfferCountryTerms, factor:
   } else if (r.value.policy === "passed_back") {
     notes.push({ kind: "rebate_not_quantified", text: "Rebates passed back, but the amount is not quantified: nothing subtracted." });
   } else if (r.value.policy === "retained") {
-    notes.push({ kind: "rebate_retained", text: "Retained rebates: not subtracted (flagged)." });
+    notes.push({ kind: "rebate_retained", text: "Volume rebates are retained by the agency, so nothing is subtracted (flagged)." });
   } else if (r.value.policy === "undisclosed") {
     notes.push({ kind: "rebate_undisclosed", text: "Rebate handling undisclosed: nothing subtracted (flagged)." });
   }

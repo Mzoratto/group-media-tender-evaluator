@@ -62,7 +62,11 @@ correctField(input: { fieldId: string; value: unknown; reason: string }): Promis
 ## UI states
 
 - Comparison: empty state "No offers received yet"; per-cell states verified / unverified (amber, "quote not found in the document") / not stated (grey "not stated") / pending / confirmed / corrected (shows extracted → corrected, reason, who).
-- Detail: document text panel with location anchors; selecting a field scrolls to and highlights its passage.
+- Field review (`/tenders/[id]/offers/[offerId]`, D23): two columns. Left, every field of the offer as a list row with a status icon and text (verified, unverified, not stated, pending, confirmed, corrected, needs Legal review from slice 04), filterable to "needs a person". Right, the selected field: value, status pills, the verbatim source passage with its location, and the extraction label. Heading counts what is left: "Ombrevale Media Network · 9 of 46 fields need review".
+- Actions: **Confirm**, **Correct** (value + reason required), and from slice 04 **Needs Legal review**. After Confirm or Correct, selection moves to the next field that still needs a person. There is no bulk approve and no confidence-based approval: every field is confirmed by a named person.
+- Correcting a confirmed field returns it to `corrected` with the old and new value in the audit log; editing never silently keeps an earlier confirmation.
+- Document text panel (below the field on narrow screens, to the right on wide screens) with location anchors; selecting a field scrolls to and highlights its passage.
+- Status pills use one colour per meaning across the app: green verified/confirmed, amber pending/unverified, grey not stated, red needs Legal review. Every pill has text, never colour alone.
 - Action errors inline; pending submit disables the button.
 
 ## Tests

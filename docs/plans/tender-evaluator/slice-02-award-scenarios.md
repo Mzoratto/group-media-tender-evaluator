@@ -74,6 +74,7 @@ Rules:
 - Scenarios: scenario switch shared with costs (`?scenario=`). Incomplete scenario: total shows "Incomplete" and the missing countries. Ties: note. Coordination cost form shows inline errors; success toast-free (page re-renders with new totals and the audit row link).
 - Audit: empty state "No changes recorded yet"; pagination 50 rows.
 - Role switcher shows the current name and title in the header on every page.
+- Costs page "Group totals" strip (built in slice 01): add a best-mix card with its per-country winners and the saving versus the cheapest group-wide network (EUR and %), for the selected scenario. The strip keeps marking the cheapest single network.
 
 ## Tests
 

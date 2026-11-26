@@ -56,8 +56,8 @@ approveMemo(input: { tenderId: string; note?: string }): Promise<ActionResult>;
 
 ## UI states
 
-- Not approved (amber), approved (green, name and date), out of date (red, link to the approved snapshot and a diff summary of changed inputs).
-- Blockers list when approval is not possible.
+- Not approved (amber), approved (green, name and date), out of date (red, link to the approved snapshot and a diff summary of changed inputs). Copy for the out-of-date state: "Inputs changed after approval. The approved version is kept below; this version needs a new approval."
+- Approval panel (D23): stays visible but locked while blockers exist, and says exactly why: "Approval opens when every blocker is cleared. 2 open: 1 pending suggestion, 1 incomplete country in the proposed scenario." The approver is the current named user (role switcher), never a typed-in name.
 - Print: fits one A4 page at the seeded data size; long lists truncated with "+N more (see app)".
 
 ## Tests

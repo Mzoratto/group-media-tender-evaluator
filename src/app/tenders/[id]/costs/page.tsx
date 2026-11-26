@@ -5,6 +5,8 @@ import { CostCell } from "@/components/cost-cell";
 import { getCostInputs } from "@/db/queries/tenders";
 import {
   CHANNEL_LABELS,
+  CHANNELS,
+  cheapestFullCoverage,
   dec,
   formatCount,
   formatMoney,
@@ -15,6 +17,15 @@ import {
   scenarioFactor,
 } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
+import { COST_NOTE_LABELS } from "@/domain/labels";
+
+const CHANNEL_COLOURS = {
+  tv: "bg-indigo-500",
+  online_video: "bg-sky-500",
+  display: "bg-amber-500",
+  paid_social: "bg-emerald-500",
+  ooh: "bg-rose-500",
+} as const;
 
 const SCENARIOS = ["low", "expected", "high"] as const;
 type Scenario = (typeof SCENARIOS)[number];
@@ -30,10 +41,23 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
 
   const adjustPct = { low: tender.scenarioLowPct, expected: dec("0"), high: tender.scenarioHighPct };
   const factor = scenarioFactor(adjustPct[scenario]);
-  const costs = inputs.offers.map((offer) => ({ offer, costs: offerCosts(inputs.plans, inputs.fx, offer.input, factor) }));
+  const costs = inputs.offers.map((offer) => {
+    const c = offerCosts(inputs.plans, inputs.fx, offer.input, factor);
+    // Notes stated once per offer (column header), with how many of its countries they apply to.
+    const notes = new Map<string, number>();
+    for (const country of Object.values(c.byCountry)) {
+      for (const n of country.notes) notes.set(n.kind, (notes.get(n.kind) ?? 0) + 1);
+    }
+    return { offer, costs: c, notes };
+  });
+  const cheapestId = cheapestFullCoverage(
+    costs.map(({ offer, costs: c }) => ({ offerId: offer.offerId, countries: offer.input.countries, totalEur: c.group.totalEur })),
+    inputs.countries,
+  );
 
   const scenarioLabel = (s: Scenario): string =>
     s === "expected" ? "Expected" : `${s === "low" ? "Low" : "High"} (${adjustPct[s].isPositive() ? "+" : ""}${formatPct(adjustPct[s], 0)})`;
+  const scenarioName = scenario === "expected" ? "Expected scenario" : `${scenarioLabel(scenario).replace(" (", " scenario (")}`;
 
   return (
     <div className="space-y-8">
@@ -62,6 +86,53 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
         </p>
       </div>
 
+      <section aria-labelledby="group-totals-heading" className="space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="group-totals-heading" className="text-base font-semibold">
+            Group totals
+          </h3>
+          <p className="text-xs text-slate-600">
+            {scenarioName} · annual cost of each offer across the countries it covers, in EUR
+          </p>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {costs.map(({ offer, costs: c }) => {
+            const cheapest = offer.offerId === cheapestId;
+            const allCountries = offer.input.countries.length === inputs.countries.length;
+            return (
+              <li
+                key={offer.offerId}
+                className={`rounded-lg border bg-white p-4 ${cheapest ? "border-emerald-500 ring-1 ring-emerald-500" : "border-slate-200"}`}
+              >
+                <div className="text-sm font-medium">{offer.agencyName}</div>
+                <div className="text-xs text-slate-500">
+                  {allCountries
+                    ? `All ${inputs.countries.length} countries`
+                    : `${offer.input.countries.map(countryName).join(", ")} only`}
+                </div>
+                <div className="mt-2 text-lg font-semibold tabular-nums">
+                  {c.group.totalEur ? (
+                    formatMoney(c.group.totalEur, "EUR")
+                  ) : (
+                    <span className="text-amber-800">
+                      Incomplete ({c.group.completeCount}/{c.group.countryCount} countries)
+                    </span>
+                  )}
+                </div>
+                {cheapest && (
+                  <div className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
+                    Cheapest group-wide network
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-xs text-slate-500">
+          Local agencies cover one country, so compare them country by country in the table below.
+        </p>
+      </section>
+
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="w-full min-w-[960px] text-sm" aria-label="Annual cost by country">
           <thead className="bg-slate-50 text-left align-bottom text-slate-600">
@@ -69,10 +140,26 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
               <th scope="col" className="sticky left-0 bg-slate-50 px-4 py-2 font-medium">
                 Country · budget (local currency)
               </th>
-              {inputs.offers.map((o) => (
+              {costs.map(({ offer: o, notes }) => (
                 <th key={o.offerId} scope="col" className="px-4 py-2 font-medium">
                   <span className="block text-slate-900">{o.agencyName}</span>
                   <span className="block text-xs">Total (EUR)</span>
+                  {[...notes.entries()].map(([kind, count]) => {
+                    const meta = COST_NOTE_LABELS[kind];
+                    const share = count < o.input.countries.length ? ` (${count} of ${o.input.countries.length} countries)` : "";
+                    return (
+                      <span
+                        key={kind}
+                        className={`mt-1 block w-fit rounded-full px-2 py-0.5 text-xs font-medium ${
+                          meta?.flag ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {meta?.label ?? kind}
+                        {meta?.flag ? " (flagged)" : ""}
+                        {share}
+                      </span>
+                    );
+                  })}
                 </th>
               ))}
             </tr>
@@ -175,6 +262,35 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           Reference CPM = the latest-year group benchmark median for the country and channel, taken when the tender was
           created.
         </p>
+        <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Channel colours">
+            {CHANNELS.map((ch) => (
+              <li key={ch} className="inline-flex items-center gap-1.5">
+                <span aria-hidden className={`size-2.5 rounded-full ${CHANNEL_COLOURS[ch]}`} />
+                {CHANNEL_LABELS[ch]}
+              </li>
+            ))}
+          </ul>
+          {inputs.countries.map((code) => {
+            const split = inputs.plans[code].splitPct;
+            const description = CHANNELS.map((ch) => `${CHANNEL_LABELS[ch]} ${formatPct(split[ch])}`).join(", ");
+            return (
+              <div key={code} className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3 text-sm">
+                <span className="truncate">{countryName(code)}</span>
+                <div
+                  role="img"
+                  aria-label={`${countryName(code)} channel split: ${description}`}
+                  title={description}
+                  className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
+                >
+                  {CHANNELS.filter((ch) => !split[ch].isZero()).map((ch) => (
+                    <span key={ch} className={CHANNEL_COLOURS[ch]} style={{ width: `${split[ch].toString()}%` }} />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
         <div className="space-y-2">
           {inputs.countries.map((code, i) => {
             const plan = inputs.plans[code];

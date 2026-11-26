@@ -94,3 +94,18 @@ export function offerCosts(plans: Record<string, CountryPlan>, fx: FxTable, offe
     excludedFromMix: offer.groupFees.length > 0 || countries.some((c) => c.status === "complete" && c.remunerationAtGroupLevel),
   };
 }
+
+export type OfferTotal = { offerId: string; countries: string[]; totalEur: Decimal | null };
+
+/**
+ * The offer with the lowest complete group total among those covering every tender country
+ * (a single agency for the whole group). Local offers are compared per country instead.
+ */
+export function cheapestFullCoverage(offers: OfferTotal[], tenderCountries: string[]): string | null {
+  const candidates = offers
+    .flatMap((o) =>
+      o.totalEur !== null && tenderCountries.every((c) => o.countries.includes(c)) ? [{ id: o.offerId, total: o.totalEur }] : [],
+    )
+    .sort((a, b) => a.total.comparedTo(b.total) || a.id.localeCompare(b.id));
+  return candidates[0]?.id ?? null;
+}

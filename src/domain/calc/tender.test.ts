@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { scenarioFactor } from "./costs";
 import { dec } from "./money";
-import { offerCosts } from "./tender";
+import { cheapestFullCoverage, offerCosts } from "./tender";
 import { agencyA, agencyB, czkRate, czPlan, ok, pending } from "./fixtures.test-util";
 import type { CountryPlan, FxRate } from "./types";
 
@@ -57,5 +57,49 @@ describe("offerCosts", () => {
     expect(() =>
       offerCosts(plans, fx, { countries: ["RO"], termsByCountry: {}, groupFees: [] }, factor),
     ).toThrow(/RO/);
+  });
+});
+
+describe("cheapestFullCoverage", () => {
+  const all = ["CZ", "SK", "PL"];
+
+  it("picks the lowest complete total among offers that cover every country", () => {
+    const id = cheapestFullCoverage(
+      [
+        { offerId: "a", countries: all, totalEur: dec("10379460.39") },
+        { offerId: "b", countries: all, totalEur: dec("10325891.68") },
+        { offerId: "local", countries: ["PL"], totalEur: dec("2839685") },
+      ],
+      all,
+    );
+    expect(id).toBe("b");
+  });
+
+  it("ignores offers whose total is incomplete", () => {
+    expect(
+      cheapestFullCoverage(
+        [
+          { offerId: "a", countries: all, totalEur: null },
+          { offerId: "b", countries: all, totalEur: dec("5") },
+        ],
+        all,
+      ),
+    ).toBe("b");
+  });
+
+  it("is null when no offer covers every country with a complete total", () => {
+    expect(cheapestFullCoverage([{ offerId: "local", countries: ["PL"], totalEur: dec("1") }], all)).toBeNull();
+  });
+
+  it("breaks a tie deterministically by offer id", () => {
+    expect(
+      cheapestFullCoverage(
+        [
+          { offerId: "z", countries: all, totalEur: dec("7") },
+          { offerId: "m", countries: all, totalEur: dec("7") },
+        ],
+        all,
+      ),
+    ).toBe("m");
   });
 });

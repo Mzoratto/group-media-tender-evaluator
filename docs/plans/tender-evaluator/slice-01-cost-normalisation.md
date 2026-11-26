@@ -113,7 +113,10 @@ Group-level fee: `countryCost` returns incomplete with reason `group_level_fee` 
 
 - `/tenders`: empty state "No tenders yet" (only reachable on an unseeded DB, with the seed command shown); error boundary `error.tsx` with retry.
 - Tender overview: offer cards; an offer with any incomplete country shows "Incomplete (k/7 countries)" instead of a total.
-- Costs page: scenario switch via `?scenario=low|expected|high` (server-rendered, link-based, works without JS). Table: one row per country, columns per offer, headers with currency ("Total (local)", "Total (EUR)"). Each EUR cell shows the formula and FX rate on expand (`<details>`). Incomplete cells show "Incomplete: CPM for out-of-home not stated", never 0. Group row: total or "Incomplete (6/7), partial sum …". Reference plan table below with formula per cell.
+- Costs page: scenario switch via `?scenario=low|expected|high` (server-rendered, link-based, works without JS).
+  - "Group totals" strip above the table (D23): one card per offer with its group total in EUR and its coverage ("All 7 countries" / "Poland only"); the cheapest offer covering every country is marked "Cheapest group-wide network" for the selected scenario (`cheapestFullCoverage`). Local agencies are compared per country in the table.
+  - Table: one row per country, columns per offer, headers with currency ("Total (EUR)"). Each EUR cell shows the formula and FX rate inline, breakdown on expand (`<details>`). Cost notes (retained rebate, group-level fee, …) appear once per offer as a pill in the column header, with "(n of m countries)" when they do not apply everywhere; cells keep a small labelled marker. Incomplete cells show "Incomplete" and each missing item, never 0. Group row: total or "Incomplete (6/7)" with the partial sum labelled.
+  - Reference plan: one channel-split bar per country (labelled `role="img"` with the percentages), then a table per country with the formula per cell.
 - `loading.tsx` skeletons for tender pages.
 
 ## Tests

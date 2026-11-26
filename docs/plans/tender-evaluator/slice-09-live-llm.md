@@ -52,7 +52,7 @@ score_suggestions: model populated for live and recorded suggestions
 ## UI states
 
 - Offline: explanation card with missing variable names; upload controls hidden.
-- Live: file picker / textarea, progress "Extracting text…", "Sending text to the model…", "Checking quotes…"; result summary (verified n, unverified n, not stated n); error states for unsupported file, too large, provider error, rate limit.
+- Live: file picker / textarea, then a step list that marks each step done as it finishes (D23): "Extracting text…", "Sending text to the model…", "Checking quotes…". The list is in an `aria-live="polite"` region and its pulsing marker stops under `prefers-reduced-motion`. Then a result summary (verified n, unverified n, not stated n) with a link into the slice 03 review screen at the first field that needs a person. Error states for unsupported file, too large, provider error, rate limit.
 
 ## Tests
 

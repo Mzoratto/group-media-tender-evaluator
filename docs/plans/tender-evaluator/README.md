@@ -218,6 +218,7 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D20 | Seed upserts by fixed ids, re-anchors dates to the seed day, never touches rows it did not create | assumption |
 | D21 | Planted test cases (paraphrased quote → "unverified"; instruction line in offer text → no effect) live only in the separate "Sample: planted test cases" tender and its hand-written fixture, labelled as planted and never re-recorded. The four main offers contain no planted cases. Both are described in the project README (slice 13) | owner, item 3 |
 | D22 | `tenders.is_sample` marks the "Sample: planted test cases" tender. Sample tenders never count in the dashboard, reports, savings figures or the benchmark database, and their offers never feed the benchmark. Exclusions are built into slices 07 and 11; new tenders are never samples (slice 08) | owner, after PR #1 |
+| D23 | Design patterns adopted from the PitchCraft prototype review: list-and-detail field review with source quote and auto-advance (slice 03), one-colour-per-meaning status pills (03, 04), editing clears an approval (03, 06), a locked approval panel that lists its blockers (06), step-by-step progress for live extraction (09); in slice 01, a group-totals strip, notes shown once per offer, and channel-split bars. Not adopted: confidence-based bulk approval, modelled ROAS/reach figures, typed-in signatures, a second design system, runtime Google Fonts, floating dock and command palette | owner, after PR #2 review |
 
 ## Verification commands (every slice)
 

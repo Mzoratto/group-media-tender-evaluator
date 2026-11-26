@@ -1,10 +1,35 @@
 import { formatMoney, type CountryCost } from "@/domain/calc";
-import { MISSING_REASON_LABELS } from "@/domain/labels";
+import { COST_NOTE_LABELS, MISSING_REASON_LABELS } from "@/domain/labels";
 import { FIELD_LABELS } from "@/domain/offer-fields";
 
 function fieldLabel(field: string): string {
   if (field.startsWith("reference_cpm.")) return `Reference CPM ${field.slice("reference_cpm.".length).replace("_", " ")}`;
   return FIELD_LABELS[field] ?? field.replace(/_/g, " ");
+}
+
+/** Small per-cell markers; the full note is stated once in the column header and in the breakdown. */
+function NoteMarkers({ cost }: { cost: CountryCost }) {
+  if (cost.notes.length === 0) return null;
+  return (
+    <span className="ml-1 inline-flex gap-0.5 align-middle">
+      {cost.notes.map((n) => {
+        const meta = COST_NOTE_LABELS[n.kind];
+        return (
+          <span
+            key={n.kind}
+            role="img"
+            aria-label={meta?.label ?? n.kind}
+            title={n.text}
+            className={`inline-flex size-4 items-center justify-center rounded-full text-[10px] font-bold ${
+              meta?.flag ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {meta?.flag ? "!" : "i"}
+          </span>
+        );
+      })}
+    </span>
+  );
 }
 
 /** One offer in one country: EUR total with formula and rate beside it, breakdown on demand. */
@@ -30,23 +55,22 @@ export function CostCell({ cost }: { cost: CountryCost | undefined }) {
             <span className="tabular-nums">{formatMoney(cost.totalLocal, cost.currency)}</span>
           </li>
         )}
+        {cost.notes.map((n) => (
+          <li key={n.kind} className="text-amber-800">
+            {n.text}
+          </li>
+        ))}
       </ul>
     </details>
   );
 
-  const notes =
-    cost.notes.length > 0 ? (
-      <ul className="mt-1 space-y-0.5 text-xs text-amber-800">
-        {cost.notes.map((n) => (
-          <li key={n.kind}>{n.text}</li>
-        ))}
-      </ul>
-    ) : null;
-
   if (cost.status === "incomplete") {
     return (
       <div>
-        <div className="font-semibold text-amber-800">Incomplete</div>
+        <div className="font-semibold text-amber-800">
+          Incomplete
+          <NoteMarkers cost={cost} />
+        </div>
         <ul className="text-xs text-amber-800">
           {cost.missing.map((m) => (
             <li key={`${m.field}:${m.reason}`}>
@@ -54,7 +78,6 @@ export function CostCell({ cost }: { cost: CountryCost | undefined }) {
             </li>
           ))}
         </ul>
-        {notes}
         {breakdown}
       </div>
     );
@@ -62,9 +85,11 @@ export function CostCell({ cost }: { cost: CountryCost | undefined }) {
 
   return (
     <div>
-      <div className="font-semibold tabular-nums">{formatMoney(cost.totalEur, "EUR")}</div>
+      <div className="font-semibold tabular-nums">
+        {formatMoney(cost.totalEur, "EUR")}
+        <NoteMarkers cost={cost} />
+      </div>
       <div className="text-xs text-slate-500">{cost.eurFormula}</div>
-      {notes}
       {breakdown}
     </div>
   );

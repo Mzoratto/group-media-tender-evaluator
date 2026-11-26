@@ -36,3 +36,12 @@ export const MISSING_REASON_LABELS: Record<string, string> = {
   tier_mode_not_stated: "tier mode not stated: buyer must choose",
   reference_cpm_missing: "no reference CPM",
 };
+
+/** Short labels for cost notes, shown once per offer in the cost table header. */
+export const COST_NOTE_LABELS: Record<string, { label: string; flag: boolean }> = {
+  rebate_retained: { label: "Retained rebates: not subtracted", flag: true },
+  rebate_undisclosed: { label: "Undisclosed rebates: not subtracted", flag: true },
+  rebate_not_quantified: { label: "Rebate pass-back not quantified", flag: false },
+  rebate_not_stated: { label: "Rebate policy not stated", flag: false },
+  group_level_fee: { label: "Fee quoted at group level only", flag: false },
+};

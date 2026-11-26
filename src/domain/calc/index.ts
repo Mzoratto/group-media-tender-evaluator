@@ -13,5 +13,14 @@ export {
 export { formatCount, formatDecimal, formatMoney, formatPct, formatRate, formatScore } from "./format";
 export { toEur, type EurConversion } from "./fx";
 export { Dec, dec, sum, ZERO } from "./money";
-export { fxFor, offerCosts, type FxTable, type GroupFee, type OfferCostInput, type OfferCosts } from "./tender";
+export {
+  cheapestFullCoverage,
+  fxFor,
+  offerCosts,
+  type FxTable,
+  type GroupFee,
+  type OfferCostInput,
+  type OfferCosts,
+  type OfferTotal,
+} from "./tender";
 export * from "./types";
