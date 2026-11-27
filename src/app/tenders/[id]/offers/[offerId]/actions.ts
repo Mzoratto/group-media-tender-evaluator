@@ -10,14 +10,17 @@ import { getCurrentUser } from "@/lib/current-user";
 import type { FormState } from "@/lib/form-state";
 import { nextFieldToReview } from "@/lib/review-order";
 
-type Target = { tenderId: string; offerId: string; fieldId: string; show: "open" | "all" | "legal" };
+/** `country`: the page's country view (D40): the next field is picked among its fields, and the redirect keeps it. */
+type Target = { tenderId: string; offerId: string; fieldId: string; show: "open" | "all" | "legal"; country: string | null; countryParam: string | null };
 
 /** After a review step, open the next field that needs review (D23), or stay when none is left. */
 async function advance(t: Target, result: "confirmed" | "corrected"): Promise<never> {
   revalidatePath(`/tenders/${t.tenderId}`, "layout");
   const review = await getOfferReview(t.tenderId, t.offerId);
-  const next = review ? nextFieldToReview(review.fields, t.fieldId) : null;
+  const fields = (review?.fields ?? []).filter((f) => !t.country || f.countryCode === null || f.countryCode === t.country);
+  const next = review ? nextFieldToReview(fields, t.fieldId) : null;
   const params = new URLSearchParams({ field: next ?? t.fieldId, show: next ? t.show : "all", done: t.fieldId, result });
+  if (t.countryParam) params.set("country", t.countryParam);
   redirect(`/tenders/${t.tenderId}/offers/${t.offerId}?${params.toString()}`);
 }
 

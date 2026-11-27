@@ -20,6 +20,8 @@ test("the proposer cannot approve; another approver can, and the memo names both
   await page.getByRole("link", { name: "Scoring", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Weighted score by country" })).toBeVisible();
   await actAs(page, "Ana Popescu · Group Marketing Director");
+  await page.getByRole("navigation", { name: "Country view" }).getByRole("link", { name: "Czech Republic" }).click();
+  await expect(page.getByRole("heading", { name: "Scores in Czech Republic" })).toBeVisible();
   const tessarideStrategy = page.getByRole("row", { name: /^Strategic & media approach/ }).getByRole("cell").nth(1);
   // The validation message proves the form is live (hydrated) before the real submit.
   await tessarideStrategy.getByRole("button", { name: "Accept 4" }).click();

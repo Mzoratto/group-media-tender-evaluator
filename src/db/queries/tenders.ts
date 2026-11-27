@@ -127,6 +127,13 @@ export async function readTenderHeader(reader: Reader, tenderId: string): Promis
   };
 }
 
+/** The tender's country codes in display order: the header's country switch (D40). Cached per request. */
+export const getTenderCountries = cache(async (tenderId: string): Promise<string[]> => {
+  if (!UUID.test(tenderId)) return [];
+  const rows = await db.select({ code: tenderCountries.countryCode }).from(tenderCountries).where(eq(tenderCountries.tenderId, tenderId));
+  return rows.map((r) => r.code).sort((a, b) => countryOrder(a) - countryOrder(b));
+});
+
 /** Everything the cost pages need for one tender. Null for an unknown or malformed id. Cached per request. */
 export const getCostInputs = cache(async (tenderId: string): Promise<TenderCostInputs | null> => {
   const tender = await getTenderHeader(tenderId);

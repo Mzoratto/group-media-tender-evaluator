@@ -29,8 +29,13 @@ export const users = pgTable(
     canApprove: boolean("can_approve").notNull().default(false),
     /** The user the role switcher starts with when no (valid) cookie is set. */
     isDefault: boolean("is_default").notNull().default(false),
+    /** D42: a local user's country; tenders open in that country view. Null for group users. */
+    homeCountry: text("home_country"),
   },
-  (t) => [check("users_role_check", sql`${t.role} in ('procurement', 'marketing', 'media', 'brand_crm', 'legal')`)],
+  (t) => [
+    check("users_role_check", sql`${t.role} in ('procurement', 'marketing', 'media', 'brand_crm', 'legal')`),
+    check("users_home_country_check", sql`${t.homeCountry} in ('CZ', 'SK', 'PL', 'RO', 'HR', 'ME', 'LT')`),
+  ],
 );
 
 export const tenders = pgTable(
