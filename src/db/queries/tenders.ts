@@ -76,6 +76,7 @@ export type TenderHeader = {
   scenarioLowPct: Decimal;
   scenarioHighPct: Decimal;
   coordinationCostEur: Decimal;
+  nearTieTolerancePct: Decimal;
 };
 
 export type OfferCostRow = {
@@ -120,6 +121,7 @@ export const getTenderHeader = cache(async (tenderId: string): Promise<TenderHea
     scenarioLowPct: dec(t.scenarioLowPct),
     scenarioHighPct: dec(t.scenarioHighPct),
     coordinationCostEur: dec(t.coordinationCostEur),
+    nearTieTolerancePct: dec(t.nearTieTolerancePct),
   };
 });
 

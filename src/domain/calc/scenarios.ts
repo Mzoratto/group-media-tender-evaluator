@@ -12,6 +12,8 @@ export type ScenarioCountry = {
   totalEur: Decimal | null;
   /** Another offer had exactly the same total; the winner was chosen by agency name. */
   tie: boolean;
+  /** Best mix only: the next-cheapest complete offer in this country, to show the gap (D24). */
+  runnerUp: { offerId: string; agencyName: string; totalEur: Decimal } | null;
 };
 
 export type ScenarioResult = {
@@ -49,6 +51,7 @@ export function awardScenarios(offers: ScenarioOffer[], countries: string[], coo
           status: complete ? "complete" : "incomplete",
           totalEur: complete ? cost.totalEur : null,
           tie: false,
+          runnerUp: null,
         };
       });
       const coversAll = perCountry.every((c) => c.status === "complete");
@@ -72,14 +75,18 @@ export function awardScenarios(offers: ScenarioOffer[], countries: string[], coo
       })
       .sort((a, b) => a.total.comparedTo(b.total) || a.offer.agencyName.localeCompare(b.offer.agencyName));
     const winner = candidates[0];
-    if (!winner) return { countryCode: code, offerId: null, agencyName: null, status: "incomplete", totalEur: null, tie: false };
+    if (!winner) {
+      return { countryCode: code, offerId: null, agencyName: null, status: "incomplete", totalEur: null, tie: false, runnerUp: null };
+    }
+    const second = candidates[1];
     return {
       countryCode: code,
       offerId: winner.offer.offerId,
       agencyName: winner.offer.agencyName,
       status: "complete",
       totalEur: winner.total,
-      tie: candidates.length > 1 && candidates[1].total.equals(winner.total),
+      tie: second !== undefined && second.total.equals(winner.total),
+      runnerUp: second ? { offerId: second.offer.offerId, agencyName: second.offer.agencyName, totalEur: second.total } : null,
     };
   });
   const agencies = [...new Set(mixCountries.flatMap((c) => (c.agencyName ? [c.agencyName] : [])))];

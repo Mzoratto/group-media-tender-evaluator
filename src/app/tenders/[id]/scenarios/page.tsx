@@ -1,12 +1,13 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { MixVsNetwork, NetworkBadge, networkComparison, RunnerUpNote } from "@/components/award-badges";
 import { ScenarioSwitch } from "@/components/scenario-switch";
-import { CoordinationCostForm, ScenarioPctForm } from "@/components/settings-forms";
+import { CoordinationCostForm, NearTieToleranceForm, ScenarioPctForm } from "@/components/settings-forms";
 import { getCostInputs } from "@/db/queries/tenders";
-import { awardScenarios, bestMixSaving, formatMoney, formatPct } from "@/domain/calc";
+import { awardScenarios, bestMixSaving, formatMoney } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { resolveScenario, scenarioOffers } from "@/lib/tender-costs";
-import { updateCoordinationCost, updateScenarioPercentages } from "./actions";
+import { updateCoordinationCost, updateNearTieTolerance, updateScenarioPercentages } from "./actions";
 
 export default async function ScenariosPage({ params, searchParams }: PageProps<"/tenders/[id]/scenarios">) {
   await connection();
@@ -20,6 +21,8 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
   const results = awardScenarios(scenarioOffers(inputs, resolved.factor), inputs.countries, tender.coordinationCostEur);
   const saving = bestMixSaving(results);
   const cheapest = results.find((r) => r.offerId === saving?.cheapestNetworkOfferId);
+  const networks = networkComparison(results, tender.nearTieTolerancePct);
+  const labelOf = (offerId: string): string => results.find((r) => r.offerId === offerId)?.label ?? offerId;
   const auditHref = `/audit?tender=${tender.id}`;
 
   return (
@@ -46,12 +49,14 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
         </div>
         <ul className="grid gap-3 md:grid-cols-3">
           {results.map((r) => {
-            const isCheapest = r.offerId !== null && r.offerId === saving?.cheapestNetworkOfferId;
+            const isCheapest = networks?.kind === "clear" && r.offerId === networks.bestId;
             const isMix = r.kind === "best_mix";
             return (
               <li
                 key={r.label}
-                className={`rounded-lg border bg-white p-4 ${isMix ? "border-indigo-500 ring-1 ring-indigo-500" : "border-slate-200"}`}
+                className={`rounded-lg border bg-white p-4 ${
+                  isMix ? "border-indigo-500 ring-1 ring-indigo-500" : isCheapest ? "border-emerald-500" : "border-slate-200"
+                }`}
               >
                 <div className="text-sm font-medium">{r.label}</div>
                 <div className="text-xs text-slate-500">
@@ -72,20 +77,8 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
                     {formatMoney(tender.coordinationCostEur, "EUR")})
                   </div>
                 )}
-                {isMix && saving && cheapest && (
-                  <div
-                    className={`mt-1 text-xs font-medium ${saving.savingEur.isNegative() ? "text-amber-800" : "text-emerald-800"}`}
-                  >
-                    {saving.savingEur.isNegative()
-                      ? `${formatMoney(saving.savingEur.abs(), "EUR")} (${formatPct(saving.savingPct.abs(), 2)}) above ${cheapest.label}`
-                      : `${formatMoney(saving.savingEur, "EUR")} (${formatPct(saving.savingPct, 2)}) below ${cheapest.label}`}
-                  </div>
-                )}
-                {isCheapest && (
-                  <div className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
-                    Cheapest group-wide network
-                  </div>
-                )}
+                {isMix && <MixVsNetwork saving={saving} againstLabel={cheapest?.label} tolerancePct={tender.nearTieTolerancePct} />}
+                {r.offerId && <NetworkBadge offerId={r.offerId} comparison={networks} labelOf={labelOf} />}
               </li>
             );
           })}
@@ -118,10 +111,13 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
                   return (
                     <td key={r.label} className="px-4 py-2 tabular-nums">
                       {c.totalEur ? formatMoney(c.totalEur, "EUR") : <span className="text-amber-800">Incomplete</span>}
-                      {r.kind === "best_mix" && c.agencyName && (
+                      {r.kind === "best_mix" && c.agencyName && c.totalEur && (
                         <span className="block text-xs text-slate-500">
                           {c.agencyName}
                           {c.tie ? " (tie, chosen by name)" : ""}
+                          {c.runnerUp && (
+                            <RunnerUpNote winnerTotal={c.totalEur} runnerUp={c.runnerUp} tolerancePct={tender.nearTieTolerancePct} />
+                          )}
                         </span>
                       )}
                     </td>
@@ -160,7 +156,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
           Scenario settings
         </h3>
         <p className="text-sm text-slate-600">Changes are saved under the name in the header and recorded in the audit log.</p>
-        <div className="grid gap-6 rounded-lg border border-slate-200 bg-white p-4 md:grid-cols-2">
+        <div className="grid gap-6 rounded-lg border border-slate-200 bg-white p-4 md:grid-cols-3">
           <CoordinationCostForm
             action={updateCoordinationCost.bind(null, tender.id)}
             value={tender.coordinationCostEur.toFixed(2)}
@@ -170,6 +166,11 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
             action={updateScenarioPercentages.bind(null, tender.id)}
             low={tender.scenarioLowPct.toFixed(2)}
             high={tender.scenarioHighPct.toFixed(2)}
+            auditHref={auditHref}
+          />
+          <NearTieToleranceForm
+            action={updateNearTieTolerance.bind(null, tender.id)}
+            value={tender.nearTieTolerancePct.toFixed(2)}
             auditHref={auditHref}
           />
         </div>

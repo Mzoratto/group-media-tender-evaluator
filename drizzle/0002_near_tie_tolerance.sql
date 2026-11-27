@@ -1,0 +1,1 @@
+ALTER TABLE "tenders" ADD COLUMN "near_tie_tolerance_pct" numeric(5, 2) DEFAULT '1' NOT NULL;

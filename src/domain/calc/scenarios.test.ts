@@ -130,6 +130,14 @@ describe("awardScenarios", () => {
     const mix = awardScenarios([x, y], ["CZ"], dec("0")).find((r) => r.kind === "best_mix");
     expect(mix?.perCountry[0]).toMatchObject({ offerId: "y", tie: true });
   });
+
+  it("records the runner-up per country so the gap to the next option can be shown", () => {
+    const mix = awardScenarios([networkA, networkB, localPl], COUNTRIES, dec("0")).find((r) => r.kind === "best_mix");
+    const pl = mix?.perCountry.find((c) => c.countryCode === "PL");
+    expect(pl?.runnerUp?.offerId).toBe("b");
+    expect(pl?.runnerUp?.totalEur.toString()).toBe("280");
+    expect(mix?.perCountry.find((c) => c.countryCode === "CZ")?.runnerUp?.offerId).toBe("b");
+  });
 });
 
 describe("bestMixSaving", () => {

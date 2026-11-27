@@ -51,6 +51,13 @@ export function parseFxRate(input: FxRateInput, today: string): ParsedFields<FxR
   return { ok: true, value: { rate: rate.toFixed(6), date: input.date, source } };
 }
 
+/** D24: percentage below which two options count as effectively equal. */
+export function parseNearTieTolerance(input: string): Parsed<string> {
+  const value = parseDecimal(input, 2);
+  if (!value || value.isNegative() || value.greaterThan(20)) return { ok: false, error: "Enter a tolerance between 0 and 20 (%)." };
+  return { ok: true, value: value.toFixed(2) };
+}
+
 export function parseReferenceCpm(input: string): Parsed<string> {
   const value = parseDecimal(input, 4);
   if (!value || !value.greaterThan(0)) return { ok: false, error: "Enter a CPM greater than 0 with up to 4 decimals." };

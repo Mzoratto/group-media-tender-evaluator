@@ -31,4 +31,5 @@ export {
   type ScenarioOffer,
   type ScenarioResult,
 } from "./scenarios";
+export { compareBestToNext, type BestComparison, type RankedOption } from "./near-tie";
 export * from "./types";

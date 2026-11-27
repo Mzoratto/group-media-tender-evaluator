@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseCoordinationCost, parseFxRate, parseReferenceCpm, parseScenarioPercentages } from "./edit-rules";
+import {
+  parseCoordinationCost,
+  parseFxRate,
+  parseNearTieTolerance,
+  parseReferenceCpm,
+  parseScenarioPercentages,
+} from "./edit-rules";
 
 describe("parseCoordinationCost", () => {
   it("accepts zero and positive amounts with up to 2 decimals, normalised", () => {
@@ -55,6 +61,19 @@ describe("parseFxRate", () => {
 
   it("rejects a date that is not a real calendar date", () => {
     expect(parseFxRate({ rate: "4.3", date: "2026-02-30", source: "s" }, today).ok).toBe(false);
+  });
+});
+
+describe("parseNearTieTolerance", () => {
+  it("accepts 0 to 20 percent with up to 2 decimals", () => {
+    expect(parseNearTieTolerance("1")).toEqual({ ok: true, value: "1.00" });
+    expect(parseNearTieTolerance("0,5")).toEqual({ ok: true, value: "0.50" });
+    expect(parseNearTieTolerance("0").ok).toBe(true);
+  });
+
+  it("rejects negatives and values above 20", () => {
+    expect(parseNearTieTolerance("-1").ok).toBe(false);
+    expect(parseNearTieTolerance("25").ok).toBe(false);
   });
 });
 

@@ -2,7 +2,13 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { type Actor } from "@/db/audit";
-import { setCoordinationCost, setFxRate, setReferenceCpmOverride, setScenarioPercentages } from "@/db/mutations/tender-settings";
+import {
+  setCoordinationCost,
+  setFxRate,
+  setNearTieTolerance,
+  setReferenceCpmOverride,
+  setScenarioPercentages,
+} from "@/db/mutations/tender-settings";
 import { getCostInputs } from "@/db/queries/tenders";
 import { auditLog } from "@/db/schema";
 import { dec, offerCosts, scenarioFactor } from "@/domain/calc";
@@ -26,6 +32,7 @@ async function auditSince(since: Date) {
 afterAll(async () => {
   await setCoordinationCost(MAIN_TENDER_ID, "0.00", actor);
   await setScenarioPercentages(MAIN_TENDER_ID, { low: "-20.00", high: "20.00" }, actor);
+  await setNearTieTolerance(MAIN_TENDER_ID, "1.00", actor);
 });
 
 describe("setCoordinationCost", () => {
@@ -94,6 +101,17 @@ describe("setFxRate", () => {
     await expect(setFxRate(MAIN_TENDER_ID, "EUR", { rate: "2.000000", date: "2026-11-01", source: "x" }, actor)).rejects.toThrow(
       /EUR/,
     );
+  });
+});
+
+describe("setNearTieTolerance", () => {
+  it("is audited like other edits", async () => {
+    const since = new Date();
+    await setNearTieTolerance(MAIN_TENDER_ID, "0.50", actor);
+    const rows = await auditSince(since);
+    expect(rows.map((r) => [r.field, r.oldValue, r.newValue, r.userName])).toEqual([
+      ["near_tie_tolerance_pct", "1.00", "0.50", "Martin Krejčí"],
+    ]);
   });
 });
 

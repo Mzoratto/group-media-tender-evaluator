@@ -1,4 +1,4 @@
-# Slice 13: Project README and final demo run
+# Slice 14: Project README and final demo run
 
 ## Scope
 
@@ -40,4 +40,4 @@ Report in the PR: each demo step with works / does not work, both modes.
 ## Definition of done
 
 - README covers run, demo path, module table, limitations; every command in it was run.
-- Tracker row 13 ticked; PR opened.
+- Tracker row 14 ticked; PR opened.
