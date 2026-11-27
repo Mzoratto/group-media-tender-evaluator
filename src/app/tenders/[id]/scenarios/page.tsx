@@ -1,0 +1,179 @@
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { ScenarioSwitch } from "@/components/scenario-switch";
+import { CoordinationCostForm, ScenarioPctForm } from "@/components/settings-forms";
+import { getCostInputs } from "@/db/queries/tenders";
+import { awardScenarios, bestMixSaving, formatMoney, formatPct } from "@/domain/calc";
+import { countryName } from "@/domain/countries";
+import { resolveScenario, scenarioOffers } from "@/lib/tender-costs";
+import { updateCoordinationCost, updateScenarioPercentages } from "./actions";
+
+export default async function ScenariosPage({ params, searchParams }: PageProps<"/tenders/[id]/scenarios">) {
+  await connection();
+  const { id } = await params;
+  const query = await searchParams;
+  const inputs = await getCostInputs(id);
+  if (!inputs) notFound();
+  const { tender } = inputs;
+  const resolved = resolveScenario(query.scenario, tender);
+
+  const results = awardScenarios(scenarioOffers(inputs, resolved.factor), inputs.countries, tender.coordinationCostEur);
+  const saving = bestMixSaving(results);
+  const cheapest = results.find((r) => r.offerId === saving?.cheapestNetworkOfferId);
+  const auditHref = `/audit?tender=${tender.id}`;
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold">Award scenarios</h2>
+        <p className="max-w-3xl text-sm text-slate-600">
+          Each group-wide network alone, and the best mix: in every country, the lowest-cost complete offer from any agency,
+          plus a coordination cost for each additional agency.
+        </p>
+        <ScenarioSwitch basePath={`/tenders/${tender.id}/scenarios`} resolved={resolved} />
+        <ul className="space-y-1 rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
+          <li>The best mix is chosen on cost only.</li>
+          <li>The coordination cost changes the best-mix total only, not the score.</li>
+        </ul>
+      </div>
+
+      <section aria-labelledby="scenario-totals-heading" className="space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="scenario-totals-heading" className="text-base font-semibold">
+            Scenario totals
+          </h3>
+          <p className="text-xs text-slate-600">{resolved.name} · annual cost for all {inputs.countries.length} countries, in EUR</p>
+        </div>
+        <ul className="grid gap-3 md:grid-cols-3">
+          {results.map((r) => {
+            const isCheapest = r.offerId !== null && r.offerId === saving?.cheapestNetworkOfferId;
+            const isMix = r.kind === "best_mix";
+            return (
+              <li
+                key={r.label}
+                className={`rounded-lg border bg-white p-4 ${isMix ? "border-indigo-500 ring-1 ring-indigo-500" : "border-slate-200"}`}
+              >
+                <div className="text-sm font-medium">{r.label}</div>
+                <div className="text-xs text-slate-500">
+                  {isMix ? r.agencies.join(", ") : `One agency for all ${inputs.countries.length} countries`}
+                </div>
+                <div className="mt-2 text-lg font-semibold tabular-nums">
+                  {r.totalEur ? (
+                    formatMoney(r.totalEur, "EUR")
+                  ) : (
+                    <span className="text-amber-800">
+                      Incomplete: {r.perCountry.filter((c) => c.status === "incomplete").map((c) => c.countryCode).join(", ")}
+                    </span>
+                  )}
+                </div>
+                {isMix && !r.coordinationCostEur.isZero() && (
+                  <div className="text-xs text-slate-600">
+                    incl. coordination cost {formatMoney(r.coordinationCostEur, "EUR")} ({r.agencies.length - 1} ×{" "}
+                    {formatMoney(tender.coordinationCostEur, "EUR")})
+                  </div>
+                )}
+                {isMix && saving && cheapest && (
+                  <div
+                    className={`mt-1 text-xs font-medium ${saving.savingEur.isNegative() ? "text-amber-800" : "text-emerald-800"}`}
+                  >
+                    {saving.savingEur.isNegative()
+                      ? `${formatMoney(saving.savingEur.abs(), "EUR")} (${formatPct(saving.savingPct.abs(), 2)}) above ${cheapest.label}`
+                      : `${formatMoney(saving.savingEur, "EUR")} (${formatPct(saving.savingPct, 2)}) below ${cheapest.label}`}
+                  </div>
+                )}
+                {isCheapest && (
+                  <div className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
+                    Cheapest group-wide network
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table className="w-full min-w-[720px] text-sm" aria-label="Scenarios by country">
+          <thead className="bg-slate-50 text-left align-bottom text-slate-600">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-medium">
+                Country
+              </th>
+              {results.map((r) => (
+                <th key={r.label} scope="col" className="px-4 py-2 font-medium">
+                  <span className="block text-slate-900">{r.label}</span>
+                  <span className="block text-xs">Total (EUR)</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 align-top">
+            {inputs.countries.map((code, i) => (
+              <tr key={code}>
+                <th scope="row" className="px-4 py-2 text-left font-medium">
+                  {countryName(code)}
+                </th>
+                {results.map((r) => {
+                  const c = r.perCountry[i];
+                  return (
+                    <td key={r.label} className="px-4 py-2 tabular-nums">
+                      {c.totalEur ? formatMoney(c.totalEur, "EUR") : <span className="text-amber-800">Incomplete</span>}
+                      {r.kind === "best_mix" && c.agencyName && (
+                        <span className="block text-xs text-slate-500">
+                          {c.agencyName}
+                          {c.tie ? " (tie, chosen by name)" : ""}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="border-t-2 border-slate-200 bg-slate-50 align-top">
+            <tr>
+              <th scope="row" className="px-4 py-2 text-left font-medium">
+                Coordination cost (EUR)
+              </th>
+              {results.map((r) => (
+                <td key={r.label} className="px-4 py-2 tabular-nums">
+                  {formatMoney(r.coordinationCostEur, "EUR")}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row" className="px-4 py-2 text-left font-semibold">
+                Group total (EUR)
+              </th>
+              {results.map((r) => (
+                <td key={r.label} className="px-4 py-2 font-semibold tabular-nums">
+                  {r.totalEur ? formatMoney(r.totalEur, "EUR") : <span className="text-amber-800">Incomplete</span>}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <section aria-labelledby="settings-heading" className="space-y-3">
+        <h3 id="settings-heading" className="text-base font-semibold">
+          Scenario settings
+        </h3>
+        <p className="text-sm text-slate-600">Changes are saved under the name in the header and recorded in the audit log.</p>
+        <div className="grid gap-6 rounded-lg border border-slate-200 bg-white p-4 md:grid-cols-2">
+          <CoordinationCostForm
+            action={updateCoordinationCost.bind(null, tender.id)}
+            value={tender.coordinationCostEur.toFixed(2)}
+            auditHref={auditHref}
+          />
+          <ScenarioPctForm
+            action={updateScenarioPercentages.bind(null, tender.id)}
+            low={tender.scenarioLowPct.toFixed(2)}
+            high={tender.scenarioHighPct.toFixed(2)}
+            auditHref={auditHref}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}

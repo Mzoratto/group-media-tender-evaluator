@@ -18,18 +18,21 @@ Slice 01.
 ## Files
 
 Create:
-- `src/db/schema/audit.ts`: `audit_log`.
-- `src/db/audit.ts`: `recordChange(tx, change: AuditChange): Promise<void>`, `withAudit<T>(actor: User, fn: (tx, audit) => Promise<T>): Promise<T>`.
-- `src/lib/current-user.ts`: `getCurrentUser(): Promise<User>` (cookie, fallback to default user), `setCurrentUser(userId)` server action.
-- `src/components/role-switcher.tsx` (client component, form POST to server action; works without JS via `<form>`).
-- `src/domain/calc/scenarios.ts`: award scenario maths.
-- `src/domain/calc/scenarios.test.ts`.
-- `src/db/queries/scenarios.ts`: `getScenarioInputs(tenderId)`.
-- `src/app/tenders/[id]/scenarios/page.tsx`, `src/app/tenders/[id]/scenarios/actions.ts` (`updateCoordinationCost`, `updateScenarioPercentages`).
-- `src/app/tenders/[id]/costs/actions.ts` (`updateFxRate`, `overrideReferenceCpm`, `clearReferenceCpmOverride`).
+- `src/db/schema/audit.ts`: `audit_log`. `src/db/schema/json.ts`: a jsonb column type that round-trips every JSON value (drizzle's built-in `jsonb` re-parses strings on read, turning `"15000.00"` into `15000`); also used for `offer_fields.value`.
+- `src/db/audit.ts`: `recordChanges(tx, actor, changes): Promise<number>`, one row per changed value, nothing for a no-op.
+- `src/db/mutations/tender-settings.ts`: `setCoordinationCost`, `setScenarioPercentages`, `setFxRate`, `setReferenceCpmOverride` (null clears). Each runs in one transaction with its audit rows and is called by the server actions and by the integration tests.
+- `src/domain/edit-rules.ts` (+ tests): validation of every edit (pure).
+- `src/db/queries/users.ts`, `src/lib/current-user.ts`: `getCurrentUser()` (cookie `gmte_user`, fallback to the user with `is_default`), `src/app/actions/user.ts`: `switchUser`.
+- `src/components/role-switcher.tsx` (client component, form POST to server action; works without JS via the Switch button).
+- `src/domain/calc/scenarios.ts` (+ tests): award scenario maths.
+- `src/lib/tender-costs.ts`: `resolveScenario` and `scenarioOffers`, shared by the costs and scenarios pages (instead of a separate `getScenarioInputs` query: the inputs are the same as for costs). `src/components/scenario-switch.tsx`.
+- `src/app/tenders/[id]/scenarios/page.tsx`, `actions.ts` (`updateCoordinationCost`, `updateScenarioPercentages`).
+- `src/app/tenders/[id]/costs/actions.ts` (`updateFxRate`, `updateReferenceCpm` with intent "clear" to restore the median).
+- `src/components/settings-forms.tsx`: the four edit forms (inline errors keep what was typed; pending disables the button).
 - `src/app/audit/page.tsx`, `src/db/queries/audit.ts`.
+- `src/app/error.tsx` (moved from `tenders/`), `src/app/global-error.tsx` (the root layout now reads the acting user from the database).
 
-Modify: `src/app/layout.tsx` (switcher, footer note), costs page (edit forms for FX and reference CPM), tender sub-nav, `tests/e2e/demo-path.spec.ts`.
+Modify: `src/components/app-header.tsx` (switcher, audit link, footer note), costs page (best-mix card in the strip, FX and reference CPM forms), tender sub-nav, `users.is_default` (seed: Petra), `tests/e2e/demo-path.spec.ts`.
 
 ## Schema
 
@@ -42,17 +45,18 @@ index audit_log(tender_id, at desc)
 ## Function signatures
 
 ```ts
-type OfferCountryCost = { offerId: string; agencyId: string; agencyScope: "group" | "local"; excludedFromMix: boolean; cost: CountryCost };
+type ScenarioOffer = { offerId: string; agencyName: string; scope: "group" | "local"; costs: OfferCosts };
 type ScenarioResult = {
   kind: "network_alone" | "best_mix";
-  agencyId: string | null;                 // null for best mix
-  perCountry: { countryCode: string; offerId: string | null; status: "complete" | "incomplete"; totalEur: Decimal | null }[];
+  offerId: string | null;                  // the network's offer; null for best mix (one offer per agency per tender)
+  label: string;                           // "Tessaride Collective alone", "Best mix (4 agencies)"
+  perCountry: { countryCode: string; offerId: string | null; agencyName: string | null; status: "complete" | "incomplete"; totalEur: Decimal | null; tie: boolean }[];
   coordinationCostEur: Decimal;            // best mix: cost × (agencies − 1); networks: 0
   totalEur: Decimal | null;                // null when any country is incomplete
   agencies: string[];
 };
-awardScenarios(costs: OfferCountryCost[], countries: string[], coordinationCostEur: Decimal): ScenarioResult[];
-bestMixSaving(results: ScenarioResult[]): { cheapestNetworkId: string; savingEur: Decimal; savingPct: Decimal } | null;
+awardScenarios(offers: ScenarioOffer[], countries: string[], coordinationCostEur: Decimal): ScenarioResult[];
+bestMixSaving(results: ScenarioResult[]): { cheapestNetworkOfferId: string; savingEur: Decimal; savingPct: Decimal } | null;
 ```
 
 Rules:

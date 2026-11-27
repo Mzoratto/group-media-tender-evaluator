@@ -1,0 +1,63 @@
+import { and, count, desc, eq, type SQL } from "drizzle-orm";
+import { db } from "@/db";
+import { auditLog, tenders } from "@/db/schema";
+
+export const AUDIT_PAGE_SIZE = 50;
+
+export type AuditRow = {
+  id: string;
+  at: Date;
+  userName: string;
+  tenderId: string | null;
+  tenderTitle: string | null;
+  entity: string;
+  entityId: string;
+  field: string;
+  oldValue: unknown;
+  newValue: unknown;
+  note: string | null;
+};
+
+export type AuditFilter = { tenderId?: string; entity?: string; page?: number };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Newest first, 50 per page. Unknown filter values match nothing rather than everything. */
+export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]; total: number; page: number; pages: number }> {
+  const conditions: SQL[] = [];
+  if (filter.tenderId !== undefined) {
+    if (!UUID.test(filter.tenderId)) return { rows: [], total: 0, page: 1, pages: 1 };
+    conditions.push(eq(auditLog.tenderId, filter.tenderId));
+  }
+  if (filter.entity) conditions.push(eq(auditLog.entity, filter.entity));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [{ n }] = await db.select({ n: count() }).from(auditLog).where(where);
+  const pages = Math.max(1, Math.ceil(n / AUDIT_PAGE_SIZE));
+  const page = Math.min(Math.max(1, filter.page ?? 1), pages);
+  const rows = await db
+    .select({
+      id: auditLog.id,
+      at: auditLog.at,
+      userName: auditLog.userName,
+      tenderId: auditLog.tenderId,
+      tenderTitle: tenders.title,
+      entity: auditLog.entity,
+      entityId: auditLog.entityId,
+      field: auditLog.field,
+      oldValue: auditLog.oldValue,
+      newValue: auditLog.newValue,
+      note: auditLog.note,
+    })
+    .from(auditLog)
+    .leftJoin(tenders, eq(tenders.id, auditLog.tenderId))
+    .where(where)
+    .orderBy(desc(auditLog.at), desc(auditLog.id))
+    .limit(AUDIT_PAGE_SIZE)
+    .offset((page - 1) * AUDIT_PAGE_SIZE);
+  return { rows, total: n, page, pages };
+}
+
+export async function listAuditTenders(): Promise<{ id: string; title: string }[]> {
+  return db.select({ id: tenders.id, title: tenders.title }).from(tenders).orderBy(tenders.title);
+}

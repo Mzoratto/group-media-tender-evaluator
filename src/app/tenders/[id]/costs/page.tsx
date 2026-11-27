@@ -1,23 +1,25 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { CostCell } from "@/components/cost-cell";
+import { ScenarioSwitch } from "@/components/scenario-switch";
+import { CpmOverrideForm, FxRateForm } from "@/components/settings-forms";
 import { getCostInputs } from "@/db/queries/tenders";
 import {
+  awardScenarios,
+  bestMixSaving,
   CHANNEL_LABELS,
   CHANNELS,
   cheapestFullCoverage,
-  dec,
   formatCount,
   formatMoney,
   formatPct,
   formatRate,
-  offerCosts,
   referencePlan,
-  scenarioFactor,
 } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { COST_NOTE_LABELS } from "@/domain/labels";
+import { resolveScenario, scenarioOffers } from "@/lib/tender-costs";
+import { updateFxRate, updateReferenceCpm } from "./actions";
 
 const CHANNEL_COLOURS = {
   tv: "bg-indigo-500",
@@ -27,22 +29,19 @@ const CHANNEL_COLOURS = {
   ooh: "bg-rose-500",
 } as const;
 
-const SCENARIOS = ["low", "expected", "high"] as const;
-type Scenario = (typeof SCENARIOS)[number];
-
 export default async function CostsPage({ params, searchParams }: PageProps<"/tenders/[id]/costs">) {
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const scenario: Scenario = SCENARIOS.find((s) => s === query.scenario) ?? "expected";
   const inputs = await getCostInputs(id);
   if (!inputs) notFound();
   const { tender } = inputs;
+  const resolved = resolveScenario(query.scenario, tender);
+  const auditHref = `/audit?tender=${tender.id}`;
 
-  const adjustPct = { low: tender.scenarioLowPct, expected: dec("0"), high: tender.scenarioHighPct };
-  const factor = scenarioFactor(adjustPct[scenario]);
-  const costs = inputs.offers.map((offer) => {
-    const c = offerCosts(inputs.plans, inputs.fx, offer.input, factor);
+  const offersForScenario = scenarioOffers(inputs, resolved.factor);
+  const costs = offersForScenario.map(({ costs: c }, i) => {
+    const offer = inputs.offers[i];
     // Notes stated once per offer (column header), with how many of its countries they apply to.
     const notes = new Map<string, number>();
     for (const country of Object.values(c.byCountry)) {
@@ -54,10 +53,10 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
     costs.map(({ offer, costs: c }) => ({ offerId: offer.offerId, countries: offer.input.countries, totalEur: c.group.totalEur })),
     inputs.countries,
   );
-
-  const scenarioLabel = (s: Scenario): string =>
-    s === "expected" ? "Expected" : `${s === "low" ? "Low" : "High"} (${adjustPct[s].isPositive() ? "+" : ""}${formatPct(adjustPct[s], 0)})`;
-  const scenarioName = scenario === "expected" ? "Expected scenario" : `${scenarioLabel(scenario).replace(" (", " scenario (")}`;
+  const results = awardScenarios(offersForScenario, inputs.countries, tender.coordinationCostEur);
+  const bestMix = results.find((r) => r.kind === "best_mix");
+  const saving = bestMixSaving(results);
+  const savingAgainst = results.find((r) => r.offerId === saving?.cheapestNetworkOfferId);
 
   return (
     <div className="space-y-8">
@@ -69,18 +68,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           remuneration − rebates contractually passed back. Retained or undisclosed rebates are never subtracted. A
           missing CPM or fee makes the country incomplete; nothing is filled in.
         </p>
-        <nav aria-label="Scenario" className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-sm">
-          {SCENARIOS.map((s) => (
-            <Link
-              key={s}
-              href={`/tenders/${tender.id}/costs?scenario=${s}`}
-              aria-current={s === scenario ? "page" : undefined}
-              className={`rounded px-3 py-1 ${s === scenario ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}
-            >
-              {scenarioLabel(s)}
-            </Link>
-          ))}
-        </nav>
+        <ScenarioSwitch basePath={`/tenders/${tender.id}/costs`} resolved={resolved} />
         <p className="text-xs text-slate-500">
           Scenarios scale the reference impressions. Fixed fees and retainers stay constant unless the offer states tiers.
         </p>
@@ -92,10 +80,10 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
             Group totals
           </h3>
           <p className="text-xs text-slate-600">
-            {scenarioName} · annual cost of each offer across the countries it covers, in EUR
+            {resolved.name} · annual cost of each offer across the countries it covers, in EUR
           </p>
         </div>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {costs.map(({ offer, costs: c }) => {
             const cheapest = offer.offerId === cheapestId;
             const allCountries = offer.input.countries.length === inputs.countries.length;
@@ -127,6 +115,23 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
               </li>
             );
           })}
+          {bestMix && (
+            <li className="rounded-lg border border-indigo-500 bg-white p-4 ring-1 ring-indigo-500">
+              <div className="text-sm font-medium">{bestMix.label}</div>
+              <div className="text-xs text-slate-500">
+                {bestMix.perCountry.map((c) => `${c.countryCode} ${c.agencyName?.split(" ")[0] ?? "none"}`).join(" · ")}
+              </div>
+              <div className="mt-2 text-lg font-semibold tabular-nums">
+                {bestMix.totalEur ? formatMoney(bestMix.totalEur, "EUR") : <span className="text-amber-800">Incomplete</span>}
+              </div>
+              {saving && savingAgainst && (
+                <div className={`text-xs font-medium ${saving.savingEur.isNegative() ? "text-amber-800" : "text-emerald-800"}`}>
+                  {formatMoney(saving.savingEur.abs(), "EUR")} ({formatPct(saving.savingPct.abs(), 2)}){" "}
+                  {saving.savingEur.isNegative() ? "above" : "below"} {savingAgainst.label}
+                </div>
+              )}
+            </li>
+          )}
         </ul>
         <p className="text-xs text-slate-500">
           Local agencies cover one country, so compare them country by country in the table below.
@@ -229,38 +234,38 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
         <h2 id="fx-heading" className="text-lg font-semibold">
           Exchange rates for this tender
         </h2>
-        <p className="text-sm text-slate-600">Entered by the buyer. EUR amount = local amount / rate.</p>
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-sm" aria-label="Exchange rates">
-            <thead className="bg-slate-50 text-left text-slate-600">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">Currency</th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">Rate (local currency per 1 EUR)</th>
-                <th scope="col" className="px-4 py-2 font-medium">Rate date</th>
-                <th scope="col" className="px-4 py-2 font-medium">Source</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {inputs.fxRows.map((r) => (
-                <tr key={r.currency}>
-                  <th scope="row" className="px-4 py-2 text-left font-medium">{r.currency}</th>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatRate(r.ratePerEur)}</td>
-                  <td className="px-4 py-2 tabular-nums">{r.date}</td>
-                  <td className="px-4 py-2">{r.source}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <p className="text-sm text-slate-600">
+          Entered by the buyer. EUR amount = local amount / rate. Changes are saved under the name in the header and
+          recorded in the audit log.
+        </p>
+        <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
+          {inputs.fxRows.map((r) =>
+            r.currency === "EUR" ? (
+              <p key={r.currency} className="text-sm text-slate-600">
+                EUR: rate {formatRate(r.ratePerEur)} (the reporting currency, not editable).
+              </p>
+            ) : (
+              <FxRateForm
+                key={r.currency}
+                action={updateFxRate.bind(null, tender.id, r.currency)}
+                currency={r.currency}
+                rate={formatRate(r.ratePerEur)}
+                date={r.date}
+                source={r.source}
+                auditHref={auditHref}
+              />
+            ),
+          )}
         </div>
       </section>
 
       <section aria-labelledby="plan-heading" className="space-y-3">
         <h2 id="plan-heading" className="text-lg font-semibold">
-          Reference media plan ({scenarioLabel(scenario).toLowerCase()})
+          Reference media plan ({resolved.labels[resolved.scenario].toLowerCase()})
         </h2>
         <p className="text-sm text-slate-600">
           Reference CPM = the latest-year group benchmark median for the country and channel, taken when the tender was
-          created.
+          created. The buyer can override a value; overrides are recorded in the audit log.
         </p>
         <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Channel colours">
@@ -294,7 +299,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
         <div className="space-y-2">
           {inputs.countries.map((code, i) => {
             const plan = inputs.plans[code];
-            const rows = referencePlan(plan, factor);
+            const rows = referencePlan(plan, resolved.factor);
             return (
               <details key={code} open={i === 0} className="rounded-lg border border-slate-200 bg-white">
                 <summary className="cursor-pointer px-4 py-2 font-medium">
@@ -328,6 +333,17 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                                     ? `Median ${meta.sourceYear}, n = ${meta.sampleSize}`
                                     : "Insufficient benchmark data"}
                               </span>
+                              <details className="text-xs">
+                                <summary className="cursor-pointer text-slate-600 hover:text-slate-900">Override</summary>
+                                <CpmOverrideForm
+                                  key={row.channel}
+                                  action={updateReferenceCpm.bind(null, tender.id, code, row.channel)}
+                                  label={`${countryName(code)} ${CHANNEL_LABELS[row.channel]} reference CPM (${plan.currency})`}
+                                  value={row.refCpm?.toFixed(2) ?? ""}
+                                  overridden={meta.overridden}
+                                  auditHref={auditHref}
+                                />
+                              </details>
                             </td>
                             <td className="px-4 py-2 text-right tabular-nums">
                               {row.impressions ? formatCount(row.impressions) : "—"}

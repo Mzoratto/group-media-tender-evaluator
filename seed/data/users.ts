@@ -8,6 +8,6 @@ export const SEED_USERS = [
   { key: "tomasz", name: "Tomasz Zieliński", title: "Head of Media", role: "media", canApprove: false },
   { key: "ivana", name: "Ivana Horvat", title: "Brand & CRM Manager", role: "brand_crm", canApprove: false },
   { key: "laura", name: "Laura Kazlauskienė", title: "Legal & Compliance Counsel", role: "legal", canApprove: false },
-].map((u) => ({ ...u, id: seedUuid(`user:${u.key}`) }));
+].map((u) => ({ ...u, id: seedUuid(`user:${u.key}`), isDefault: u.key === "petra" }));
 
 export const SEED_BUYER_ID = seedUuid("user:petra");

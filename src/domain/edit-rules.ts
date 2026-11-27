@@ -1,0 +1,58 @@
+import type Decimal from "decimal.js";
+import { dec } from "@/domain/calc";
+
+// Validation of buyer edits (pure). Values come back normalised as decimal strings for numeric columns.
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+export type ParsedFields<T, K extends string> = { ok: true; value: T } | { ok: false; errors: Partial<Record<K, string>> };
+
+/** Accepts "1234.5", "1234,5" and spaces as typed; never thousands separators. */
+function parseDecimal(input: string, maxDecimals: number): Decimal | null {
+  const cleaned = input.replace(/[\s\u00a0\u202f]/g, "");
+  const normalised = cleaned.includes(".") ? cleaned : cleaned.replace(",", ".");
+  const pattern = new RegExp(`^-?\\d+(\\.\\d{1,${maxDecimals}})?$`);
+  return pattern.test(normalised) ? dec(normalised) : null;
+}
+
+export function parseCoordinationCost(input: string): Parsed<string> {
+  const value = parseDecimal(input, 2);
+  if (!value || value.isNegative()) return { ok: false, error: "Enter an amount in EUR of 0 or more, with up to 2 decimals." };
+  return { ok: true, value: value.toFixed(2) };
+}
+
+export function parseScenarioPercentages(low: string, high: string): ParsedFields<{ low: string; high: string }, "low" | "high"> {
+  const l = parseDecimal(low, 2);
+  const h = parseDecimal(high, 2);
+  const errors: Partial<Record<"low" | "high", string>> = {};
+  if (!l || l.lessThan(-90) || l.greaterThan(0)) errors.low = "Low must be between -90 and 0.";
+  if (!h || h.lessThan(0) || h.greaterThan(300)) errors.high = "High must be between 0 and 300.";
+  if (!l || !h || Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { low: l.toFixed(2), high: h.toFixed(2) } };
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+export type FxRateInput = { rate: string; date: string; source: string };
+
+/** `today` is the ISO date the rate may not be later than. */
+export function parseFxRate(input: FxRateInput, today: string): ParsedFields<FxRateInput, keyof FxRateInput> {
+  const errors: Partial<Record<keyof FxRateInput, string>> = {};
+  const rate = parseDecimal(input.rate, 6);
+  if (!rate || !rate.greaterThan(0)) errors.rate = "Enter a rate greater than 0 with up to 6 decimals.";
+  if (!isCalendarDate(input.date)) errors.date = "Enter the rate date as YYYY-MM-DD.";
+  else if (input.date > today) errors.date = "The rate date cannot be in the future.";
+  const source = input.source.trim();
+  if (source.length < 1 || source.length > 80) errors.source = "Enter a source label of 1 to 80 characters.";
+  if (!rate || Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { rate: rate.toFixed(6), date: input.date, source } };
+}
+
+export function parseReferenceCpm(input: string): Parsed<string> {
+  const value = parseDecimal(input, 4);
+  if (!value || !value.greaterThan(0)) return { ok: false, error: "Enter a CPM greater than 0 with up to 4 decimals." };
+  return { ok: true, value: value.toFixed(4) };
+}
