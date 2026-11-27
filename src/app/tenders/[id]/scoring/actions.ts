@@ -106,8 +106,11 @@ async function suggestionContext(target: { tenderId: string; offerId: string; cr
   };
 }
 
-/** Live "Suggest score" (slice 09): one LLM call; the result is a pending suggestion that counts only once a person settles it. */
-export async function suggestScore(target: { tenderId: string; offerId: string; criterionId: string }, _prev: FormState, _formData: FormData): Promise<FormState> {
+/**
+ * Live "Suggest score" (slice 09): one LLM call; the result is a pending suggestion that counts only once a person
+ * settles it. Bound to its target; the form sends nothing else, so the form state and data arguments are not read.
+ */
+export async function suggestScore(target: { tenderId: string; offerId: string; criterionId: string }): Promise<FormState> {
   try {
     const provider = getLlmProvider();
     const input = await suggestionContext(target);

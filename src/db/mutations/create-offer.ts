@@ -113,7 +113,9 @@ export async function getAgencyChoices(tenderId: string): Promise<AgencyChoice[]
   ]);
   const tenderCodes = codes.map((c) => c.code);
   const thisIsSample = tender?.isSample === true;
-  const byId = new Map<string, AgencyChoice & { onlySample: boolean }>();
+  const byId = new Map<string, AgencyChoice>();
+  // Agencies with an offer (or none at all) outside sample tenders; the rest are known only from samples.
+  const notOnlySample = new Set<string>();
   for (const r of rows) {
     const a = r.agency;
     if (a.scope === "local" && (!a.homeCountry || !tenderCodes.includes(a.homeCountry))) continue;
@@ -123,15 +125,13 @@ export async function getAgencyChoices(tenderId: string): Promise<AgencyChoice[]
       scope: a.scope === "local" ? ("local" as const) : ("group" as const),
       homeCountry: a.homeCountry,
       hasOffer: false,
-      onlySample: true,
     };
     if (r.tenderId === tenderId) choice.hasOffer = true;
-    if (r.isSample !== true) choice.onlySample = false;
+    if (r.isSample !== true) notOnlySample.add(a.id);
     byId.set(a.id, choice);
   }
   return [...byId.values()]
-    .filter((c) => thisIsSample || c.hasOffer || !c.onlySample)
-    .map(({ onlySample: _, ...c }) => c)
+    .filter((c) => thisIsSample || c.hasOffer || notOnlySample.has(c.id))
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
