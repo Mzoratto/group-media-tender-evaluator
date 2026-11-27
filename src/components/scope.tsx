@@ -24,8 +24,8 @@ export const scopeLabel = (scope: Scope): string => LABELS[scope];
 export function ScopeBlock({ scope, active, children }: { scope: Scope; active: boolean; children: React.ReactNode }) {
   if (!active) return <>{children}</>;
   return (
-    <div data-scope={scope} className="space-y-2 rounded-lg border border-dashed border-slate-300 p-3 print:space-y-0 print:border-0 print:p-0">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500 print:hidden">{NOTES[scope]}</p>
+    <div data-scope={scope} className="space-y-2 rounded-card border border-dashed border-input-line p-3 print:space-y-0 print:border-0 print:p-0">
+      <p className="label-caps text-muted print:hidden">{NOTES[scope]}</p>
       {children}
     </div>
   );
@@ -35,7 +35,7 @@ export function ScopeBlock({ scope, active, children }: { scope: Scope; active: 
 export function CountryNote({ note }: { note?: string }) {
   if (!note) return null;
   return (
-    <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+    <p role="status" className="rounded-card bg-warn-bg p-3 text-sm text-warn-fg">
       {note}
     </p>
   );

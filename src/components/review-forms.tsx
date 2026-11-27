@@ -13,10 +13,10 @@ import { IDLE, type FormState } from "@/lib/form-state";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-const inputClass =
-  "w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm aria-[invalid=true]:border-red-600";
-const primary =
-  "rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60";
+const inputClass = "field";
+const primary = "btn btn-primary";
+// "Confirm as extracted" is the one main action on the review screen.
+const accent = "btn btn-accent";
 
 const REBATE_LABELS: Record<string, string> = {
   passed_back: "Passed back to the client",
@@ -32,7 +32,7 @@ const TIER_MODE_LABELS: Record<string, string> = {
 
 function ErrorText({ id, error }: { id: string; error?: string }) {
   return error ? (
-    <p id={id} className="text-xs text-red-700">
+    <p id={id} className="text-xs text-danger">
       {error}
     </p>
   ) : null;
@@ -50,15 +50,15 @@ export function ConfirmForm({
   const [state, formAction, pending] = useActionState(action, IDLE);
   return (
     <form action={formAction} className="space-y-1">
-      <button type="submit" className={primary} disabled={pending || blockedReason !== null} aria-describedby={blockedReason ? "confirm-blocked" : undefined}>
+      <button type="submit" className={accent} disabled={pending || blockedReason !== null} aria-describedby={blockedReason ? "confirm-blocked" : undefined}>
         {pending ? "Confirming…" : label}
       </button>
       {blockedReason && (
-        <p id="confirm-blocked" className="text-xs text-slate-600">
+        <p id="confirm-blocked" className="text-xs text-muted">
           {blockedReason}
         </p>
       )}
-      <p role="status" aria-live="polite" className="text-xs text-red-700">
+      <p role="status" aria-live="polite" className="text-xs text-danger">
         {state.status === "error" ? state.message : ""}
       </p>
     </form>
@@ -70,7 +70,7 @@ function ValueInputs({ kind, values, errors, currency }: { kind: FieldFormKind; 
   const uid = useId();
   const text = (name: string, label: string, props: { inputMode?: "decimal" | "numeric"; hint?: string } = {}) => (
     <div className="space-y-1">
-      <label htmlFor={`${uid}-${name}`} className="block text-xs font-medium text-slate-700">
+      <label htmlFor={`${uid}-${name}`} className="block text-xs font-medium text-ink">
         {label}
       </label>
       <input
@@ -82,13 +82,13 @@ function ValueInputs({ kind, values, errors, currency }: { kind: FieldFormKind; 
         aria-describedby={errors[name] ? `${uid}-${name}-error` : undefined}
         className={inputClass}
       />
-      {props.hint && <p className="text-xs text-slate-500">{props.hint}</p>}
+      {props.hint && <p className="text-xs text-muted">{props.hint}</p>}
       <ErrorText id={`${uid}-${name}-error`} error={errors[name]} />
     </div>
   );
   const select = (name: string, label: string, options: readonly string[], labels: Record<string, string> = {}) => (
     <div className="space-y-1">
-      <label htmlFor={`${uid}-${name}`} className="block text-xs font-medium text-slate-700">
+      <label htmlFor={`${uid}-${name}`} className="block text-xs font-medium text-ink">
         {label}
       </label>
       <select id={`${uid}-${name}`} name={name} defaultValue={values[name] ?? options[0]} className={inputClass}>
@@ -102,7 +102,7 @@ function ValueInputs({ kind, values, errors, currency }: { kind: FieldFormKind; 
   );
   const area = (name: string, label: string, hint: string) => (
     <div className="space-y-1">
-      <label htmlFor={`${uid}-${name}`} className="block text-xs font-medium text-slate-700">
+      <label htmlFor={`${uid}-${name}`} className="block text-xs font-medium text-ink">
         {label}
       </label>
       <textarea
@@ -114,7 +114,7 @@ function ValueInputs({ kind, values, errors, currency }: { kind: FieldFormKind; 
         aria-describedby={`${uid}-${name}-hint${errors[name] ? ` ${uid}-${name}-error` : ""}`}
         className={inputClass}
       />
-      <p id={`${uid}-${name}-hint`} className="text-xs text-slate-500">
+      <p id={`${uid}-${name}-hint`} className="text-xs text-muted">
         {hint}
       </p>
       <ErrorText id={`${uid}-${name}-error`} error={errors[name]} />
@@ -122,7 +122,7 @@ function ValueInputs({ kind, values, errors, currency }: { kind: FieldFormKind; 
   );
   const yesNo = (name: string, legend: string) => (
     <fieldset className="space-y-1">
-      <legend className="text-xs font-medium text-slate-700">{legend}</legend>
+      <legend className="text-xs font-medium text-ink">{legend}</legend>
       <div className="flex gap-4 text-sm">
         {["yes", "no"].map((v) => (
           <label key={v} className="flex items-center gap-1.5">
@@ -210,7 +210,7 @@ export function CorrectionForm({
         Not stated in the offer
       </label>
       <div className="space-y-1">
-        <label htmlFor={`${uid}-reason`} className="block text-xs font-medium text-slate-700">
+        <label htmlFor={`${uid}-reason`} className="block text-xs font-medium text-ink">
           Reason for the correction (required)
         </label>
         <textarea
@@ -225,7 +225,7 @@ export function CorrectionForm({
         <ErrorText id={`${uid}-reason-error`} error={errors.reason} />
       </div>
       <ErrorText id={`${uid}-value-error`} error={errors.value} />
-      <p role="status" aria-live="polite" className="text-xs text-red-700">
+      <p role="status" aria-live="polite" className="text-xs text-danger">
         {state.status === "error" && state.message ? state.message : ""}
       </p>
       <button type="submit" className={primary} disabled={pending}>

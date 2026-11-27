@@ -32,9 +32,9 @@
   --radius-control: 12px;
 
   --text-label: 0.6875rem; /* 11 px */
-  --text-label--line-height: 1rem;
+  --text-label--line-height: calc(1 / 0.6875); /* 16 px at 11 px; a ratio, so it scales when print shrinks the text */
   --text-micro: 0.625rem; /* 10 px */
-  --text-micro--line-height: 0.875rem;
+  --text-micro--line-height: calc(0.875 / 0.625);
 }
 
 :root {
@@ -90,6 +90,17 @@ body {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* A pill that holds a sentence: normal case, wraps as a box. */
+@utility pill-sentence {
+  display: inline-block;
+  border-radius: var(--radius-control);
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+}
 @utility pill-warn {
   background: var(--color-warn-bg);
   color: var(--color-warn-fg);
@@ -116,9 +127,13 @@ body {
   font-size: 0.75rem;
   line-height: 1rem;
   font-weight: 700;
+  /* Disabled: a flat, dashed control with muted text (5:1), whatever the variant. */
   &:disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    background: var(--color-subtle);
+    color: var(--color-muted);
+    border: 1px dashed var(--color-input-line);
+    filter: none;
   }
 }
 @utility btn-primary {

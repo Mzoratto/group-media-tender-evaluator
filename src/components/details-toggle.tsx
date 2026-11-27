@@ -7,7 +7,7 @@ export function DetailsToggle({ targetId }: { targetId: string }) {
       d.open = open;
     });
   };
-  const button = "rounded-md px-2.5 py-1 text-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50";
+  const button = "btn btn-secondary";
   return (
     <div className="flex gap-2 print:hidden">
       <button type="button" className={button} onClick={() => setAll(true)}>

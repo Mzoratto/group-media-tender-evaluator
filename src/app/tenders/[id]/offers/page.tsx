@@ -34,13 +34,13 @@ function FieldCell({
   benchmarks: Map<string, BenchmarkBadge[]>;
   reviewHref: string;
 }) {
-  if (!field) return <span className="text-slate-500">Not extracted</span>;
+  if (!field) return <span className="text-muted">Not extracted</span>;
   // Only exceptions get a pill: a verified, confirmed value is the normal case.
   const needsAttention = field.reviewStatus !== "confirmed" || field.verification !== "verified";
   const fieldFlags = flags.filter((f) => f.sourceFieldId === field.id);
   return (
     <div className="space-y-1.5">
-      <p className={field.value === null ? "font-medium text-amber-900" : "font-medium"}>{describeFieldValue(field.fieldKey, field.value)}</p>
+      <p className={field.value === null ? "w-fit rounded-control bg-warn-bg px-1.5 font-medium text-warn-fg" : "font-medium"}>{describeFieldValue(field.fieldKey, field.value)}</p>
       <BenchmarkBadges badges={benchmarks.get(field.id)} />
       {fieldFlags.length > 0 && (
         <div className="flex flex-wrap gap-1">
@@ -59,7 +59,7 @@ function FieldCell({
         </div>
       )}
       {field.reviewStatus === "corrected" && (
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-muted">
           Extracted: {describeFieldValue(field.fieldKey, field.extractedValue)}. Reason: {field.correctionReason}
         </p>
       )}
@@ -91,29 +91,29 @@ function Matrix({
 }) {
   // `relative`: absolutely positioned screen-reader text in the cells stays inside the scroll area.
   return (
-    <div className="relative overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div className="card relative overflow-x-auto">
       <table className="w-full min-w-[720px] table-fixed text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-slate-50 text-left text-slate-600">
+        <thead className="bg-subtle text-left text-muted">
           <tr>
-            <th scope="col" className="sticky left-0 w-40 bg-slate-50 px-3 py-2 font-medium">
+            <th scope="col" className="label-caps sticky left-0 w-40 bg-subtle px-4 py-3">
               Field
             </th>
             {offers.map((o) => (
-              <th key={o.offerId} scope="col" className="px-3 py-2 font-medium text-slate-900">
+              <th key={o.offerId} scope="col" className="label-caps px-4 py-3 text-ink">
                 {o.agencyName}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 align-top">
+        <tbody className="divide-y divide-line align-top">
           {rows.map((row) => (
             <tr key={row.id}>
-              <th scope="row" className="sticky left-0 bg-white px-3 py-3 text-left font-medium text-slate-700">
+              <th scope="row" className="sticky left-0 bg-card px-4 py-3.5 text-left font-medium text-ink">
                 {row.label}
               </th>
               {offers.map((o) => (
-                <td key={o.offerId} className="px-3 py-3">
+                <td key={o.offerId} className="px-4 py-3.5">
                   <FieldCell
                     field={row.pick(o)}
                     flags={flags.get(o.offerId) ?? []}
@@ -179,7 +179,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
   };
 
   if (offers.length === 0) {
-    return <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">No offers received yet.</p>;
+    return <p className="rounded-card border border-dashed border-input-line bg-card p-6 text-sm text-muted">No offers received yet.</p>;
   }
 
   const pricing = (country: string) => {
@@ -188,7 +188,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
     return (
       <>
         {missing.length > 0 && (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             Not offered in {countryName(country)}: {missing.map((o) => o.agencyName).join(", ")}.
           </p>
         )}
@@ -201,10 +201,10 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
     <div className="space-y-8">
       <CountryNote note={view.note} />
       <section aria-labelledby="received-heading" className="space-y-3">
-        <h2 id="received-heading" className="text-lg font-semibold">
+        <h2 id="received-heading" className="text-lg font-black tracking-tight">
           Offers and extraction review
         </h2>
-        <p className="max-w-3xl text-sm text-slate-600">
+        <p className="max-w-3xl text-sm text-muted">
           Every value comes with the passage it was read from. Code checks that each quote is really in the document; a person confirms or
           corrects every field. Only reviewed values should be relied on. Prices are set against the group median from the{" "}
           <Link href="/benchmarks" className="underline">
@@ -213,7 +213,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
           , leaving out this offer&apos;s own records.
         </p>
         {tender.isSample && (
-          <div className="max-w-3xl rounded-lg border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">
+          <div className="max-w-3xl rounded-card bg-ask-bg p-4 text-sm text-ask-fg">
             <p className="font-medium">This sample tender holds two planted test cases (hand-written, never re-recorded).</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               <li>The proposed team is quoted as a paraphrase, so the quote check marks it “Quote not found in document”.</li>
@@ -222,7 +222,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
           </div>
         )}
         {shown.length === 0 && (
-          <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">No offer covers {countryName(inView ?? "")}.</p>
+          <p className="rounded-card border border-dashed border-input-line bg-card p-6 text-sm text-muted">No offer covers {countryName(inView ?? "")}.</p>
         )}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {shown.map((o) => {
@@ -230,27 +230,26 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
             const toReview = fields.filter((f) => f.reviewStatus === "pending").length;
             const offerFlagCount = (flags.get(o.offerId) ?? []).filter((f) => relevant(f.countryCode)).length;
             return (
-              <li key={o.offerId} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="font-semibold">{o.agencyName}</h3>
-                <p className="text-xs text-slate-600">
+              <li key={o.offerId} className="card flex flex-col gap-2 p-5">
+                <h3 className="text-base font-extrabold">{o.agencyName}</h3>
+                <p className="text-xs text-muted">
                   {o.agencyScope === "group" ? "Group-wide network" : `Local agency · ${countryName(o.countries[0] ?? "")}`} · received {o.receivedOn}
                 </p>
-                <p className="text-xs text-slate-600">Fields: {o.extractionLabel}</p>
+                <p className="text-xs text-muted">Fields: {o.extractionLabel}</p>
                 <p className="text-sm font-medium">{inView ? countryHeadline(o.fields, inView) : offerHeadline(o.fields, o.countries)}</p>
-                <p className={toReview > 0 ? "text-sm font-medium text-amber-900" : "text-sm font-medium text-emerald-800"}>
-                  {toReview > 0 ? `${toReview} of ${fields.length} fields need review` : `All ${fields.length} fields reviewed`}
-                  {inView && <span className="block text-xs font-normal text-slate-600">{countryName(inView)} and whole-offer fields</span>}
+                <p className="text-sm">
+                  <span className={toReview > 0 ? "pill pill-warn" : "pill pill-ok"}>
+                    {toReview > 0 ? `${toReview} of ${fields.length} fields need review` : `All ${fields.length} fields reviewed`}
+                  </span>
+                  {inView && <span className="mt-1 block text-xs font-normal text-muted">{countryName(inView)} and whole-offer fields</span>}
                 </p>
                 {offerFlagCount > 0 && (
-                  <Link href={link("/compliance")} className="text-sm font-medium text-orange-900 underline">
+                  <Link href={link("/compliance")} className="pill pill-warn self-start underline">
                     ⚑ {offerFlagCount} contract {offerFlagCount === 1 ? "flag" : "flags"}
                     <span className="sr-only"> for {o.agencyName}</span>
                   </Link>
                 )}
-                <Link
-                  href={link(`/offers/${o.offerId}`)}
-                  className="mt-auto inline-block rounded-md bg-slate-900 px-3 py-1.5 text-center text-sm font-medium text-white hover:bg-slate-700"
-                >
+                <Link href={link(`/offers/${o.offerId}`)} className="btn btn-primary mt-auto">
                   {toReview > 0 ? "Review fields" : "Open offer"}
                   <span className="sr-only"> of {o.agencyName}</span>
                 </Link>
@@ -263,7 +262,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
       {!inView && (
         <section aria-labelledby="country-heading" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="country-heading" className="text-lg font-semibold">
+            <h2 id="country-heading" className="text-lg font-black tracking-tight">
               Pricing by country
             </h2>
             <DetailsToggle targetId="pricing-by-country" />
@@ -273,22 +272,22 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
               const a = attention(c);
               const notes = [a.pending > 0 ? `${a.pending} to review` : null, a.flags > 0 ? `${a.flags} ${a.flags === 1 ? "flag" : "flags"}` : null].filter(Boolean);
               return (
-                <details key={c} open={a.pending > 0 || a.flags > 0} className="group rounded-lg border border-slate-200 bg-white">
+                <details key={c} open={a.pending > 0 || a.flags > 0} className="group card">
                   <summary className="cursor-pointer space-y-1 px-4 py-2 text-sm">
                     <span className="font-medium">Pricing in {countryName(c)}</span>
-                    {notes.length > 0 && <span className="ml-2 text-amber-900">{notes.join(" · ")}</span>}
-                    <ul className="space-y-0.5 text-slate-700" aria-label={`Offers in ${countryName(c)}`}>
+                    {notes.length > 0 && <span className="pill pill-warn ml-2">{notes.join(" · ")}</span>}
+                    <ul className="space-y-0.5 text-ink" aria-label={`Offers in ${countryName(c)}`}>
                       {offers
                         .filter((o) => o.countries.includes(c))
                         .map((o) => (
                           <li key={o.offerId}>
                             <span className="font-medium">{o.agencyName}</span> · {countryHeadline(o.fields, c)}{" "}
-                            <span className="text-slate-500">· {openFor(o, c)}</span>
+                            <span className="text-muted">· {openFor(o, c)}</span>
                           </li>
                         ))}
                     </ul>
                   </summary>
-                  <div className="space-y-3 border-t border-slate-200 p-3">{pricing(c)}</div>
+                  <div className="space-y-3 border-t border-line p-3">{pricing(c)}</div>
                 </details>
               );
             })}
@@ -298,7 +297,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
 
       {shown.length > 0 && (
         <section aria-labelledby="terms-heading" className="space-y-3">
-          <h2 id="terms-heading" className="text-lg font-semibold">
+          <h2 id="terms-heading" className="text-lg font-black tracking-tight">
             Terms for the whole offer
           </h2>
           <ScopeBlock scope="offer" active={inView !== null}>
@@ -309,7 +308,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
 
       {inView && shown.length > 0 && (
         <section aria-labelledby="country-heading" className="space-y-3">
-          <h2 id="country-heading" className="text-lg font-semibold">
+          <h2 id="country-heading" className="text-lg font-black tracking-tight">
             Pricing in {countryName(inView)}
           </h2>
           {pricing(inView)}

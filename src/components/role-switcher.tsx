@@ -18,7 +18,7 @@ export function RoleSwitcher({ users, currentId }: { users: AppUser[]; currentId
   return (
     <form ref={form} action={switchUser} className="flex min-w-0 max-w-full items-center gap-2 text-xs">
       <input type="hidden" name="returnTo" value={returnTo} />
-      <label htmlFor="role-switcher" className="shrink-0 text-slate-600">
+      <label htmlFor="role-switcher" className="label-caps shrink-0 text-muted">
         Acting as
       </label>
       <select
@@ -26,7 +26,7 @@ export function RoleSwitcher({ users, currentId }: { users: AppUser[]; currentId
         name="userId"
         defaultValue={currentId}
         onChange={() => form.current?.requestSubmit()}
-        className="min-w-0 max-w-[13rem] truncate rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 sm:max-w-xs"
+        className="field min-w-0 max-w-[13rem] truncate text-xs sm:max-w-xs"
       >
         {users.map((u) => (
           <option key={u.id} value={u.id}>
@@ -34,7 +34,7 @@ export function RoleSwitcher({ users, currentId }: { users: AppUser[]; currentId
           </option>
         ))}
       </select>
-      <button type="submit" className="rounded-md border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-100">
+      <button type="submit" className="btn btn-secondary">
         Switch
       </button>
     </form>

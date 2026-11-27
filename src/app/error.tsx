@@ -41,12 +41,12 @@ export default function AppError({ retry }: { error: unknown; retry: () => void 
   };
 
   return (
-    <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-6">
-      <p className="font-medium text-amber-950">This page could not be loaded.</p>
-      <p className="mt-1 text-sm text-amber-900">The demo database may be waking up after being idle.</p>
-      <p role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-sm text-amber-950">
+    <div role="alert" className="card p-6">
+      <p className="font-extrabold text-ink">This page could not be loaded.</p>
+      <p className="mt-1 text-sm text-muted">The demo database may be waking up after being idle.</p>
+      <p role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-sm text-ink">
         {(retrying || step.kind === "wait") && (
-          <span aria-hidden className="inline-block size-4 animate-spin rounded-full border-2 border-amber-700 border-t-transparent motion-reduce:animate-none" />
+          <span aria-hidden className="inline-block size-4 animate-spin rounded-full border-2 border-ink border-t-transparent motion-reduce:animate-none" />
         )}
         {retrying
           ? "Trying again…"
@@ -58,7 +58,7 @@ export default function AppError({ retry }: { error: unknown; retry: () => void 
         type="button"
         onClick={manualRetry}
         disabled={retrying}
-        className="mt-4 rounded-md bg-amber-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-900 disabled:opacity-60"
+        className="btn btn-primary mt-4"
       >
         {step.kind === "wait" ? "Try now" : "Try again"}
       </button>

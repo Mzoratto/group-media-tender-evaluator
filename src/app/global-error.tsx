@@ -6,17 +6,17 @@ import "./globals.css";
 export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <html lang="en">
-      <body className="bg-slate-50 p-6 text-slate-900">
-        <p className="mb-4 inline-flex rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-900">
+      <body className="bg-page p-6 text-ink">
+        <p className="pill pill-warn mb-4">
           Demo with fictional data
         </p>
-        <div role="alert" className="max-w-xl rounded-lg border border-red-200 bg-red-50 p-6">
-          <p className="font-medium text-red-900">The app could not be displayed.</p>
-          <p className="mt-1 text-sm text-red-800">Try again in a few seconds.</p>
+        <div role="alert" className="card max-w-xl p-6">
+          <p className="font-extrabold text-ink">The app could not be displayed.</p>
+          <p className="mt-1 text-sm text-muted">Try again in a few seconds.</p>
           <button
             type="button"
             onClick={() => retry()}
-            className="mt-4 rounded-md bg-red-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800"
+            className="btn btn-primary mt-4"
           >
             Try again
           </button>

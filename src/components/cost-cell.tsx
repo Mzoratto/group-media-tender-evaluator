@@ -20,8 +20,8 @@ function NoteMarkers({ cost }: { cost: CountryCost }) {
             role="img"
             aria-label={meta?.label ?? n.kind}
             title={n.text}
-            className={`inline-flex size-4 items-center justify-center rounded-full text-[10px] font-bold ${
-              meta?.flag ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600"
+            className={`inline-flex size-4 items-center justify-center rounded-full text-micro font-extrabold ${
+              meta?.flag ? "bg-warn-bg text-warn-fg" : "bg-ask-bg text-ask-fg"
             }`}
           >
             {meta?.flag ? "!" : "i"}
@@ -34,11 +34,11 @@ function NoteMarkers({ cost }: { cost: CountryCost }) {
 
 /** One offer in one country: EUR total with formula and rate beside it, breakdown on demand. */
 export function CostCell({ cost }: { cost: CountryCost | undefined }) {
-  if (!cost) return <span className="text-sm text-slate-400">Not in this offer</span>;
+  if (!cost) return <span className="text-sm text-muted">Not in this offer</span>;
 
   const breakdown = (
     <details className="mt-1 text-xs">
-      <summary className="cursor-pointer text-slate-600 hover:text-slate-900">Breakdown ({cost.currency})</summary>
+      <summary className="cursor-pointer text-muted hover:text-ink">Breakdown ({cost.currency})</summary>
       <ul className="mt-1 space-y-1">
         {cost.lines.map((line) => (
           <li key={line.key}>
@@ -46,17 +46,17 @@ export function CostCell({ cost }: { cost: CountryCost | undefined }) {
               <span>{line.label}</span>
               <span className="tabular-nums">{formatMoney(line.amount, line.currency)}</span>
             </div>
-            <div className="text-slate-500">{line.formula}</div>
+            <div className="text-muted">{line.formula}</div>
           </li>
         ))}
         {cost.status === "complete" && (
-          <li className="flex justify-between gap-3 border-t border-slate-200 pt-1 font-medium">
+          <li className="flex justify-between gap-3 border-t border-line pt-1 font-bold">
             <span>Total</span>
             <span className="tabular-nums">{formatMoney(cost.totalLocal, cost.currency)}</span>
           </li>
         )}
         {cost.notes.map((n) => (
-          <li key={n.kind} className="text-amber-800">
+          <li key={n.kind} className="text-warn-fg">
             {n.text}
           </li>
         ))}
@@ -67,11 +67,11 @@ export function CostCell({ cost }: { cost: CountryCost | undefined }) {
   if (cost.status === "incomplete") {
     return (
       <div>
-        <div className="font-semibold text-amber-800">
+        <div className="font-extrabold text-warn-fg">
           Incomplete
           <NoteMarkers cost={cost} />
         </div>
-        <ul className="text-xs text-amber-800">
+        <ul className="text-xs text-warn-fg">
           {cost.missing.map((m) => (
             <li key={`${m.field}:${m.reason}`}>
               {fieldLabel(m.field)}: {MISSING_REASON_LABELS[m.reason] ?? m.reason}
@@ -85,11 +85,11 @@ export function CostCell({ cost }: { cost: CountryCost | undefined }) {
 
   return (
     <div>
-      <div className="font-semibold tabular-nums">
+      <div className="font-extrabold tabular-nums">
         {formatMoney(cost.totalEur, "EUR")}
         <NoteMarkers cost={cost} />
       </div>
-      <div className="text-xs text-slate-500">{cost.eurFormula}</div>
+      <div className="text-xs text-muted">{cost.eurFormula}</div>
       {breakdown}
     </div>
   );

@@ -22,9 +22,9 @@ export default async function ChecklistsPage({ searchParams }: PageProps<"/compl
   return (
     <div className="space-y-6">
       <div className="max-w-3xl space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Country checklists</h1>
-        <p className="text-sm text-slate-600">{COMPLIANCE_COPY.checklistIntro}</p>
-        <p className="text-xs text-slate-500">{COMPLIANCE_COPY.legalOnly}</p>
+        <h1 className="text-2xl font-black tracking-tight">Country checklists</h1>
+        <p className="text-sm text-muted">{COMPLIANCE_COPY.checklistIntro}</p>
+        <p className="text-xs text-muted">{COMPLIANCE_COPY.legalOnly}</p>
       </div>
 
       <nav aria-label="Country" className="flex flex-wrap gap-1.5">
@@ -33,8 +33,8 @@ export default async function ChecklistsPage({ searchParams }: PageProps<"/compl
             key={c}
             href={href(c, showArchived)}
             aria-current={c === country ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${
-              c === country ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
+            className={`rounded-control px-3 py-1 text-sm font-bold ${
+              c === country ? "bg-carbon text-on-carbon" : "btn-secondary"
             }`}
           >
             {countryName(c)}
@@ -48,20 +48,20 @@ export default async function ChecklistsPage({ searchParams }: PageProps<"/compl
       {TOPICS.map((topic) => {
         const list = items.filter((i) => i.topic === topic);
         return (
-          <section key={topic} aria-labelledby={`topic-${topic}`} className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
-            <h2 id={`topic-${topic}`} className="text-base font-semibold">
+          <section key={topic} aria-labelledby={`topic-${topic}`} className="card space-y-3 p-5">
+            <h2 id={`topic-${topic}`} className="text-base font-extrabold">
               {TOPIC_LABELS[topic]} · {countryName(country)}
             </h2>
             {list.length === 0 ? (
-              <p className="text-sm text-slate-600">{COMPLIANCE_COPY.noItems}</p>
+              <p className="text-sm text-muted">{COMPLIANCE_COPY.noItems}</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {list.map((item) => (
                   <li key={item.id} className="space-y-1 py-3">
                     <div className="flex flex-wrap gap-1.5 text-xs">
-                      {item.isPlaceholder && <span className="rounded bg-violet-100 px-1.5 py-0.5 font-medium text-violet-800">Placeholder</span>}
-                      {item.archived && <span className="rounded bg-slate-200 px-1.5 py-0.5 font-medium text-slate-700">Archived</span>}
-                      <span className="text-slate-500">Last changed by {item.updatedByName}</span>
+                      {item.isPlaceholder && <span className="pill pill-ask">Placeholder</span>}
+                      {item.archived && <span className="pill pill-dark">Archived</span>}
+                      <span className="text-muted">Last changed by {item.updatedByName}</span>
                     </div>
                     <ChecklistItemControls
                       key={`${item.id}-${item.text}-${item.archived}`}
