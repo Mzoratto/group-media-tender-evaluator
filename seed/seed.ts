@@ -1,7 +1,7 @@
 import { getTableColumns, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { Pool } from "pg";
+import { RetryingPool } from "@/db/retrying-pool";
 import { CHANNELS, dec, latestYearSample, median } from "@/domain/calc";
 import { isFieldKey, parseFieldValue } from "@/domain/offer-fields";
 import * as schema from "@/db/schema";
@@ -36,7 +36,7 @@ function excludedExcept(table: PgTable, keys: string[]): Record<string, SQL> {
  */
 export async function seedDatabase(directUrl: string, now = new Date()): Promise<SeedSummary> {
   const clock = seedClock(now);
-  const pool = new Pool({ connectionString: directUrl, max: 1 });
+  const pool = new RetryingPool({ connectionString: directUrl, max: 1 });
   const db = drizzle({ client: pool, schema });
   const t = schema;
 

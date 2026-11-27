@@ -2,7 +2,7 @@
 
 import "./globals.css";
 
-/** Shown when the root layout itself fails (it reads the acting user from the database). */
+/** Last resort when the root layout itself fails. Database outages are handled lower down (error.tsx, header). */
 export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <html lang="en">
@@ -11,8 +11,8 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           Demo with fictional data
         </p>
         <div role="alert" className="max-w-xl rounded-lg border border-red-200 bg-red-50 p-6">
-          <p className="font-medium text-red-900">The app could not reach its database.</p>
-          <p className="mt-1 text-sm text-red-800">It may be waking up. Try again in a few seconds.</p>
+          <p className="font-medium text-red-900">The app could not be displayed.</p>
+          <p className="mt-1 text-sm text-red-800">Try again in a few seconds.</p>
           <button
             type="button"
             onClick={() => retry()}
