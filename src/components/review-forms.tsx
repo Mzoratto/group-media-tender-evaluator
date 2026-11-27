@@ -138,6 +138,13 @@ function ValueInputs({ kind, values, errors, currency }: { kind: FieldFormKind; 
   switch (kind) {
     case "amount":
       return text("amount", `Amount (${currency})`, { inputMode: "decimal" });
+    case "fee":
+      return (
+        <div className="space-y-3">
+          {text("amount", `Fee (${currency})`, { inputMode: "decimal" })}
+          {area("tiers", "Volume tiers", 'Optional. One tier per line: "480000 up to 20000000" (fee up to that media cost), last line "640000 above". Leave empty for a flat fee.')}
+        </div>
+      );
     case "days":
       return text("days", "Payment terms (days)", { inputMode: "numeric" });
     case "yes_no":

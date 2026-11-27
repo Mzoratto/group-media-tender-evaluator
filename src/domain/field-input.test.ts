@@ -77,6 +77,45 @@ describe("parseCorrection", () => {
       value: { value: ["Lead", "Buyer"] },
     });
   });
+
+  it("keeps a fee's volume tiers and lets them be corrected as lines", () => {
+    const tiered = {
+      amount: "500000",
+      currency: "CZK",
+      tiers: [
+        { upToMedia: "20000000", amount: "500000" },
+        { upToMedia: null, amount: "650000" },
+      ],
+    };
+    // Unchanged form: the tiers survive the round trip.
+    expect(parseCorrection("fixed_fee_annual", { ...fieldFormDefaults("fixed_fee_annual", tiered), reason }, ctx)).toEqual({
+      ok: true,
+      value: { value: { ...tiered, amount: "500000.00" }, reason },
+    });
+    // Edited tier lines replace the tiers.
+    expect(
+      parseCorrection("fixed_fee_annual", { amount: "500000", tiers: "480000 up to 20000000\n640000 above", reason }, ctx),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        value: {
+          tiers: [
+            { upToMedia: "20000000", amount: "480000" },
+            { upToMedia: null, amount: "640000" },
+          ],
+        },
+      },
+    });
+    // Empty tier lines mean a flat fee; malformed lines are refused, not dropped.
+    expect(parseCorrection("retainer_monthly", { amount: "230000", tiers: "", reason }, ctx)).toMatchObject({
+      ok: true,
+      value: { value: { tiers: null } },
+    });
+    expect(parseCorrection("retainer_monthly", { amount: "230000", tiers: "480000 up to", reason }, ctx)).toMatchObject({
+      ok: false,
+      errors: { tiers: expect.any(String) },
+    });
+  });
 });
 
 describe("fieldFormDefaults", () => {
