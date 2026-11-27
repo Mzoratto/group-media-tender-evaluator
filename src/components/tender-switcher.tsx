@@ -10,7 +10,7 @@ export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]
   const chip = (t: TenderSummary) => {
     const active = t.id === activeId;
     return (
-      <li key={t.id}>
+      <li key={t.id} className="min-w-0 max-w-full">
         <Link
           href={`/tenders/${t.id}`}
           aria-current={active ? "page" : undefined}
@@ -27,12 +27,12 @@ export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]
   const live = tenders.filter((t) => !t.isSample);
   const samples = tenders.filter((t) => t.isSample);
   return (
-    <nav aria-label="Tenders" className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
-      <ul className="flex flex-wrap gap-2">{live.map(chip)}</ul>
+    <nav aria-label="Tenders" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+      <ul className="flex min-w-0 max-w-full flex-wrap gap-2">{live.map(chip)}</ul>
       {samples.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <span className="label-caps text-muted">Test samples</span>
-          <ul className="flex flex-wrap gap-2">{samples.map(chip)}</ul>
+          <ul className="flex min-w-0 max-w-full flex-wrap gap-2">{samples.map(chip)}</ul>
         </div>
       )}
     </nav>

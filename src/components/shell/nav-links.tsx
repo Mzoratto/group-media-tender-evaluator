@@ -37,7 +37,6 @@ export function NavLinks({ counts }: { counts: ShellCounts | null }) {
                 {counts && (
                   <span
                     className={`rounded-full px-2 text-label font-extrabold tabular-nums ${active ? "bg-carbon text-accent" : "bg-carbon-raised text-on-carbon-muted"}`}
-                    aria-label={`${counts[item.count]} ${item.label.toLowerCase()}`}
                   >
                     {counts[item.count]}
                   </span>

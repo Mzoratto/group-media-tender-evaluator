@@ -12,16 +12,17 @@ import { ShellFrame } from "./shell-frame";
 
 /** "DEMO · FICTIONAL DATA" (D47): on every page, in the sidebar and in the phone top bar. */
 export function DemoLabel() {
-  return <span className="pill bg-accent text-carbon">Demo · fictional data</span>;
+  return <span className="pill whitespace-nowrap bg-accent text-carbon">Demo · fictional data</span>;
 }
 
 function Brand() {
   return (
-    <Link href="/tenders" className="flex items-center gap-3">
+    <Link href="/tenders" className="relative flex items-center gap-3">
       <span aria-hidden className="grid size-9 place-items-center rounded-control bg-accent text-sm font-black text-carbon">
         TE
       </span>
-      <span className="text-sm leading-tight font-black tracking-wide uppercase">
+      {/* Below 420 px only the monogram shows, so the top bar fits; the name stays for screen readers. */}
+      <span className="sr-only text-sm leading-tight font-black tracking-wide uppercase min-[420px]:not-sr-only">
         Tender <span className="text-accent">Evaluator</span>
       </span>
     </Link>

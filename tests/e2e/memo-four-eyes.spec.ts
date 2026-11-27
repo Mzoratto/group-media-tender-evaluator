@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resetTestDatabase } from "../support/test-db";
+import { chooseUser } from "./act-as";
 import { expectPrintedMemo } from "./printed-memo";
 
 // Four eyes (D38): whoever made the procurement proposal cannot approve it. Starts from the seeded state
@@ -7,7 +8,7 @@ import { expectPrintedMemo } from "./printed-memo";
 test.beforeAll(resetTestDatabase);
 
 async function actAs(page: Page, label: string): Promise<void> {
-  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.getByLabel("Acting as").selectOption({ label })]);
+  await chooseUser(page, label);
   await page.reload();
 }
 

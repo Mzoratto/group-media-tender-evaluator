@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { offerFieldId, offerId } from "../../seed/data/offers";
 import { MAIN_TENDER_ID } from "../../seed/data/tender";
 import { onTestDatabase, resetTestDatabase } from "../support/test-db";
+import { chooseUser } from "./act-as";
 
 // Slice 07b, D40–D43: the country view. Starts from the seeded state.
 test.beforeAll(resetTestDatabase);
@@ -35,7 +36,7 @@ async function filteredText(page: Page): Promise<string> {
 
 /** Switch user; the switch returns to the same page without `?country=` (D42). */
 async function actAs(page: Page, label: string): Promise<void> {
-  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.getByLabel("Acting as").selectOption({ label })]);
+  await chooseUser(page, label);
   await page.waitForURL((url) => !url.searchParams.has("country"));
   await page.reload();
 }
@@ -190,7 +191,7 @@ test("a local user opens tenders in their country; switching user drops the choi
   await actAs(page, "Zofia Brzezińska · Marketing Manager Poland");
   await expect(page).not.toHaveURL(/country=/);
   await expect(active(page)).toHaveAccessibleName("Poland");
-  await expect(page.getByRole("link", { name: "Home country: PL" })).toBeVisible();
+  await expect(page.locator("#sidebar")).toContainText("Home country: Poland");
 
   await page.goto(`${base}/costs?country=all`);
   await expect(active(page)).toHaveAccessibleName("All countries");

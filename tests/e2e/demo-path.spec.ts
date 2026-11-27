@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { SEED_USERS } from "../../seed/data/users";
 import { resetTestDatabase } from "../support/test-db";
+import { chooseUser } from "./act-as";
 import { expectPrintedMemo } from "./printed-memo";
 
 test.beforeAll(resetTestDatabase);
@@ -14,13 +15,15 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   // 31–37 s (offer review 11.6 s, memo 7.6 s, the rest 1.7–4.3 s per step), past Playwright's 30 s default.
   // 60 s is about twice that, so a real slowdown still fails.
   test.setTimeout(60_000);
-  // Step 1: open the seeded tender and see four offers side by side.
+  // Step 1: open the seeded tender and see four offers side by side. Active tenders opens the first one (D48).
   await page.goto("/");
-  await expect(page).toHaveURL(/\/tenders$/);
-  await expect(page.getByText("Demo with fictional data").first()).toBeVisible();
-  await expect(page.getByText(/Offline/).first()).toBeVisible();
-
-  await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
+  await expect(page).toHaveURL(/\/tenders\/[0-9a-f-]+$/);
+  await expect(page.getByText("Demo · fictional data").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/Offline/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Tenders" }).getByRole("link", { name: /group media buying for a multi-market brand campaign/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const offers = page.getByRole("region", { name: "Offers received" });
   for (const agency of ["Ombrevale Media Network", "Tessaride Collective", "Wrzosmark Media", "Oltenvia Media"]) {
     await expect(offers.getByRole("heading", { name: agency })).toBeVisible();
@@ -66,10 +69,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(rebateFlag).toContainText("Needs Legal review · Petra Valentová");
   await expect(page.getByRole("region", { name: "Tessaride Collective" })).toContainText("Notice period longer than requested");
 
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST"),
-    page.getByLabel("Acting as").selectOption({ label: "Laura Kazlauskienė · Legal & Compliance Counsel" }),
-  ]);
+  await chooseUser(page, "Laura Kazlauskienė · Legal & Compliance Counsel");
   await page.reload();
   await rebateFlag.getByRole("button", { name: "Reviewed by Legal" }).click();
   await expect(rebateFlag).toContainText("Reviewed by Legal · Laura Kazlauskienė");
@@ -132,7 +132,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
 
   await page.getByRole("link", { name: /High/ }).click();
   await expect(page).toHaveURL(/scenario=high/);
-  await expect(page.getByText("Demo with fictional data").first()).toBeVisible();
+  await expect(page.getByText("Demo · fictional data").filter({ visible: true })).toBeVisible();
 
   // Step 4: award scenarios. Each group-wide network alone versus the best mix.
   await page.getByRole("link", { name: "Scenarios", exact: true }).click();
@@ -151,11 +151,8 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(bestMix).toContainText("9,807,228.82 EUR");
   await expect(bestMix).toContainText("518,662.86 EUR (5.02%) below the cheapest single network (Tessaride Collective alone)");
 
-  // The person acting is chosen in the header; edits are recorded under that name.
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST"),
-    page.getByLabel("Acting as").selectOption({ label: "Martin Krejčí · Group Procurement Lead" }),
-  ]);
+  // The person acting is chosen in the user menu; edits are recorded under that name.
+  await chooseUser(page, "Martin Krejčí · Group Procurement Lead");
   // The choice is kept in a cookie: it survives a reload.
   await page.reload();
   await expect(page.getByLabel("Acting as")).toHaveValue(martinId);
@@ -175,7 +172,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(tessarideCard).toContainText("Cheapest group-wide network");
   await expect(tessarideCard).toContainText("Ombrevale Media Network alone is 53,568.71 EUR (0.52%) above the cheapest single network");
 
-  await page.getByRole("link", { name: "Audit log", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Audit log/ }).click();
   const auditRow = page.getByRole("row").filter({ hasText: "Coordination cost per additional agency (EUR)" }).first();
   await expect(auditRow).toContainText("Martin Krejčí");
   await expect(auditRow).toContainText("0.00");
@@ -189,10 +186,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
   await page.getByRole("link", { name: "Scoring", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Weighted score by country" })).toBeVisible();
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST"),
-    page.getByLabel("Acting as").selectOption({ label: "Ana Popescu · Group Marketing Director" }),
-  ]);
+  await chooseUser(page, "Ana Popescu · Group Marketing Director");
   await page.reload();
   // The country switch in the tender header (D40): scores in the Czech Republic.
   await page.getByRole("navigation", { name: "Country view" }).getByRole("link", { name: "Czech Republic" }).click();
@@ -208,7 +202,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(tessarideStrategy).toContainText("Suggestion 4 → accepted 4 by Ana Popescu");
   await expect(tessarideStrategy).toContainText(/4\.00\s*3 scorers/);
 
-  await page.getByRole("link", { name: "Audit log", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Audit log/ }).click();
   const suggestionRow = page.getByRole("row").filter({ hasText: "Score suggestion · Tessaride Collective · Strategic & media approach" }).first();
   await expect(suggestionRow).toContainText("Ana Popescu");
   await expect(suggestionRow).toContainText("Suggested 4, final 4: Agree: the hub model fits the brief.");
@@ -228,10 +222,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(memo).toContainText("No procurement proposal yet.");
 
   // Petra (procurement) proposes an option with reasons; it sits apart from the computed evidence.
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST"),
-    page.getByLabel("Acting as").selectOption({ label: "Petra Valentová · Group Procurement Specialist" }),
-  ]);
+  await chooseUser(page, "Petra Valentová · Group Procurement Specialist");
   await page.reload();
   const proposal = memo.getByRole("region", { name: "Procurement proposal" });
   await proposal.getByLabel("Proposed option").selectOption({ label: "Tessaride Collective alone" });
@@ -239,10 +230,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await proposal.getByRole("button", { name: "Save proposal" }).click();
   await expect(proposal).toContainText("Tessaride Collective alone, proposed by Petra Valentová");
 
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST"),
-    page.getByLabel("Acting as").selectOption({ label: "Martin Krejčí · Group Procurement Lead" }),
-  ]);
+  await chooseUser(page, "Martin Krejčí · Group Procurement Lead");
   await page.reload();
   await memo.getByLabel("Option to approve").selectOption({ label: "Best mix (4 agencies)" });
   await memo.getByRole("button", { name: "Approve as Martin Krejčí" }).click();
@@ -253,10 +241,10 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(memo.getByText(/^Approved: Best mix \(4 agencies\), by Martin Krejčí on /).first()).toBeVisible();
   await expect(memo).toContainText("Proposed by Petra Valentová, approved by Martin Krejčí. The procurement proposal was Tessaride Collective alone.");
 
-  // The tender status follows the approval (one source of truth), on the tender list too.
+  // The tender status follows the approval (one source of truth), in the tender header too.
   const memoUrl = page.url();
   await page.goto("/tenders");
-  await expect(page.getByRole("listitem").filter({ hasText: /group media buying/ })).toContainText("Award approved: Best mix (4 agencies)");
+  await expect(page.locator("main header")).toContainText("Award approved: Best mix (4 agencies)");
   await page.goto(memoUrl);
   await expect(memo.getByText(/^Approved: Best mix/).first()).toBeVisible();
 

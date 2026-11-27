@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * One sidebar (D48): fixed on the left from `lg` up; below that a top bar whose menu button shows the same
@@ -17,10 +17,14 @@ export function ShellFrame({ brand, topBarExtra, children }: { brand: React.Reac
     setLastPath(pathname);
     setOpen(false);
   }
+  const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
+    // Escape closes the menu and puts the focus back on its button (it would otherwise sit on a hidden link).
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -33,13 +37,14 @@ export function ShellFrame({ brand, topBarExtra, children }: { brand: React.Reac
         <div className="flex items-center gap-2">
           {topBarExtra}
           <button
+            ref={button}
             type="button"
             className="btn bg-carbon-raised text-on-carbon"
             aria-expanded={open}
             aria-controls="sidebar"
             onClick={() => setOpen((o) => !o)}
           >
-            {open ? "Close" : "Menu"}
+            Menu
           </button>
         </div>
       </div>

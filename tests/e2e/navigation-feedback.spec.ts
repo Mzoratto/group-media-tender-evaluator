@@ -20,19 +20,19 @@ async function holdBackData(page: Page, ms: number): Promise<void> {
   );
 }
 
-test("the clicked tender link shows a loading marker while the tender loads", async ({ page }) => {
+test("the clicked tender chip shows a loading marker while the tender loads", async ({ page }) => {
   await holdBackData(page, 2000);
   await page.goto("/tenders");
-  const link = page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ });
-  await link.click();
-  await expect(link.getByRole("status")).toHaveText("Loading…");
   await expect(page.getByRole("heading", { name: "Offers received" })).toBeVisible({ timeout: 15_000 });
+  const chip = page.getByRole("navigation", { name: "Tenders" }).getByRole("link", { name: /Sample: planted test cases/ });
+  await chip.click();
+  await expect(chip.getByRole("status")).toHaveText("Loading…");
+  await expect(page.getByRole("heading", { level: 1, name: "Sample: planted test cases" })).toBeVisible({ timeout: 15_000 });
 });
 
 test("a clicked tender tab shows a loading marker while its page loads", async ({ page }) => {
   await holdBackData(page, 2000);
   await page.goto("/tenders");
-  await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
   await expect(page.getByRole("heading", { name: "Offers received" })).toBeVisible({ timeout: 15_000 });
   const tab = page.getByRole("navigation", { name: "Tender" }).getByRole("link", { name: /^Scoring/ });
   await tab.click();
