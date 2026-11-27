@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { recordChanges, type Actor } from "@/db/audit";
+import { syncTenderToBenchmark } from "@/db/benchmark-feed";
 import { tenderFxRates, tenderReferenceCpms, tenders } from "@/db/schema";
 import { dec, type Channel, type Currency } from "@/domain/calc";
 
@@ -87,6 +88,8 @@ export async function setFxRate(
         newValue,
       })),
     );
+    // Fee shares and effective commission rates depend on these settings (D39).
+    await syncTenderToBenchmark(tx, tenderId);
     return { changed: true };
   });
 }
@@ -151,6 +154,7 @@ export async function setReferenceCpmOverride(
         newValue: value,
       },
     ]);
+    await syncTenderToBenchmark(tx, tenderId);
     return { changed: true };
   });
 }

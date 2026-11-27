@@ -19,6 +19,9 @@ import { buildCountryTerms, buildGroupFees } from "@/domain/offer-terms";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** `db` or a transaction: the benchmark feed reads cost inputs inside the review transaction. */
+export type Reader = Pick<typeof db, "select">;
+
 function asCurrency(value: string): Currency {
   if (!(CURRENCIES as readonly string[]).includes(value)) throw new Error(`Unsupported currency ${value}`);
   return value as Currency;
@@ -97,9 +100,11 @@ export type TenderCostInputs = {
 };
 
 /** Cached per request: the tender layout and its pages both need the header. */
-export const getTenderHeader = cache(async (tenderId: string): Promise<TenderHeader | null> => {
+export const getTenderHeader = cache((tenderId: string): Promise<TenderHeader | null> => readTenderHeader(db, tenderId));
+
+export async function readTenderHeader(reader: Reader, tenderId: string): Promise<TenderHeader | null> {
   if (!UUID.test(tenderId)) return null;
-  const [t] = await db.select().from(tenders).where(eq(tenders.id, tenderId));
+  const [t] = await reader.select().from(tenders).where(eq(tenders.id, tenderId));
   if (!t) return null;
   return {
     id: t.id,
@@ -120,19 +125,22 @@ export const getTenderHeader = cache(async (tenderId: string): Promise<TenderHea
     nearTieTolerancePct: dec(t.nearTieTolerancePct),
     scoreTolerancePoints: dec(t.scoreTolerancePoints),
   };
-});
+}
 
 /** Everything the cost pages need for one tender. Null for an unknown or malformed id. Cached per request. */
 export const getCostInputs = cache(async (tenderId: string): Promise<TenderCostInputs | null> => {
   const tender = await getTenderHeader(tenderId);
-  if (!tender) return null;
+  return tender ? readCostInputs(db, tender) : null;
+});
 
+export async function readCostInputs(reader: Reader, tender: TenderHeader): Promise<TenderCostInputs> {
+  const tenderId = tender.id;
   const [countryRows, splitRows, fxRowsRaw, refRows, offerRows] = await Promise.all([
-    db.select().from(tenderCountries).where(eq(tenderCountries.tenderId, tenderId)),
-    db.select().from(tenderChannelSplits).where(eq(tenderChannelSplits.tenderId, tenderId)),
-    db.select().from(tenderFxRates).where(eq(tenderFxRates.tenderId, tenderId)),
-    db.select().from(tenderReferenceCpms).where(eq(tenderReferenceCpms.tenderId, tenderId)),
-    db
+    reader.select().from(tenderCountries).where(eq(tenderCountries.tenderId, tenderId)),
+    reader.select().from(tenderChannelSplits).where(eq(tenderChannelSplits.tenderId, tenderId)),
+    reader.select().from(tenderFxRates).where(eq(tenderFxRates.tenderId, tenderId)),
+    reader.select().from(tenderReferenceCpms).where(eq(tenderReferenceCpms.tenderId, tenderId)),
+    reader
       .select({
         offerId: offers.id,
         countries: offers.countries,
@@ -151,7 +159,7 @@ export const getCostInputs = cache(async (tenderId: string): Promise<TenderCostI
   const fieldRows =
     offerRows.length === 0
       ? []
-      : await db
+      : await reader
           .select({
             offerId: offerFields.offerId,
             countryCode: offerFields.countryCode,
@@ -217,4 +225,4 @@ export const getCostInputs = cache(async (tenderId: string): Promise<TenderCostI
       };
     }),
   };
-});
+}

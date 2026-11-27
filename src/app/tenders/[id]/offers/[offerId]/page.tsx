@@ -90,7 +90,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
   const str = (k: string): string => (typeof query[k] === "string" ? (query[k] as string) : "");
 
   const flags = offerFlags(review, tender, reviews);
-  const benchmarks = await getBenchmarkBadges([review]);
+  const benchmarks = await getBenchmarkBadges(id, [review]);
   const flagsOf = (f: ReviewField) => flags.filter((x) => x.sourceFieldId === f.id);
   const forLegal = review.fields.filter((f) => flagsOf(f).some((x) => waitsForLegal(x.review)));
   const isLegal = user.role === "legal";

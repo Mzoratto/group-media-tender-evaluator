@@ -17,19 +17,12 @@ export const SEED_REFERENCE_CPMS: Record<CountryCode, Record<Channel, string>> =
   LT: { tv: "3.20", online_video: "7.20", display: "1.70", paid_social: "2.60", ooh: "2.00" },
 };
 
-/** Fictional commission levels (%) per country: the rate on the first euro of media. */
-const SEED_COMMISSION_PCT: Record<CountryCode, string> = { CZ: "4.00", SK: "4.20", PL: "4.40", RO: "5.00", HR: "4.00", ME: "5.40", LT: "4.20" };
+/** Fictional effective commission rates (% of media cost at the contracted volume) per country. */
+const SEED_COMMISSION_PCT: Record<CountryCode, string> = { CZ: "3.40", SK: "3.80", PL: "3.60", RO: "4.20", HR: "3.80", ME: "4.60", LT: "3.80" };
 
-/** Fictional annual agency fees (local currency) per country. */
-const SEED_ANNUAL_FEES: Record<CountryCode, string> = {
-  CZ: "2900000",
-  SK: "32000",
-  PL: "450000",
-  RO: "380000",
-  HR: "28000",
-  ME: "18000",
-  LT: "23000",
-};
+/** Fictional agency fees as a share of the media cost they cover (%), per country and at group level (D39). */
+const SEED_FEE_PCT: Record<CountryCode, string> = { CZ: "3.00", SK: "3.60", PL: "3.20", RO: "3.80", HR: "3.60", ME: "4.20", LT: "3.60" };
+const SEED_GROUP_FEE_PCT = "2.80";
 
 /** Fictional day rates by role. EUR roles are recorded in several euro countries and compared across them. */
 const SEED_DAY_RATES: { role: string; currency: string; countries: CountryCode[]; rate: string }[] = [
@@ -47,12 +40,16 @@ const SEED_DAY_RATES: { role: string; currency: string; countries: CountryCode[]
 export type SeedBenchmarkRecord = {
   id: string;
   metric: BenchmarkMetric;
-  countryCode: CountryCode;
+  /** Null = group level. */
+  countryCode: CountryCode | null;
   channel: Channel | null;
   role: string | null;
   year: number;
   value: string;
   currency: string | null;
+  amount: string | null;
+  headlinePct: string | null;
+  rateBasis: "effective" | "headline" | null;
   kind: "quoted" | "contracted";
   sourceLabel: string;
   recordedOn: string;
@@ -70,16 +67,22 @@ const PREVIOUS = [
   { factor: "1.00", kind: "contracted", daysAgo: 470 },
 ] as const;
 
-const NOUN: Record<BenchmarkMetric, string> = { cpm: "CPM", commission_pct: "commission level", fee_annual: "annual fee", day_rate: "day rate" };
+const NOUN: Record<BenchmarkMetric, string> = {
+  cpm: "CPM",
+  commission_pct: "effective commission rate",
+  fee_pct: "fee share of media cost",
+  day_rate: "day rate",
+};
 
 type Series = {
   idPrefix: string;
   metric: BenchmarkMetric;
-  /** One country for every point, or one per point (day rates spread over euro countries). */
-  countries: CountryCode[];
+  /** One country for every point, or one per point (day rates spread over euro countries); null = group level. */
+  countries: (CountryCode | null)[];
   channel: Channel | null;
   role: string | null;
   currency: string | null;
+  rateBasis: "effective" | null;
   reference: string;
   decimals: number;
 };
@@ -100,6 +103,9 @@ function points(series: Series, clock: SeedClock): SeedBenchmarkRecord[] {
       year,
       value: dec(series.reference).times(row.factor).toFixed(series.decimals),
       currency: series.currency,
+      amount: null,
+      headlinePct: null,
+      rateBasis: series.rateBasis,
       kind: row.kind,
       sourceLabel: `Seed: fictional ${row.kind} ${NOUN[series.metric]}`,
       recordedOn: clock.daysAgo(row.daysAgo),
@@ -118,6 +124,7 @@ export function seedBenchmarkRecords(clock: SeedClock): SeedBenchmarkRecord[] {
         channel,
         role: null,
         currency: countryCurrency(country),
+        rateBasis: null,
         reference: SEED_REFERENCE_CPMS[country][channel],
         decimals: 2,
       })),
@@ -129,19 +136,32 @@ export function seedBenchmarkRecords(clock: SeedClock): SeedBenchmarkRecord[] {
       channel: null,
       role: null,
       currency: null,
+      rateBasis: "effective" as const,
       reference: SEED_COMMISSION_PCT[country],
       decimals: 2,
     })),
     ...countries.map((country) => ({
-      idPrefix: `benchmark:fee:${country}`,
-      metric: "fee_annual" as const,
+      idPrefix: `benchmark:fee-share:${country}`,
+      metric: "fee_pct" as const,
       countries: [country],
       channel: null,
       role: null,
-      currency: countryCurrency(country),
-      reference: SEED_ANNUAL_FEES[country],
-      decimals: 0,
+      currency: null,
+      rateBasis: null,
+      reference: SEED_FEE_PCT[country],
+      decimals: 2,
     })),
+    {
+      idPrefix: "benchmark:fee-share:group",
+      metric: "fee_pct" as const,
+      countries: [null],
+      channel: null,
+      role: null,
+      currency: null,
+      rateBasis: null,
+      reference: SEED_GROUP_FEE_PCT,
+      decimals: 2,
+    },
     ...SEED_DAY_RATES.map((r) => ({
       idPrefix: `benchmark:day-rate:${r.currency}:${r.role}`,
       metric: "day_rate" as const,
@@ -149,6 +169,7 @@ export function seedBenchmarkRecords(clock: SeedClock): SeedBenchmarkRecord[] {
       channel: null,
       role: r.role,
       currency: r.currency,
+      rateBasis: null,
       reference: r.rate,
       decimals: 0,
     })),
@@ -168,6 +189,9 @@ export function seedBenchmarkRecords(clock: SeedClock): SeedBenchmarkRecord[] {
       year: clock.year,
       value: p.value,
       currency: "EUR",
+      amount: null,
+      headlinePct: null,
+      rateBasis: null,
       kind: p.kind as "quoted" | "contracted",
       sourceLabel: `Seed: fictional ${p.kind} day rate`,
       recordedOn: clock.daysAgo(p.daysAgo),

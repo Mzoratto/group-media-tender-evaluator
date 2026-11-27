@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { recordChanges, type Actor } from "@/db/audit";
-import { syncOfferFieldsToBenchmark } from "@/db/benchmark-feed";
+import { syncOffersToBenchmark } from "@/db/benchmark-feed";
 import { offerFields, offers } from "@/db/schema";
 import { isFieldKey, parseFieldValue } from "@/domain/offer-fields";
 import type { MutationResult } from "./tender-settings";
@@ -32,7 +32,7 @@ export async function confirmOfferField(fieldId: string, actor: Actor): Promise<
     await recordChanges(tx, actor, [
       { tenderId, entity: "offer_field", entityId: fieldId, field: "review_status", oldValue: field.reviewStatus, newValue: "confirmed" },
     ]);
-    await syncOfferFieldsToBenchmark(tx, [fieldId]);
+    await syncOffersToBenchmark(tx, [field.offerId]);
     return { changed: true };
   });
 }
@@ -59,7 +59,7 @@ export async function correctOfferField(fieldId: string, correction: { value: un
       .update(offerFields)
       .set({ value, reviewStatus: "corrected", correctionReason: reason, reviewedBy: actor.id, reviewedAt: new Date() })
       .where(eq(offerFields.id, fieldId));
-    await syncOfferFieldsToBenchmark(tx, [fieldId]);
+    await syncOffersToBenchmark(tx, [field.offerId]);
     return { changed: true };
   });
 }

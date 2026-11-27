@@ -1,7 +1,7 @@
 import { getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { syncOfferFieldsToBenchmark } from "@/db/benchmark-feed";
+import { syncOffersToBenchmark } from "@/db/benchmark-feed";
 import { RetryingPool } from "@/db/retrying-pool";
 import * as schema from "@/db/schema";
 import { CHANNELS, dec, latestYearSample, median, type Channel, type Currency } from "@/domain/calc";
@@ -188,9 +188,9 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
         )
         .onConflictDoUpdate({ target: t.offerFields.id, set: excludedExcept(t.offerFields, ["id"]) });
       // Seeded fields are back in their seed state; the price database follows them (slice 07).
-      await syncOfferFieldsToBenchmark(
+      await syncOffersToBenchmark(
         tx,
-        offers.flatMap((o) => o.fields.map((f) => f.id)),
+        offers.map((o) => o.offer.id),
       );
 
       // One audit summary row per offer stands in for the individual seeded confirmations.

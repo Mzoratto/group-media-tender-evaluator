@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import type Decimal from "decimal.js";
 import { getBenchmarkRecords, listBenchmarks, type BenchmarkRow } from "@/db/queries/benchmarks";
 import { BENCHMARK_METRICS, METRIC_LABELS, type BenchmarkMetric } from "@/domain/benchmark";
 import { CHANNEL_LABELS, CHANNELS, type Channel } from "@/domain/calc";
@@ -13,10 +14,23 @@ function channelOrRole(r: BenchmarkRow): string {
   return r.role ?? "—";
 }
 
-function formatValue(r: BenchmarkRow): string {
-  const decimals = r.metric === "cpm" || r.metric === "commission_pct" ? 2 : 0;
-  const n = new Intl.NumberFormat("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(r.value.toNumber());
-  return r.metric === "commission_pct" ? `${n}%` : n;
+const number = (v: Decimal, decimals: number) =>
+  new Intl.NumberFormat("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v.toNumber());
+
+/** The value, and for commission and fees what it is a share of (D39). */
+function ValueCell({ r }: { r: BenchmarkRow }) {
+  if (r.metric === "cpm" || r.metric === "day_rate") return <>{number(r.value, r.metric === "cpm" ? 2 : 0)}</>;
+  const detail =
+    r.metric === "commission_pct"
+      ? r.rateBasis === "effective"
+        ? `effective at expected volume${r.headlinePct && !r.headlinePct.toDecimalPlaces(2).equals(r.value.toDecimalPlaces(2)) ? ` · headline ${number(r.headlinePct, 2)}%` : ""}`
+        : "headline rate"
+      : `of ${r.countryCode ? "" : "group "}media cost${r.amount && r.currency ? ` · ${number(r.amount, 0)} ${r.currency} a year` : ""}`;
+  return (
+    <>
+      {number(r.value, 2)}%<span className="block text-xs text-slate-500">{detail}</span>
+    </>
+  );
 }
 
 function Filter({ id, label, name, value, options }: { id: string; label: string; name: string; value: string; options: [string, string][] }) {
@@ -57,15 +71,22 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Benchmarks</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          The group price database: CPMs by country, channel and year, commission and fee levels, and day rates by role, in local currency.
-          Reviewed offer prices join it automatically as quoted records; contracted records come from signed contracts (here: fictional
-          seed data). Sample tenders never count.
+          The group price database: CPMs by country, channel and year in local currency; commission and fees as a share of the media cost
+          they cover (commission at the expected volume, labelled when only the headline rate is known); and day rates by role. Reviewed
+          offer prices join it automatically as quoted records; contracted records come from signed contracts (here: fictional seed data).
+          Sample tenders never count.
         </p>
       </div>
 
       <form method="get" className="flex flex-wrap items-end gap-3 text-sm" aria-label="Filter benchmarks">
         <Filter id="bm-metric" label="Metric" name="metric" value={filters.metric} options={BENCHMARK_METRICS.map((m) => [m, METRIC_LABELS[m]])} />
-        <Filter id="bm-country" label="Country" name="country" value={filters.country} options={countries.map((c) => [c, countryName(c)])} />
+        <Filter
+          id="bm-country"
+          label="Country"
+          name="country"
+          value={filters.country}
+          options={[...countries.map((c): [string, string] => [c, countryName(c)]), ["group", "Group level"]]}
+        />
         <Filter
           id="bm-item"
           label="Channel or role"
@@ -106,7 +127,7 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
                 <th scope="col" className="px-4 py-2 font-medium">Country</th>
                 <th scope="col" className="px-4 py-2 font-medium">Channel or role</th>
                 <th scope="col" className="px-4 py-2 font-medium">Year</th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">Value (local currency)</th>
+                <th scope="col" className="px-4 py-2 text-right font-medium">Value (local currency or % of media cost)</th>
                 <th scope="col" className="px-4 py-2 font-medium">Currency</th>
                 <th scope="col" className="px-4 py-2 font-medium">Kind</th>
                 <th scope="col" className="px-4 py-2 font-medium">Source</th>
@@ -116,10 +137,12 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="px-4 py-2">{METRIC_LABELS[r.metric as BenchmarkMetric]}</td>
-                  <td className="px-4 py-2">{r.countryCode ? countryName(r.countryCode) : "Group-wide"}</td>
+                  <td className="px-4 py-2">{r.countryCode ? countryName(r.countryCode) : "Group level"}</td>
                   <td className="px-4 py-2">{channelOrRole(r)}</td>
                   <td className="px-4 py-2 tabular-nums">{r.year}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatValue(r)}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    <ValueCell r={r} />
+                  </td>
                   <td className="px-4 py-2">{r.currency ?? "—"}</td>
                   <td className="px-4 py-2">
                     <span
