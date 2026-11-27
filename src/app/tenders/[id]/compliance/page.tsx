@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { SourceQuote } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
 import { LegalReviewForm } from "@/components/legal-review-form";
-import { getTenderCompliance, type ReviewView } from "@/db/queries/compliance";
+import { getTenderCompliance, waitsForLegal, type ReviewView } from "@/db/queries/compliance";
 import { COMPLIANCE_COPY, FLAG_KIND_LABELS, TOPIC_LABELS } from "@/domain/compliance-copy";
 import { countryName } from "@/domain/countries";
 import { getCurrentUser } from "@/lib/current-user";
@@ -35,7 +35,7 @@ export default async function CompliancePage({ params }: PageProps<"/tenders/[id
       )}
 
       {compliance.offers.map((offer) => {
-        const waiting = [...offer.flags, ...offer.checklist].filter((x) => x.review?.status === "needs_legal_review").length;
+        const waiting = [...offer.flags, ...offer.checklist].filter((x) => waitsForLegal(x.review)).length;
         return (
           <section key={offer.offerId} aria-labelledby={`offer-${offer.offerId}`} className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
