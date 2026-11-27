@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareToMedian, latestYearSample, median } from "./benchmark";
+import { compareToMedian, latestYearSample, median, quartiles } from "./benchmark";
 import { dec } from "./money";
 
 describe("median", () => {
@@ -51,5 +51,33 @@ describe("compareToMedian", () => {
   it("reports insufficient data below three values, with no percentage", () => {
     expect(compareToMedian(dec("100"), sample.slice(0, 2))).toEqual({ status: "insufficient_data", n: 2 });
     expect(compareToMedian(dec("100"), [])).toEqual({ status: "insufficient_data", n: 0 });
+  });
+});
+
+describe("quartiles (linear interpolation between closest ranks, as Excel QUARTILE.INC / R type 7)", () => {
+  const q = (values: string[]) => {
+    const r = quartiles(values.map((v) => dec(v)));
+    return [r.lower.toString(), r.median.toString(), r.upper.toString()];
+  };
+
+  it("gives the exact ranks for five values", () => {
+    // Positions (n − 1) × p = 1, 2, 3 on 10, 20, 30, 40, 50.
+    expect(q(["50", "10", "40", "20", "30"])).toEqual(["20", "30", "40"]);
+  });
+
+  it("interpolates between ranks", () => {
+    // Six values: positions 1.25, 2.5, 3.75 → 2 + 0.25 × 1, 3 + 0.5 × 1, 4 + 0.75 × 1.
+    expect(q(["1", "2", "3", "4", "5", "6"])).toEqual(["2.25", "3.5", "4.75"]);
+    // Seven values with uneven gaps: positions 1.5, 3, 4.5.
+    expect(q(["1", "3", "4", "10", "12", "20", "40"])).toEqual(["3.5", "10", "16"]);
+  });
+
+  it("agrees with median() on the middle value", () => {
+    const values = ["7", "1", "9", "4", "12", "3"].map((v) => dec(v));
+    expect(quartiles(values).median.equals(median(values))).toBe(true);
+  });
+
+  it("rejects an empty sample", () => {
+    expect(() => quartiles([])).toThrow();
   });
 });
