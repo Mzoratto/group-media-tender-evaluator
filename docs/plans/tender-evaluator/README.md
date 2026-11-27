@@ -22,7 +22,7 @@ A reviewer gives it about three minutes. The demo path below must work perfectly
 - VAT, indexation, live FX feeds, valuing payment terms in money.
 - Live bidding engine (the e-auction is a log).
 - Storing uploaded files. Only the extracted text and its SHA-256 are kept.
-- Deployment. The app stays deployable (no local file writes at runtime, pooled DB connections), but no slice deploys it. Slice 13 (demo reset) assumes a Vercel deployment for its scheduled reset; that assumption waits for the owner's OK. Migrations and the seed reach `production` only by the owner or with the owner's explicit OK (D26).
+- Deployment. The app stays deployable (no local file writes at runtime, pooled DB connections), but no slice deploys it. Slice 13 (demo reset) assumes a Vercel deployment for its scheduled reset; that assumption waits for the owner's OK. Migrations and the seed reach `production` only by the owner or with the owner's explicit OK (D26). The deployment step adds a guarded production path for migrations with the same two-part guard as the seed: an explicit `--confirm production`, and the Neon branch check (`neon.branch_id` equals the production branch) before anything is written (D55).
 - CI of any kind. No GitHub Actions, no PR review workflows. Reviews run on the owner's local PR-Agent runner.
 
 ## Architecture
@@ -259,6 +259,7 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D52 | Rate benchmarks show lower quartile, median and upper quartile from five records up, the median only from three to four, "Insufficient data" below three. Quartiles by linear interpolation between closest ranks (as Excel QUARTILE.INC, R type 7), stated in the code and on the page | owner, after PR #10 |
 | D53 | Blind mode (DS3) is set per tender by procurement and audited. While on, users who score quality criteria see "Bidder A" to "Bidder D" (fixed order) on every tender page, the audit log included, with no link to offer documents; procurement and Legal see names with a banner saying scorers are blinded and that single-country bidders may be identifiable | owner, after PR #10 |
 | D54 | Score locking (DS3): procurement locks quality scores (audited; blocks score changes); unlocking needs a reason and is audited; a procurement proposal can only be saved while scores are locked; blind mode names return on locking | owner, after PR #10 |
+| D55 | Deployment step: migrations get a guarded production path with the same two-part guard as the seed (D26 as enforced after PR #12): an explicit `--confirm production`, and the Neon branch check (`neon.branch_id` must be the production branch) before anything is written. Until then `drizzle.config.ts` knows only `dev` and `test` | owner, after PR #13 |
 
 ## Verification commands (every slice)
 

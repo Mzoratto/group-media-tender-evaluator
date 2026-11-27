@@ -40,7 +40,7 @@ Alternatives considered and not taken: owner command only (the public demo drift
 
 ## Production database (D26)
 
-Migrations and the seed have only been applied to `dev` and `test`. `production` gets them once, by the owner or with the owner's explicit OK, as part of deploying. This slice does not run anything against `production` by itself; the first production reset runs only after that.
+Migrations and the seed have only been applied to `dev` and `test`. `production` gets them once, by the owner or with the owner's explicit OK, as part of deploying. This slice does not run anything against `production` by itself; the first production reset runs only after that. The seed already refuses production without `--confirm production` and checks the Neon branch before writing (PR #13); the deployment step gives migrations the same two-part guard (D55), and `demo:reset` uses it too.
 
 ## Dependencies
 
