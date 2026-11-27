@@ -74,7 +74,8 @@ flowchart LR
 | `TEST_DATABASE_URL_UNPOOLED` | test migrations | done | Direct, branch `test`. In `.env.example` and `.env.local` since the plan PR. |
 | `ENABLE_LIVE_LLM` | app | 1 (badge), 9 (calls) | `true` enables uploads and live score suggestions. Default off. |
 | `ANTHROPIC_API_KEY` | `src/llm/anthropic.ts` | 1 (badge), 9 | Never logged, never sent to the client. |
-| `LLM_MODEL` | `src/llm/anthropic.ts` | 1 (badge), 9 | Model id, e.g. a current Claude Sonnet id. |
+| `LLM_MODEL` | `src/llm/anthropic.ts` | 1 (badge), 9 | Model id for field extraction and score suggestions; `.env.example` suggests `claude-haiku-5-5` (D28). |
+| `LLM_MODEL_FLAGS` | `src/llm/anthropic.ts` | 9 | Model id for the contract-flags step; `.env.example` suggests `claude-sonnet-5-5`. Unset: the flags step uses `LLM_MODEL`. |
 
 Live mode = `ENABLE_LIVE_LLM === "true"` and `ANTHROPIC_API_KEY` and `LLM_MODEL` set. Anything else is offline mode, and the badge says which variable is missing (names only).
 
@@ -202,7 +203,7 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D3 | Reference CPM = per-tender snapshot of the latest-year benchmark median, only records dated before the tender; buyer override is audited | answer 3 |
 | D4 | Hand-scored criteria scored once per agency, applied to all its countries | answer 4 |
 | D5 | Only "Price" is formula-scored. Hand-scored commercial criteria need a comment, and show the related flags (payment terms, notice period, audit rights) beside the score field | answer 5 |
-| D6 | Slices 3–8 use hand-written fixtures labelled "saved (hand-prepared)". Slice 9 re-records with the real model, commits output exactly as returned, labelled "saved (recorded from <model id> on <date>)". Recorded extractions are never hand-edited; failed quote checks stay "unverified". If the model misses the retained rebate or invents payment terms, the prompt is changed and re-recorded, and the change is reported | answer 6 |
+| D6 | Slices 3–8 use hand-written fixtures labelled "saved (hand-prepared)". Slice 9 records with the real models, commits output exactly as returned, labelled "saved (recorded from <model ids> on <date>)". Recorded extractions are never hand-edited; failed quote checks stay "unverified". If a model misses the retained rebate or invents payment terms, the prompt is changed and re-recorded, and the change is reported. Whether recordings replace the hand-written files or sit beside them is open question Q2 in slice 09 | answer 6, owner after PR #3 |
 | D7 | Tier modes `marginal` and `whole_volume`, no default. Tiers without a stated mode → `not_stated` → country total incomplete until the buyer chooses; choice audited; memo lists it as an open question. Ombrevale states its mode | answer 7 |
 | D8 | Seed: cost fields confirmed by Petra Valentová with seeded audit rows; "not stated" fields, any unverified fields and a few non-cost fields left pending | answer 8 |
 | D9 | Draft brief from a fixed template, no LLM | answer 9 |
@@ -224,6 +225,7 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D25 | Demo reset: a slice before the README restores the seeded state (including clearing audit rows and visitor edits). Proposed mechanism in slice 13: an owner command plus a secret-protected Vercel Cron route that answers 404 to everyone else. Waiting for the owner's OK | owner, after PR #3 |
 | D26 | Migrations and the seed have only been applied to `dev` and `test`. `production` gets them once, by the owner or with the owner's explicit OK | owner, after PR #3 |
 | D27 | Cold starts: the database pool retries transient connection failures (timeouts, refused or unreachable hosts) with a short backoff, and pages show a loading state while the database wakes. Built in slice 03 | owner, after PR #3 |
+| D28 | Live extraction is two LLM calls on the same extracted text: fields (`LLM_MODEL`) and contract flags (`LLM_MODEL_FLAGS`, falling back to `LLM_MODEL`); no model id in code; both return verbatim quotes checked by `verifyQuote`. An extraction check (`npm run llm:check`) compares live output with the hand-written answer key, is run with the default models and with one model for both steps, and both results are committed under `docs/`. The comparison page shows which model produced fields and flags. Open questions Q1–Q3 in slice 09 | owner, during slice 03 |
 
 ## Verification commands (every slice)
 
