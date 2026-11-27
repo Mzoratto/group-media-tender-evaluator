@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LinkPending } from "./link-pending";
 
 export function TenderNav({ tenderId }: { tenderId: string }) {
   const pathname = usePathname();
@@ -28,6 +29,7 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
             }`}
           >
             {item.label}
+            <LinkPending />
           </Link>
         );
       })}
