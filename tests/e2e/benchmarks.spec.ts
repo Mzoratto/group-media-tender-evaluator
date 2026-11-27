@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { resetTestDatabase } from "../support/test-db";
+
+test.beforeAll(resetTestDatabase);
 
 test("benchmarks: filter the price database, then see offers against the group median", async ({ page }) => {
   test.setTimeout(60_000);

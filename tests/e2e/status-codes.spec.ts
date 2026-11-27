@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { MAIN_TENDER_ID } from "../../seed/data/tender";
+import { resetTestDatabase } from "../support/test-db";
+
+test.beforeAll(resetTestDatabase);
 
 // HTTP status is fixed when streaming starts, so the tender lookup must run before any loading boundary.
 

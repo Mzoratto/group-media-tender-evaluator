@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { SEED_USERS } from "../../seed/data/users";
+import { resetTestDatabase } from "../support/test-db";
 import { expectPrintedMemo } from "./printed-memo";
+
+test.beforeAll(resetTestDatabase);
 
 const martinId = SEED_USERS.find((u) => u.key === "martin")?.id ?? "";
 

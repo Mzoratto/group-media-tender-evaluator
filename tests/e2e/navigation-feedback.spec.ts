@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { resetTestDatabase } from "../support/test-db";
+
+test.beforeAll(resetTestDatabase);
 
 // A slow first click (database waking up) must never look frozen: the clicked link shows "Loading…" until
 // the next page arrives. The test holds back every data request, prefetches included, as a waking database
