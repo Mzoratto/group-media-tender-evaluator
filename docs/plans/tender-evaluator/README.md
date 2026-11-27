@@ -288,7 +288,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | DS1 | Design tokens and shell | ☑ | #11 |
 | DS2 | Evaluation workspace | ☑ | #12 |
 | 08 | Tender setup and draft brief | ☐ | |
-| 09 | Live extraction and live suggestions | ☐ | |
+| 09 | Live extraction and live suggestions | ☑ | #14 |
 | 10 | Contract tracker | ☐ | |
 | 11 | Dashboard, report and exports | ☐ | |
 | 12 | E-auction log | ☐ | |
