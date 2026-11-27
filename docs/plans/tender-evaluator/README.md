@@ -182,6 +182,7 @@ Criteria (sum 100): Price 40 (commercial, formula); Commercial terms 10 (commerc
 | 05 | [Scoring and evaluation](slice-05-scoring.md) | 02, 04 | 5 |
 | 06 | [Recommendation memo with named approval](slice-06-memo.md) | 05 | 6 |
 | 07 | [Price-benchmarking database](slice-07-benchmarks.md) | 03 | |
+| 07b | [Country view](slice-07b-country-view.md) | 06, 07 | |
 | 08 | [Tender setup and draft brief](slice-08-tender-setup.md) | 02, 05 | |
 | 09 | [Live extraction and live suggestions](slice-09-live-llm.md) | 03, 05, 08 | |
 | 10 | [Contract tracker](slice-10-contract-tracker.md) | 02 | |
@@ -190,7 +191,7 @@ Criteria (sum 100): Price 40 (commercial, formula); Commercial terms 10 (commerc
 | 13 | [Demo reset](slice-13-demo-reset.md) (mechanism awaiting owner OK) | 01–12 | |
 | 14 | [Project README and final demo run](slice-14-readme.md) | all | |
 
-Slices 01–09 are the MVP. After slice 09 is merged: run the demo path with no API key and report before slice 10.
+Slices 01–09 and 07b are the MVP. After slice 09 is merged: run the demo path with no API key and report before slice 10.
 
 Order change from the brief: the role switcher and audit log move from slice 3 to slice 2. Slice 2 introduces the first user edits (coordination cost, scenario percentages, FX rates), and every edit must be audited from the first one. Slice 1 shows those values read-only. Slice 13 is added so the project README is its own reviewable PR.
 
@@ -237,6 +238,11 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D37 | Benchmark feed and comparison: confirmed or corrected price fields feed `quoted` records (CPMs; commission and fees as in D39; one day rate per rate-card role, group-wide when the rate card covers several countries); pending or "not stated" fields feed none. Like with like: CPM by country, channel and currency; fee shares by country, group-level fee shares with each other; day rates by role and currency; commission across the group. Latest year only (D18), every record of the offer being compared left out, below 3 values "insufficient data (n = …)" | slice 07, amended by D39 |
 | D38 | Four eyes: whoever made the current procurement proposal cannot approve the memo, whichever option; the approve panel names the other approver(s) and the server refuses. The memo states "Proposed by X, approved by Y" | owner, after PR #8 |
 | D39 | Fees and commission are benchmarked against the media cost they cover, on the reference plan at the expected scenario: fixed fees and retainers (× 12) as % of that country's media cost, with the amount and currency beside it; group-level fees as % of group media cost in EUR, labelled "group level"; commission as the effective rate (commission ÷ media cost) with the headline rate beside it when they differ. Without an effective rate (tier mode not stated, media cost unknown) the headline rate is used and labelled. A change to any field of an offer, or to FX rates or reference CPMs, rebuilds the offer's records | owner, after PR #8 |
+| D40 | Country view URL: `?country=<code>` filters every tender tab; `?country=all` is an explicit all-countries choice; no parameter means the acting user's home country if the tender covers it, else all. The header switch (codes on small screens, names on wide ones, exactly one active) replaces the offers and scoring pickers and is carried across tabs | owner, after PR #8 |
+| D41 | In a country view, per-country rows, cells, fields, flags and checklist items are filtered; items computed across countries or stated once per offer (award scenarios, group totals, group-level fees, overall and hand scores, the memo) stay visible, labelled "Group level", never silently filtered | owner, after PR #8 |
+| D42 | Users have an optional home country; the six group users have none. Two local users: marketing managers for Poland and Romania, who can score quality criteria and send items to Legal but cannot make the procurement proposal or approve. Switching user drops `country` from the URL. Changing a home country is audited | owner, after PR #8 |
+| D43 | Offers tab in "All countries": one pricing section per country, collapsible, expanded by default when the country has a flag or a field still to review | owner, after PR #8 |
+| D44 | For the country view the maths module may return local-currency amounts beside EUR; no calculation changes and the pinned totals stay unchanged | owner, after PR #8 |
 
 ## Verification commands (every slice)
 
@@ -261,6 +267,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | 05 | Scoring and evaluation | ☑ | #6 |
 | 06 | Recommendation memo with named approval | ☑ | #7 |
 | 07 | Price-benchmarking database | ☑ | #8 |
+| 07b | Country view | ☐ | |
 | 08 | Tender setup and draft brief | ☐ | |
 | 09 | Live extraction and live suggestions | ☐ | |
 | 10 | Contract tracker | ☐ | |
