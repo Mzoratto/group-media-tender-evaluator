@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import { approvalBlockers, buildMemo, memoHash, type MemoInputs } from "./memo";
+
+// Shaped like the seeded result: three options within 0.70 points, the cheapest (best mix) scoring lowest.
+// Score components are chosen so that S(40) = 0.4 × priceOnly + 0.6 × qualityOnly reproduces the scores.
+function inputs(overrides: Partial<MemoInputs> = {}): MemoInputs {
+  return {
+    tender: { title: "Demo tender", scoreTolerancePoints: "1.00", priceWeight: 40, savingsBaselineEur: "10600000.00", savingsBaselineLabel: "2026 rates" },
+    options: [
+      {
+        id: "omb",
+        label: "Ombrevale Media Network alone",
+        kind: "network_alone",
+        agencies: ["Ombrevale Media Network"],
+        offerIds: ["o-omb"],
+        totalEur: "10379460.39",
+        lowEur: "8314968.31",
+        highEur: "12443352.46",
+        score: "83.21",
+        components: { priceOnly: "95", qualityOnly: "75.35" },
+        criteria: [
+          { name: "Strategic & media approach", score: "4.33" },
+          { name: "Data, tools & reporting", score: "4.33" },
+        ],
+      },
+      {
+        id: "tes",
+        label: "Tessaride Collective alone",
+        kind: "network_alone",
+        agencies: ["Tessaride Collective"],
+        offerIds: ["o-tes"],
+        totalEur: "10325891.68",
+        lowEur: "8321433.34",
+        highEur: "12330350.01",
+        score: "83.02",
+        components: { priceOnly: "95.5", qualityOnly: "74.70" },
+        criteria: [
+          { name: "Strategic & media approach", score: "4.00" },
+          { name: "Data, tools & reporting", score: "3.33" },
+        ],
+      },
+      {
+        id: "best_mix",
+        label: "Best mix (4 agencies)",
+        kind: "best_mix",
+        agencies: ["Ombrevale Media Network", "Tessaride Collective", "Wrzosmark Media", "Oltenvia Media"],
+        offerIds: ["o-omb", "o-tes", "o-wrz", "o-olt"],
+        totalEur: "9807228.82",
+        lowEur: "7901890.03",
+        highEur: "11712567.60",
+        score: "82.51",
+        components: { priceOnly: "100", qualityOnly: "70.85" },
+        criteria: [
+          { name: "Strategic & media approach", score: "4.10" },
+          { name: "Data, tools & reporting", score: "3.60" },
+        ],
+      },
+    ],
+    flags: [
+      { offerId: "o-omb", agencyName: "Ombrevale Media Network", label: "Retained rebates", kind: "term", detail: "Kept by the agency", quote: "7.4 …", location: "p. 4", legal: "needs_review" },
+      { offerId: "o-tes", agencyName: "Tessaride Collective", label: "Notice period longer than requested", kind: "term", detail: "120 days", quote: "120 days", location: "¶ 25", legal: "reviewed" },
+      { offerId: "o-tes", agencyName: "Tessaride Collective", label: "Payment terms not stated", kind: "open_question", detail: "Not stated", quote: null, location: null, legal: "none" },
+      { offerId: "o-wrz", agencyName: "Wrzosmark Media", label: "Audit rights missing", kind: "open_question", detail: "Not stated", quote: null, location: null, legal: "none" },
+    ],
+    openQuestions: [{ agencyName: "Tessaride Collective", text: "Payment terms: not stated" }],
+    pendingSuggestions: 0,
+    approvers: ["Martin Krejčí", "Ana Popescu"],
+    ...overrides,
+  };
+}
+
+describe("buildMemo", () => {
+  it("does not rank options that are within the score tolerance; the decision rests on the trade-off", () => {
+    const memo = buildMemo(inputs());
+    expect(memo.scoreSummary.kind).toBe("near_tie");
+    expect(memo.scoreSummary.text).toBe(
+      "All three options are effectively equal on score: they are within 0.70 points of each other (score tolerance 1.00 points). The decision rests on the trade-off below.",
+    );
+    // Options keep their neutral order (networks, then the best mix), not a score order.
+    expect(memo.options.map((o) => o.id)).toEqual(["omb", "tes", "best_mix"]);
+  });
+
+  it("names the highest score only when it leads by at least the tolerance", () => {
+    const memo = buildMemo(inputs({ tender: { ...inputs().tender, scoreTolerancePoints: "0.10" } }));
+    expect(memo.scoreSummary.kind).toBe("clear");
+    expect(memo.scoreSummary.text).toBe("Ombrevale Media Network alone has the highest score, 0.19 points above Tessaride Collective alone.");
+  });
+
+  it("states the trade-off in numbers: cost against the cheapest, agencies, criteria that differ most, open flags", () => {
+    const { tradeOff } = buildMemo(inputs());
+    expect(tradeOff.cost).toEqual([
+      "Best mix (4 agencies): 9,807,228.82 EUR, the lowest cost.",
+      "Tessaride Collective alone: 10,325,891.68 EUR, 518,662.86 EUR (5.29%) more than the lowest.",
+      "Ombrevale Media Network alone: 10,379,460.39 EUR, 572,231.57 EUR (5.83%) more than the lowest.",
+    ]);
+    expect(tradeOff.agencies).toEqual([
+      "Ombrevale Media Network alone: 1 agency to manage.",
+      "Tessaride Collective alone: 1 agency to manage.",
+      "Best mix (4 agencies): 4 agencies to manage.",
+    ]);
+    expect(tradeOff.criteria[0]).toEqual({
+      name: "Data, tools & reporting",
+      spread: "1.00",
+      perOption: [
+        { label: "Ombrevale Media Network alone", score: "4.33" },
+        { label: "Tessaride Collective alone", score: "3.33" },
+        { label: "Best mix (4 agencies)", score: "3.60" },
+      ],
+    });
+    expect(tradeOff.flags).toEqual([
+      "Ombrevale Media Network alone: 1 open flag (1 term to negotiate, 0 open questions); 1 waiting for Legal.",
+      "Tessaride Collective alone: 1 open flag (0 terms to negotiate, 1 open question); 0 waiting for Legal.",
+      "Best mix (4 agencies): 3 open flags (1 term to negotiate, 2 open questions); 1 waiting for Legal.",
+    ]);
+  });
+
+  it("shows at which price weight the ranking changes", () => {
+    expect(buildMemo(inputs()).sensitivity).toEqual([
+      "Ombrevale Media Network alone ranks first if price is weighted at 47.4% or less.",
+      "Best mix (4 agencies) ranks first if price is weighted at 47.4% or more.",
+      "Other weights are scaled proportionally; the current price weight is 40%.",
+    ]);
+  });
+
+  it("says so when no price weight changes the ranking", () => {
+    const one = inputs();
+    const memo = buildMemo({ ...one, options: one.options.filter((o) => o.id === "omb") });
+    expect(memo.sensitivity).toEqual(["No price weight between 0% and 100% changes which option ranks first (Ombrevale Media Network alone)."]);
+  });
+
+  it("explains the price formula's effect in one sentence", () => {
+    expect(buildMemo(inputs()).formulaEffect).toBe(
+      "Price is scored per country as 5 × lowest total ÷ this offer's total; with the current price weight of 40%, a 5% cost difference is worth about 1.9 points.",
+    );
+  });
+
+  it("recommends nothing: no option is marked as recommended", () => {
+    expect(JSON.stringify(buildMemo(inputs()))).not.toMatch(/recommend/i);
+  });
+});
+
+describe("memoHash", () => {
+  it("is stable for the same content and changes when an input changes", () => {
+    const a = memoHash(buildMemo(inputs()));
+    expect(memoHash(buildMemo(inputs()))).toBe(a);
+    const changed = inputs();
+    changed.options[2].totalEur = "9837228.82";
+    expect(memoHash(buildMemo(changed))).not.toBe(a);
+  });
+});
+
+describe("approvalBlockers", () => {
+  const memo = buildMemo(inputs());
+  it("lets an approver approve a complete option with no pending suggestion", () => {
+    expect(approvalBlockers(memo, { canApprove: true }, "best_mix")).toEqual([]);
+  });
+
+  it("lists every blocker", () => {
+    const pending = buildMemo(inputs({ pendingSuggestions: 1 }));
+    expect(approvalBlockers(pending, { canApprove: false }, "nope")).toEqual([
+      "Only Martin Krejčí or Ana Popescu (approvers) can approve.",
+      "Choose one of the listed options.",
+      "1 score suggestion is still pending on the Scoring tab.",
+    ]);
+  });
+
+  it("refuses an option with an incomplete total or score", () => {
+    const incomplete = inputs();
+    incomplete.options[0].score = null;
+    expect(approvalBlockers(buildMemo(incomplete), { canApprove: true }, "omb")).toEqual([
+      "Ombrevale Media Network alone has an incomplete total or score.",
+    ]);
+  });
+});

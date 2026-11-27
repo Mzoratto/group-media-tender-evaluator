@@ -31,6 +31,14 @@ export {
   type ScenarioOffer,
   type ScenarioResult,
 } from "./scenarios";
-export { compareBestToNext, type BestComparison, type RankedOption } from "./near-tie";
+export { compareBestToNext, compareScores, type BestComparison, type RankedOption, type ScoreComparison } from "./near-tie";
 export { aggregateScores, commercialScore, priceScores, scenarioScore, weightedScore, type Aggregate, type PriceScore } from "./scoring";
+export {
+  optionScoreComponents,
+  pointsForCostGap,
+  priceWeightSensitivity,
+  scoreAtPriceWeight,
+  type ScoreComponents,
+  type Sensitivity,
+} from "./sensitivity";
 export * from "./types";

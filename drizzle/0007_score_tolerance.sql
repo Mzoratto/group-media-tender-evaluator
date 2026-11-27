@@ -1,0 +1,1 @@
+ALTER TABLE "tenders" ADD COLUMN "score_tolerance_points" numeric(4, 2) DEFAULT '1' NOT NULL;

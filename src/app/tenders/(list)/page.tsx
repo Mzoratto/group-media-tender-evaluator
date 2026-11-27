@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { LinkPending } from "@/components/link-pending";
 import { listTenders } from "@/db/queries/tenders";
 import { CATEGORY_LABELS, STATUS_LABELS, TENDER_TYPE_LABELS } from "@/domain/labels";
 
@@ -43,6 +44,7 @@ export default async function TendersPage() {
               <h2 className="mt-2 text-base font-semibold">
                 <Link href={`/tenders/${t.id}`} className="hover:underline">
                   {t.title}
+                  <LinkPending />
                 </Link>
               </h2>
               <p className="mt-1 text-sm text-slate-600">

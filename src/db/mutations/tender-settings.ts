@@ -109,6 +109,20 @@ export async function setNearTieTolerance(tenderId: string, value: string, actor
   });
 }
 
+/** Score near-ties: the tender's score tolerance (points). */
+export async function setScoreTolerance(tenderId: string, value: string, actor: Actor): Promise<MutationResult> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ old: tenders.scoreTolerancePoints }).from(tenders).where(eq(tenders.id, tenderId)).for("update");
+    if (!row) throw new Error("Tender not found");
+    if (sameNumber(row.old, value)) return { changed: false };
+    await tx.update(tenders).set({ scoreTolerancePoints: value }).where(eq(tenders.id, tenderId));
+    await recordChanges(tx, actor, [
+      { tenderId, entity: "tender", entityId: tenderId, field: "score_tolerance_points", oldValue: row.old, newValue: value },
+    ]);
+    return { changed: true };
+  });
+}
+
 /** `value` null clears the override and restores the benchmark median. */
 export async function setReferenceCpmOverride(
   tenderId: string,

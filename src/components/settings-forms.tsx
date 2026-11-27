@@ -168,6 +168,27 @@ export function NearTieToleranceForm({ action, value, auditHref }: { action: Act
   );
 }
 
+export function ScoreToleranceForm({ action, value, auditHref }: { action: Action; value: string; auditHref: string }) {
+  const [state, formAction, pending] = useActionState(action, IDLE);
+  return (
+    <form action={formAction} className="space-y-2">
+      <Field
+        id="score-tolerance"
+        name="tolerance"
+        label="Score tolerance (points)"
+        defaultValue={state.values?.tolerance ?? value}
+        error={state.errors?.tolerance}
+        inputMode="decimal"
+      />
+      <p className="text-xs text-slate-500">Below this difference, options are shown as effectively equal on score.</p>
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Save score tolerance"}
+      </button>
+      <Status state={state} auditHref={auditHref} />
+    </form>
+  );
+}
+
 export function CpmOverrideForm({
   action,
   label,

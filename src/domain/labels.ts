@@ -50,6 +50,7 @@ export const COST_NOTE_LABELS: Record<string, { label: string; flag: boolean }> 
 export const AUDIT_FIELD_LABELS: Record<string, string> = {
   coordination_cost_eur: "Coordination cost per additional agency (EUR)",
   near_tie_tolerance_pct: "Near-tie tolerance (%)",
+  score_tolerance_points: "Score tolerance (points)",
   scenario_low_pct: "Low scenario adjustment (%)",
   scenario_high_pct: "High scenario adjustment (%)",
   rate_per_eur: "FX rate (local currency per EUR)",
@@ -63,6 +64,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   text: "Text",
   archived: "Archived",
   score: "Score",
+  approval: "Approval",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -75,4 +77,5 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   checklist_item: "Checklist item",
   score: "Score",
   score_suggestion: "Score suggestion",
+  memo: "Decision memo",
 };
