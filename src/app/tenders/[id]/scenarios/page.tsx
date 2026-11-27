@@ -114,7 +114,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
       </section>
       </ScopeBlock>
 
-      <div className="card overflow-x-auto">
+      <div className="card table-scroll">
         <table className="w-full min-w-[720px] text-sm" aria-label="Scenarios by country">
           <thead className="bg-subtle text-left align-bottom text-muted">
             <tr>

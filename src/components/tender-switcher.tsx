@@ -14,11 +14,11 @@ export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]
         <Link
           href={`/tenders/${t.id}`}
           aria-current={active ? "page" : undefined}
-          className={`inline-flex max-w-full items-center gap-2 rounded-control px-3 py-1.5 text-xs font-bold ${
+          className={`inline-flex max-w-full items-center gap-2 rounded-control px-3 py-1.5 text-left text-xs font-bold ${
             active ? "bg-carbon text-on-carbon" : t.isSample ? "border border-dashed border-input-line text-muted hover:bg-card" : "border border-input-line bg-card hover:bg-subtle"
           }`}
         >
-          <span className="truncate">{t.title}</span>
+          <span className="sm:truncate">{t.title}</span>
           <LinkPending />
         </Link>
       </li>

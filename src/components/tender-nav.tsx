@@ -20,7 +20,7 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
     { href: `${base}/memo`, label: "Memo" },
   ];
   return (
-    <nav aria-label="Tender" className="card flex gap-1 overflow-x-auto p-1 print:hidden">
+    <nav aria-label="Tender" className="card flex flex-wrap gap-1 p-1 sm:flex-nowrap sm:overflow-x-auto print:hidden">
       {items.map((item) => {
         const active = item.href === base ? pathname === base : pathname.startsWith(item.href);
         return (

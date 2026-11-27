@@ -20,7 +20,7 @@ function NoteMarkers({ cost }: { cost: CountryCost }) {
             role="img"
             aria-label={meta?.label ?? n.kind}
             title={n.text}
-            className={`inline-flex size-4 items-center justify-center rounded-full text-micro font-extrabold ${
+            className={`inline-flex size-5 items-center justify-center rounded-full text-label font-extrabold ${
               meta?.flag ? "bg-warn-bg text-warn-fg" : "bg-ask-bg text-ask-fg"
             }`}
           >

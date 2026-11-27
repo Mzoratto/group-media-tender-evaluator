@@ -196,7 +196,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
                     {fieldTitle(f)}
                     {groupMark(f)}
                   </span>
-                  <span className="block truncate text-xs text-muted">{describeFieldValue(f.fieldKey, f.value)}</span>
+                  <span className="line-clamp-2 text-xs text-muted">{describeFieldValue(f.fieldKey, f.value)}</span>
                   <span className="mt-1 flex flex-wrap gap-1">
                     <ReviewPill field={f} />
                     {f.verification !== "verified" && <VerificationPill verification={f.verification} />}

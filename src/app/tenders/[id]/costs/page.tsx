@@ -85,8 +85,8 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
         <h2 id="scope-heading" className="text-lg font-black tracking-tight">
           Countries in scope
         </h2>
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm" aria-label="Annual net media budget by country">
+        <div className="card table-scroll">
+          <table className="w-full min-w-[620px] text-sm" aria-label="Annual net media budget by country">
             <thead className="bg-subtle text-left text-muted">
               <tr>
                 <th scope="col" className="label-caps px-4 py-3.5">Country</th>
@@ -103,9 +103,9 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                     <th scope="row" className="px-4 py-3.5 text-left font-medium">
                       {countryName(code)}
                     </th>
-                    <td className="px-4 py-3.5 text-right tabular-nums">{formatMoney(plan.budget, plan.currency)}</td>
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums">{formatMoney(plan.budget, plan.currency)}</td>
                     <td className="px-4 py-3.5 text-right tabular-nums">
-                      <div>{formatMoney(eur.eur, "EUR")}</div>
+                      <div className="whitespace-nowrap">{formatMoney(eur.eur, "EUR")}</div>
                       <div className="text-xs text-muted">{eur.formula}</div>
                     </td>
                   </tr>
@@ -174,7 +174,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
       </section>
       </ScopeBlock>
 
-      <div className="card overflow-x-auto">
+      <div className="card table-scroll">
         <table className="w-full min-w-[960px] text-sm" aria-label="Annual cost by country">
           <thead className="bg-subtle text-left align-bottom text-muted">
             <tr>
@@ -342,7 +342,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                 <summary className="cursor-pointer px-4 py-3 font-medium">
                   {countryName(code)} · {formatMoney(plan.budget, plan.currency)} budget
                 </summary>
-                <div className="overflow-x-auto border-t border-line">
+                <div className="table-scroll border-t border-line">
                   <table className="w-full min-w-[720px] text-sm" aria-label={`Reference plan ${countryName(code)}`}>
                     <thead className="bg-subtle text-left text-muted">
                       <tr>

@@ -20,6 +20,7 @@ import { getCostInputs } from "@/db/queries/tenders";
 import { awardScenarios, dec, formatDecimal, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { getCurrentUser } from "@/lib/current-user";
+import { matrixMinWidth } from "@/lib/matrix-width";
 import { getCountryView } from "@/lib/tender-country-view";
 import { scenarioOffers } from "@/lib/tender-costs";
 import { saveScore, settleSuggestion, updateScoreTolerance } from "./actions";
@@ -197,7 +198,7 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
         <h3 id="summary-heading" className="text-base font-extrabold">
           Weighted score by country
         </h3>
-        <div className="card relative overflow-x-auto">
+        <div className="card table-scroll">
           <table className="w-full min-w-[640px] text-sm">
             <caption className="sr-only">Weighted score per offer and country, and overall (budget-weighted over the offer&apos;s countries)</caption>
             <thead className="bg-subtle text-left text-muted">
@@ -279,12 +280,12 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
         {!inView && (
           <p className="max-w-3xl text-sm text-muted">Price is scored per country; pick a country in the header to see one country&apos;s price and weighted scores.</p>
         )}
-        <div className="card relative overflow-x-auto">
-          <table className="w-full min-w-[760px] table-fixed text-sm">
+        <div className="card table-scroll">
+          <table className={`w-full table-fixed text-sm ${matrixMinWidth(matrixOffers.length)}`}>
             <caption className="sr-only">{inView ? `Scores by criterion in ${countryName(inView)}` : "Scores by criterion, price per country"}</caption>
             <thead className="bg-subtle text-left text-muted">
               <tr>
-                <th scope="col" className="label-caps w-44 px-4 py-3.5">
+                <th scope="col" className="label-caps w-36 px-4 py-3.5 sm:w-44">
                   Criterion (weight)
                 </th>
                 {matrixOffers.map((o) => (

@@ -10,12 +10,16 @@ test("benchmarks: filter the price database, then see offers against the group m
   await expect(page.getByRole("heading", { level: 1, name: "Rate benchmarks" })).toBeVisible();
 
   const filters = page.getByRole("form", { name: "Filter benchmarks" });
-  await filters.getByLabel("Metric").selectOption({ label: "CPM" });
+  await filters.getByLabel("Measure").selectOption({ label: "CPM" });
   await filters.getByLabel("Country").selectOption({ label: "Poland" });
   await filters.getByLabel("Channel or role").selectOption({ label: "Online video" });
   await filters.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/metric=cpm&country=PL&item=online_video/);
 
+  // The records are closed by default; the medians-and-quartiles table is the page.
+  const records = page.locator("details#records");
+  await expect(records).not.toHaveAttribute("open");
+  await records.locator("summary").click();
   const table = page.getByRole("table", { name: "Benchmark records" });
   const rows = table.locator("tbody tr");
   // Seed records for both years plus the reviewed online-video CPMs of every offer that covers Poland.
@@ -42,6 +46,17 @@ test("benchmarks: filter the price database, then see offers against the group m
 
   await page.goto("/benchmarks?metric=day_rate&item=Nobody");
   await expect(page.getByText("No records match.")).toBeVisible();
+
+  // Unfiltered, the records come 25 a page; the next page keeps the disclosure open.
+  await page.goto("/benchmarks");
+  await expect(page.locator("details#records")).not.toHaveAttribute("open");
+  await page.locator("details#records summary").click();
+  await expect(table.locator("tbody tr")).toHaveCount(25);
+  await page.getByRole("navigation", { name: "Record pages" }).getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL(/rpage=2/);
+  await expect(page.locator("details#records")).toHaveAttribute("open");
+  await expect(table.locator("caption")).toContainText("Records 26–50 of");
+  await expect(page.getByRole("navigation", { name: "Record pages" })).toContainText("Page 2 of");
 
   // The offer comparison sets each price against the group median, or says there is not enough data.
   await page.goto("/tenders");

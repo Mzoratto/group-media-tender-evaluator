@@ -6,10 +6,12 @@ import { BENCHMARK_METRICS, METRIC_LABELS, type BenchmarkMetric } from "@/domain
 import { summariseBenchmarks, type BenchmarkGroup } from "@/domain/benchmark-summary";
 import { CHANNEL_LABELS, CHANNELS, formatDecimal, type Channel } from "@/domain/calc";
 import { countryName, countryOrder } from "@/domain/countries";
+import { paginate } from "@/lib/paging";
 
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 const th = "label-caps px-4 py-3 text-muted";
 const td = "px-4 py-3.5";
+const RECORDS_PER_PAGE = 25;
 
 function channelOrRole(r: { channel: string | null; role: string | null }): string {
   if (r.channel) return CHANNEL_LABELS[r.channel as Channel] ?? r.channel;
@@ -79,6 +81,18 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
   const roles = [...new Set(all.flatMap((r) => (r.role ? [r.role] : [])))].sort();
   const years = [...new Set(all.map((r) => r.year))].sort((a, b) => b - a);
   const groups = summariseBenchmarks(rows);
+  // The records sit behind a closed disclosure; a page link opens it on that page (owner, after PR #11).
+  const records = paginate(rows, Number(one(query.rpage) || "1"), RECORDS_PER_PAGE);
+  const recordsOpen = one(query.rpage) !== "";
+  const recordsHref = (page: number): string => {
+    const params = new URLSearchParams();
+    for (const key of ["metric", "country", "item", "year", "kind"] as const) {
+      const v = one(query[key]);
+      if (v) params.set(key, v);
+    }
+    params.set("rpage", String(page));
+    return `/benchmarks?${params.toString()}#records`;
+  };
 
   return (
     <div className="space-y-6">
@@ -93,7 +107,7 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
       </div>
 
       <form method="get" className="card flex flex-wrap items-end gap-3 p-4 text-sm" aria-label="Filter benchmarks">
-        <Filter id="bm-metric" label="Metric" name="metric" value={filters.metric} options={BENCHMARK_METRICS.map((m) => [m, METRIC_LABELS[m]])} />
+        <Filter id="bm-metric" label="Measure" name="metric" value={filters.metric} options={BENCHMARK_METRICS.map((m) => [m, METRIC_LABELS[m]])} />
         <Filter
           id="bm-country"
           label="Country"
@@ -140,41 +154,44 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
               the median only from three to four, &ldquo;Insufficient data&rdquo; below three. Method: linear interpolation between closest ranks (as
               Excel QUARTILE.INC): sort the n values and read position (n − 1) × 0.25, 0.5 and 0.75.
             </p>
-            <div className="card overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm" aria-label="Benchmark medians and quartiles">
+            <div className="card table-scroll">
+              {/* The group in one column, then the median: on a phone the figure is in view without scrolling. */}
+              <table className="w-full min-w-[720px] text-sm" aria-label="Benchmark medians and quartiles">
                 <thead className="bg-subtle text-left">
                   <tr>
-                    <th scope="col" className={th}>Metric</th>
-                    <th scope="col" className={th}>Scope</th>
-                    <th scope="col" className={th}>Channel or role</th>
-                    <th scope="col" className={`${th} text-right`}>Year</th>
-                    <th scope="col" className={`${th} text-right`}>Records</th>
-                    <th scope="col" className={`${th} text-right`}>Lower quartile</th>
+                    <th scope="col" className={th}>Measure · scope · channel or role</th>
                     <th scope="col" className={`${th} text-right`}>Median</th>
+                    <th scope="col" className={`${th} text-right`}>Lower quartile</th>
                     <th scope="col" className={`${th} text-right`}>Upper quartile</th>
                     <th scope="col" className={th}>Currency</th>
+                    <th scope="col" className={`${th} text-right`}>Records</th>
+                    <th scope="col" className={`${th} text-right`}>Year</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {groups.map((g) => (
                     <tr key={`${g.metric}|${g.countryCode}|${g.channel}|${g.role}|${g.currency}`}>
-                      <td className={td}>{METRIC_LABELS[g.metric]}</td>
-                      <td className={td}>{groupScope(g)}</td>
-                      <td className={td}>{channelOrRole(g)}</td>
-                      <td className={`${td} text-right tabular-nums`}>{g.year}</td>
-                      <td className={`${td} text-right tabular-nums`}>{g.n}</td>
+                      <th scope="row" className={`${td} text-left font-normal`}>
+                        <span className="block font-bold">{METRIC_LABELS[g.metric]}</span>
+                        {/* Scope, then channel or role and currency where the group has them: tells same-role rows apart. */}
+                        <span className="block text-muted">
+                          {[groupScope(g), g.channel || g.role ? channelOrRole(g) : null, g.currency].filter(Boolean).join(" · ")}
+                        </span>
+                      </th>
                       {g.status === "insufficient" ? (
                         <td colSpan={3} className={`${td} text-right`}>
                           <span className="pill pill-ask">Insufficient data</span>
                         </td>
                       ) : (
                         <>
-                          <td className={`${td} text-right tabular-nums`}>{g.status === "quartiles" ? valueText(g.metric, g.lower) : "—"}</td>
-                          <td className={`${td} text-right font-extrabold tabular-nums`}>{valueText(g.metric, g.median)}</td>
-                          <td className={`${td} text-right tabular-nums`}>{g.status === "quartiles" ? valueText(g.metric, g.upper) : "—"}</td>
+                          <td className={`${td} text-right font-extrabold whitespace-nowrap tabular-nums`}>{valueText(g.metric, g.median)}</td>
+                          <td className={`${td} text-right whitespace-nowrap tabular-nums`}>{g.status === "quartiles" ? valueText(g.metric, g.lower) : "—"}</td>
+                          <td className={`${td} text-right whitespace-nowrap tabular-nums`}>{g.status === "quartiles" ? valueText(g.metric, g.upper) : "—"}</td>
                         </>
                       )}
                       <td className={td}>{g.currency ?? "%"}</td>
+                      <td className={`${td} text-right tabular-nums`}>{g.n}</td>
+                      <td className={`${td} text-right tabular-nums`}>{g.year}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -182,14 +199,22 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
             </div>
           </section>
 
-          <section aria-labelledby="records-heading" className="space-y-2">
-            <h2 id="records-heading" className="text-lg font-black tracking-tight">
-              Records
-            </h2>
-            <div className="card overflow-x-auto">
+          <details id="records" open={recordsOpen} className="card group">
+            <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 px-5 py-4 [&::-webkit-details-marker]:hidden">
+              <h2 className="text-lg font-black tracking-tight">
+                <span aria-hidden className="mr-2 inline-block transition-transform group-open:rotate-90 motion-reduce:transition-none">
+                  ▸
+                </span>
+                Individual records
+              </h2>
+              <span className="text-sm text-muted">
+                {records.total} {records.total === 1 ? "record matches" : "records match"} the filters · {RECORDS_PER_PAGE} a page
+              </span>
+            </summary>
+            <div className="table-scroll border-t border-line">
               <table className="w-full min-w-[860px] text-sm" aria-label="Benchmark records">
                 <caption className="px-4 py-2 text-left text-xs text-muted">
-                  {rows.length} {rows.length === 1 ? "record" : "records"}
+                  Records {records.first}–{records.last} of {records.total}
                 </caption>
                 <thead className="bg-subtle text-left">
                   <tr>
@@ -204,7 +229,7 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line align-top">
-                  {rows.map((r) => (
+                  {records.items.map((r) => (
                     <tr key={r.id}>
                       <td className={td}>{METRIC_LABELS[r.metric as BenchmarkMetric]}</td>
                       <td className={td}>{r.countryCode ? countryName(r.countryCode) : "Group level"}</td>
@@ -232,7 +257,24 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
                 </tbody>
               </table>
             </div>
-          </section>
+            {records.pages > 1 && (
+              <nav aria-label="Record pages" className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3 text-sm">
+                {records.page > 1 && (
+                  <Link href={recordsHref(records.page - 1)} className="btn btn-secondary">
+                    Previous
+                  </Link>
+                )}
+                <span className="text-muted">
+                  Page {records.page} of {records.pages}
+                </span>
+                {records.page < records.pages && (
+                  <Link href={recordsHref(records.page + 1)} className="btn btn-secondary">
+                    Next
+                  </Link>
+                )}
+              </nav>
+            )}
+          </details>
         </>
       )}
     </div>

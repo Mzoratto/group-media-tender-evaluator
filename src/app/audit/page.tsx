@@ -105,7 +105,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
       {result.rows.length === 0 ? (
         <p className="card border-dashed p-6 text-sm text-muted">No changes recorded yet.</p>
       ) : (
-        <div className="card overflow-x-auto">
+        <div className="card table-scroll">
           <table className="w-full min-w-[900px] text-sm" aria-label="Recorded changes">
             <thead className="bg-subtle text-left">
               <tr>

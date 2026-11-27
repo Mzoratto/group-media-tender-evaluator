@@ -77,6 +77,8 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   // The planted sample: a paraphrased quote is "not found" and cannot be confirmed as extracted.
   await page.goto("/tenders");
   await page.getByRole("link", { name: "Sample: planted test cases" }).click();
+  // /tenders lands on the main tender, whose own Offers tab is on screen: wait for the sample before using its tabs.
+  await expect(page.getByRole("heading", { level: 1, name: "Sample: planted test cases" })).toBeVisible();
   await page.getByRole("link", { name: "Offers", exact: true }).click();
   await page.getByRole("link", { name: /Review fields of Sample agency/ }).click();
   await page.getByRole("navigation", { name: "Fields" }).getByRole("link", { name: /Proposed team/ }).click();

@@ -131,11 +131,11 @@ export function FxRateForm({
   const [state, formAction, pending] = useActionState(action, IDLE);
   const id = `fx-${currency}`;
   return (
-    <form action={formAction} className="grid gap-2 sm:grid-cols-[8rem_10rem_minmax(0,1fr)_auto] sm:items-start">
+    <form action={formAction} className="grid gap-2 sm:grid-cols-[8rem_10rem_minmax(0,1fr)] sm:items-start xl:grid-cols-[8rem_10rem_minmax(0,1fr)_auto]">
       <Field id={`${id}-rate`} name="rate" label={`${currency} per 1 EUR`} defaultValue={state.values?.rate ?? rate} error={state.errors?.rate} inputMode="decimal" />
       <Field id={`${id}-date`} name="date" label="Rate date" type="date" defaultValue={state.values?.date ?? date} error={state.errors?.date} />
       <Field id={`${id}-source`} name="source" label="Source" defaultValue={state.values?.source ?? source} error={state.errors?.source} />
-      <div className="space-y-1 sm:pt-5">
+      <div className="space-y-1 sm:col-span-3 xl:col-span-1 xl:pt-5">
         <button type="submit" disabled={pending} className={buttonClass}>
           {pending ? "Saving…" : `Save ${currency} rate`}
         </button>

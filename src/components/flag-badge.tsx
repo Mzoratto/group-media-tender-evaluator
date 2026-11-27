@@ -6,7 +6,7 @@ import { FLAG_KIND_LABELS, FLAG_LABELS, REVIEW_STATUS_LABELS } from "@/domain/co
 
 export function FlagBadge({ flag }: { flag: Pick<FlagView, "type" | "kind"> }) {
   return (
-    <span className="pill pill-warn" title={FLAG_KIND_LABELS[flag.kind]}>
+    <span className="pill pill-sentence pill-warn relative" title={FLAG_KIND_LABELS[flag.kind]}>
       <span aria-hidden>⚑</span>
       {FLAG_LABELS[flag.type]}
       <span className="sr-only"> ({FLAG_KIND_LABELS[flag.kind]})</span>

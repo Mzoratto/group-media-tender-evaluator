@@ -13,6 +13,7 @@ import { getCostInputs, getTenderHeader } from "@/db/queries/tenders";
 import { countryName, countryOrder } from "@/domain/countries";
 import { countryHeadline, offerHeadline } from "@/domain/offer-summary";
 import { withCountry } from "@/lib/country-view";
+import { matrixMinWidth } from "@/lib/matrix-width";
 import { getCountryView } from "@/lib/tender-country-view";
 import { describeFieldValue } from "@/domain/field-display";
 import { CHANNELS } from "@/domain/calc";
@@ -89,14 +90,15 @@ function Matrix({
   /** The review link for one field of one offer, keeping the country view. */
   hrefFor: (offerId: string, fieldId: string) => string;
 }) {
-  // `relative`: absolutely positioned screen-reader text in the cells stays inside the scroll area.
+  // `table-scroll` is positioned: screen-reader text in the cells stays inside the scroll area. The minimum width
+  // gives every agency a readable column (about 220 px); the table scrolls sideways on narrow screens instead.
   return (
-    <div className="card relative overflow-x-auto">
-      <table className="w-full min-w-[720px] table-fixed text-sm">
+    <div className="card table-scroll">
+      <table className={`w-full table-fixed text-sm ${matrixMinWidth(offers.length)}`}>
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-subtle text-left text-muted">
           <tr>
-            <th scope="col" className="label-caps sticky left-0 w-40 bg-subtle px-4 py-3">
+            <th scope="col" className="label-caps sticky left-0 z-10 w-32 bg-subtle px-4 py-3 sm:w-40">
               Field
             </th>
             {offers.map((o) => (
@@ -109,7 +111,7 @@ function Matrix({
         <tbody className="divide-y divide-line align-top">
           {rows.map((row) => (
             <tr key={row.id}>
-              <th scope="row" className="sticky left-0 bg-card px-4 py-3.5 text-left font-medium text-ink">
+              <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3.5 text-left font-medium text-ink">
                 {row.label}
               </th>
               {offers.map((o) => (
