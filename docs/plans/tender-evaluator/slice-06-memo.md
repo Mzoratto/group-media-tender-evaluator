@@ -78,3 +78,14 @@ npm run dev   # walk: Memo as Petra (cannot approve) → Martin approves → cha
 - Memo is one printable page, shows ranking, reasons, risks, open questions and approval status.
 - Approval is named, audited and invalidated by later input changes.
 - Tracker row 06 ticked; PR opened.
+
+## As built (owner's changes after PR #6, D32, D33)
+
+- **Nothing is proposed or ranked by the app.** No "proposed scenario" select and no buyer's narrative: the memo lists the options in neutral order (each network alone, then the best mix) and the approver names the option at approval, with a required reason (10–1000 characters). Blockers: not an approver, the option incomplete, a pending score suggestion.
+- **Score near-ties (D32).** When the options are within the tender's score tolerance (default 1.00 point) the memo says so ("All three options are effectively equal on score: they are within 0.71 points of each other … The decision rests on the trade-off below.") and shows no ranking.
+- **Trade-off in numbers:** cost against the lowest-cost option in EUR and %, agencies to manage, the two quality criteria where the options differ most (budget-weighted means), and open flags per option (terms to negotiate, open questions, waiting for Legal).
+- **Price-weight sensitivity:** `priceWeightSensitivity` (`src/domain/calc/sensitivity.ts`) finds the price weight at which the leading option changes, with the other weights scaled proportionally; each option's score is linear in the price weight (`S(w) = w/100 × priceOnly + (1 − w/100) × qualityOnly`). Seeded result: Ombrevale alone ranks first at a price weight of 47.0% or less, the best mix at 47.0% or more (current 40%). If no weight changes the leader, the memo says so.
+- **Formula effect:** "with the current price weight of 40%, a 5% cost difference is worth about 1.9 points" (`pointsForCostGap`).
+- **Approval:** append-only `memo_approvals` (migration 0008) with option, approver, reason, the memo's hash and the memo itself as snapshot. The memo is plain JSON (decimal strings), so the hash covers everything it shows; any change (score, cost, flag review, tolerance) makes the approval "out of date" and the approved version stays viewable. The tender's status field is not changed by an approval; the memo badge carries the state.
+- **Print:** Tailwind `print:` variants hide the app chrome; A4 with 12 mm margins; lists print at most five items with "+N more (see app)". The e2e test checks the printed height fits one page (≤ 1032 px at 703 px width) after approval.
+- Approvals are visitor data the seed does not restore; the test-branch setup deletes them before each run, and the demo reset (slice 13) will.
