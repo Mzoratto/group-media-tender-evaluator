@@ -58,6 +58,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   score: "Score",
   approval: "Approval",
   proposal: "Procurement proposal",
+  home_country: "Home country",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -71,4 +72,5 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   score: "Score",
   score_suggestion: "Score suggestion",
   memo: "Decision memo",
+  user: "User profile",
 };

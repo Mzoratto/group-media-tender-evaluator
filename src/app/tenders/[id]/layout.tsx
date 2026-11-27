@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { CountrySwitch } from "@/components/country-switch";
 import { TenderNav } from "@/components/tender-nav";
 import { TenderStatus } from "@/components/tender-status";
-import { getTenderHeader } from "@/db/queries/tenders";
+import { getTenderCountries, getTenderHeader } from "@/db/queries/tenders";
 import { CATEGORY_LABELS, TENDER_TYPE_LABELS } from "@/domain/labels";
+import { getCurrentUser } from "@/lib/current-user";
 
 export default async function TenderLayout({ children, params }: LayoutProps<"/tenders/[id]">) {
   await connection();
   const { id } = await params;
-  const tender = await getTenderHeader(id);
+  const [tender, countries, user] = await Promise.all([getTenderHeader(id), getTenderCountries(id), getCurrentUser()]);
   if (!tender) notFound();
 
   return (
@@ -33,6 +35,7 @@ export default async function TenderLayout({ children, params }: LayoutProps<"/t
           )}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight print:text-sm">{tender.title}</h1>
+        {countries.length > 1 && <CountrySwitch countries={countries} homeCountry={user.homeCountry} />}
       </div>
       <TenderNav tenderId={tender.id} />
       {children}

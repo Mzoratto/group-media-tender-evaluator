@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { MixVsNetwork, NetworkBadge, networkComparison, RunnerUpNote, ScoreBadge } from "@/components/award-badges";
+import { CountryNote, GroupLevel } from "@/components/group-level";
+import { LocalAndEur } from "@/components/local-and-eur";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CoordinationCostForm, NearTieToleranceForm, ScenarioPctForm } from "@/components/settings-forms";
 import { compareAwardOptions, getScoring, optionIdOf, scoreOfScenario } from "@/db/queries/scoring";
@@ -8,18 +10,24 @@ import { getCostInputs } from "@/db/queries/tenders";
 import { awardScenarios, bestMixSaving, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { resolveScenario, scenarioOffers } from "@/lib/tender-costs";
+import { getCountryView } from "@/lib/tender-country-view";
 import { updateCoordinationCost, updateNearTieTolerance, updateScenarioPercentages } from "./actions";
 
 export default async function ScenariosPage({ params, searchParams }: PageProps<"/tenders/[id]/scenarios">) {
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const [inputs, scoring] = await Promise.all([getCostInputs(id), getScoring(id)]);
+  const [inputs, scoring, view] = await Promise.all([getCostInputs(id), getScoring(id), getCountryView(id, query.country)]);
   if (!inputs) notFound();
   const { tender } = inputs;
   const resolved = resolveScenario(query.scenario, tender);
+  const inView = view.country;
+  const countries = inView ? [inView] : inputs.countries;
 
-  const results = awardScenarios(scenarioOffers(inputs, resolved.factor), inputs.countries, tender.coordinationCostEur);
+  const offers = scenarioOffers(inputs, resolved.factor);
+  const results = awardScenarios(offers, inputs.countries, tender.coordinationCostEur);
+  // A country row in a country view shows the chosen offer's own country cost: local currency, EUR and rate.
+  const countryCostOf = (offerId: string | null, code: string) => (offerId ? offers.find((o) => o.offerId === offerId)?.costs.byCountry[code] : undefined);
   const saving = bestMixSaving(results);
   const cheapest = results.find((r) => r.offerId === saving?.cheapestNetworkOfferId);
   const networks = networkComparison(results, tender.nearTieTolerancePct);
@@ -34,19 +42,21 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
 
   return (
     <div className="space-y-8">
+      <CountryNote note={view.note} />
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Award scenarios</h2>
         <p className="max-w-3xl text-sm text-slate-600">
           Each group-wide network alone, and the best mix: in every country, the lowest-cost complete offer from any agency,
           plus a coordination cost for each additional agency.
         </p>
-        <ScenarioSwitch basePath={`/tenders/${tender.id}/scenarios`} resolved={resolved} />
+        <ScenarioSwitch basePath={`/tenders/${tender.id}/scenarios`} resolved={resolved} countryParam={view.param} />
         <ul className="space-y-1 rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
           <li>The best mix is chosen on cost only.</li>
           <li>The coordination cost changes the best-mix total only, not the score.</li>
         </ul>
       </div>
 
+      <GroupLevel active={inView !== null}>
       <section aria-labelledby="scenario-totals-heading" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 id="scenario-totals-heading" className="text-base font-semibold">
@@ -102,6 +112,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
           })}
         </ul>
       </section>
+      </GroupLevel>
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="w-full min-w-[720px] text-sm" aria-label="Scenarios by country">
@@ -119,16 +130,23 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 align-top">
-            {inputs.countries.map((code, i) => (
+            {countries.map((code) => (
               <tr key={code}>
                 <th scope="row" className="px-4 py-2 text-left font-medium">
                   {countryName(code)}
                 </th>
                 {results.map((r) => {
-                  const c = r.perCountry[i];
+                  const c = r.perCountry.find((x) => x.countryCode === code);
+                  if (!c) return <td key={r.label} className="px-4 py-2 text-slate-500">Not offered</td>;
                   return (
                     <td key={r.label} className="px-4 py-2 tabular-nums">
-                      {c.totalEur ? formatMoney(c.totalEur, "EUR") : <span className="text-amber-800">Incomplete</span>}
+                      {inView ? (
+                        <LocalAndEur cost={countryCostOf(c.offerId, code)} />
+                      ) : c.totalEur ? (
+                        formatMoney(c.totalEur, "EUR")
+                      ) : (
+                        <span className="text-amber-800">Incomplete</span>
+                      )}
                       {r.kind === "best_mix" && c.agencyName && c.totalEur && (
                         <span className="block text-xs text-slate-500">
                           {c.agencyName}
@@ -144,10 +162,11 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
               </tr>
             ))}
           </tbody>
-          <tfoot className="border-t-2 border-slate-200 bg-slate-50 align-top">
+          <tfoot className="border-t-2 border-slate-200 bg-slate-50 align-top" data-scope={inView ? "group" : undefined}>
             <tr>
               <th scope="row" className="px-4 py-2 text-left font-medium">
                 Coordination cost (EUR)
+                {inView && <span className="block text-xs font-normal uppercase tracking-wide text-slate-500">Group level</span>}
               </th>
               {results.map((r) => (
                 <td key={r.label} className="px-4 py-2 tabular-nums">
@@ -158,6 +177,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
             <tr>
               <th scope="row" className="px-4 py-2 text-left font-semibold">
                 Group total (EUR)
+                {inView && <span className="block text-xs font-normal uppercase tracking-wide text-slate-500">Group level · all countries</span>}
               </th>
               {results.map((r) => (
                 <td key={r.label} className="px-4 py-2 font-semibold tabular-nums">
@@ -169,6 +189,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
         </table>
       </div>
 
+      <GroupLevel active={inView !== null}>
       <section aria-labelledby="settings-heading" className="space-y-3">
         <h3 id="settings-heading" className="text-base font-semibold">
           Scenario settings
@@ -193,6 +214,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
           />
         </div>
       </section>
+      </GroupLevel>
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { GroupLevel } from "@/components/group-level";
 import { MemoApprovalForm, PrintButton, ProposalForm } from "@/components/memo-approval";
 import { getMemo, type MemoStatus } from "@/db/queries/memo";
 import { dec, formatMoney, formatScore } from "@/domain/calc";
 import { approvalBlockers, type Memo, type MemoProposal } from "@/domain/memo";
 import { REVIEW_STATUS_LABELS } from "@/domain/compliance-copy";
 import { getCurrentUser } from "@/lib/current-user";
+import { getCountryView } from "@/lib/tender-country-view";
 import { approve, propose } from "./actions";
 
 const PRINT_LIMIT = 5;
@@ -191,16 +193,18 @@ function MemoBody({ memo }: { memo: Memo }) {
   );
 }
 
-export default async function MemoPage({ params }: PageProps<"/tenders/[id]/memo">) {
+export default async function MemoPage({ params, searchParams }: PageProps<"/tenders/[id]/memo">) {
   await connection();
   const { id } = await params;
-  const [data, user] = await Promise.all([getMemo(id), getCurrentUser()]);
+  const [data, user, view] = await Promise.all([getMemo(id), getCurrentUser(), getCountryView(id, (await searchParams).country)]);
   if (!data) notFound();
   const { memo, status } = data;
   const firstComplete = memo.options.find((o) => o.complete)?.id ?? "";
   const blockers = approvalBlockers(memo, user, firstComplete);
 
+  // The memo covers the whole tender (its hash and approval do too): never filtered by country (D41).
   return (
+    <GroupLevel active={view.country !== null}>
     <article className="space-y-6 print:space-y-2" aria-labelledby="memo-heading">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
@@ -282,5 +286,6 @@ export default async function MemoPage({ params }: PageProps<"/tenders/[id]/memo
         </details>
       )}
     </article>
+    </GroupLevel>
   );
 }

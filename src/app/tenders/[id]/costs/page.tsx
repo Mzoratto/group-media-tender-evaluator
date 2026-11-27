@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { MixVsNetwork, NetworkBadge, networkComparison } from "@/components/award-badges";
 import { CostCell } from "@/components/cost-cell";
+import { CountryNote, GroupLevel } from "@/components/group-level";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CpmOverrideForm, FxRateForm } from "@/components/settings-forms";
 import { getCostInputs } from "@/db/queries/tenders";
@@ -19,6 +20,7 @@ import {
 import { countryName } from "@/domain/countries";
 import { COST_NOTE_LABELS } from "@/domain/labels";
 import { resolveScenario, scenarioOffers } from "@/lib/tender-costs";
+import { getCountryView } from "@/lib/tender-country-view";
 import { updateFxRate, updateReferenceCpm } from "./actions";
 
 const CHANNEL_COLOURS = {
@@ -33,11 +35,14 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const inputs = await getCostInputs(id);
+  const [inputs, view] = await Promise.all([getCostInputs(id), getCountryView(id, query.country)]);
   if (!inputs) notFound();
   const { tender } = inputs;
   const resolved = resolveScenario(query.scenario, tender);
   const auditHref = `/audit?tender=${tender.id}`;
+  const inView = view.country;
+  // Country view (D41): one country's row and plan; totals across countries stay, labelled "Group level".
+  const countries = inView ? [inView] : inputs.countries;
 
   const offersForScenario = scenarioOffers(inputs, resolved.factor);
   const costs = offersForScenario.map(({ costs: c }, i) => {
@@ -49,6 +54,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
     }
     return { offer, costs: c, notes };
   });
+  const shownCosts = inView ? costs.filter(({ offer }) => offer.input.countries.includes(inView)) : costs;
   const results = awardScenarios(offersForScenario, inputs.countries, tender.coordinationCostEur);
   const networks = networkComparison(results, tender.nearTieTolerancePct);
   const bestMix = results.find((r) => r.kind === "best_mix");
@@ -58,6 +64,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
 
   return (
     <div className="space-y-8">
+      <CountryNote note={view.note} />
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Cost normalisation</h2>
         <p className="max-w-3xl text-sm text-slate-600">
@@ -66,12 +73,13 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           remuneration − rebates contractually passed back. Retained or undisclosed rebates are never subtracted. A
           missing CPM or fee makes the country incomplete; nothing is filled in.
         </p>
-        <ScenarioSwitch basePath={`/tenders/${tender.id}/costs`} resolved={resolved} />
+        <ScenarioSwitch basePath={`/tenders/${tender.id}/costs`} resolved={resolved} countryParam={view.param} />
         <p className="text-xs text-slate-500">
           Scenarios scale the reference impressions. Fixed fees and retainers stay constant unless the offer states tiers.
         </p>
       </div>
 
+      <GroupLevel active={inView !== null}>
       <section aria-labelledby="group-totals-heading" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 id="group-totals-heading" className="text-base font-semibold">
@@ -127,6 +135,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           Local agencies cover one country, so compare them country by country in the table below.
         </p>
       </section>
+      </GroupLevel>
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="w-full min-w-[960px] text-sm" aria-label="Annual cost by country">
@@ -135,7 +144,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
               <th scope="col" className="sticky left-0 bg-slate-50 px-4 py-2 font-medium">
                 Country · budget (local currency)
               </th>
-              {costs.map(({ offer: o, notes }) => (
+              {shownCosts.map(({ offer: o, notes }) => (
                 <th key={o.offerId} scope="col" className="px-4 py-2 font-medium">
                   <span className="block text-slate-900">{o.agencyName}</span>
                   <span className="block text-xs">Total (EUR)</span>
@@ -160,7 +169,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 align-top">
-            {inputs.countries.map((code) => {
+            {countries.map((code) => {
               const plan = inputs.plans[code];
               return (
                 <tr key={code}>
@@ -170,7 +179,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                       {formatMoney(plan.budget, plan.currency)}
                     </span>
                   </th>
-                  {costs.map(({ offer, costs: c }) => (
+                  {shownCosts.map(({ offer, costs: c }) => (
                     <td key={offer.offerId} className="px-4 py-3">
                       <CostCell cost={c.byCountry[code]} />
                     </td>
@@ -179,12 +188,13 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
               );
             })}
           </tbody>
-          <tfoot className="border-t-2 border-slate-200 bg-slate-50 align-top">
+          <tfoot className="border-t-2 border-slate-200 bg-slate-50 align-top" data-scope={inView ? "group" : undefined}>
             <tr>
               <th scope="row" className="sticky left-0 bg-slate-50 px-4 py-3 text-left font-semibold">
                 Group total (EUR)
+                {inView && <span className="block text-xs font-normal uppercase tracking-wide text-slate-500">Group level · all its countries</span>}
               </th>
-              {costs.map(({ offer, costs: c }) => (
+              {shownCosts.map(({ offer, costs: c }) => (
                 <td key={offer.offerId} className="px-4 py-3">
                   {c.group.totalEur ? (
                     <div className="font-semibold tabular-nums">
@@ -220,6 +230,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
         </table>
       </div>
 
+      <GroupLevel active={inView !== null}>
       <section aria-labelledby="fx-heading" className="space-y-3">
         <h2 id="fx-heading" className="text-lg font-semibold">
           Exchange rates for this tender
@@ -248,6 +259,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           )}
         </div>
       </section>
+      </GroupLevel>
 
       <section aria-labelledby="plan-heading" className="space-y-3">
         <h2 id="plan-heading" className="text-lg font-semibold">
@@ -266,7 +278,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
               </li>
             ))}
           </ul>
-          {inputs.countries.map((code) => {
+          {countries.map((code) => {
             const split = inputs.plans[code].splitPct;
             const description = CHANNELS.map((ch) => `${CHANNEL_LABELS[ch]} ${formatPct(split[ch])}`).join(", ");
             return (
@@ -287,7 +299,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           })}
         </div>
         <div className="space-y-2">
-          {inputs.countries.map((code, i) => {
+          {countries.map((code, i) => {
             const plan = inputs.plans[code];
             const rows = referencePlan(plan, resolved.factor);
             return (

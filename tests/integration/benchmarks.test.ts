@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { type Actor } from "@/db/audit";
 import { syncOffersToBenchmark } from "@/db/benchmark-feed";
 import { confirmOfferField, correctOfferField } from "@/db/mutations/offer-fields";
-import { setReferenceCpmOverride } from "@/db/mutations/tender-settings";
+import { setFxRate, setReferenceCpmOverride } from "@/db/mutations/tender-settings";
 import { getBenchmarkBadges, listBenchmarks } from "@/db/queries/benchmarks";
 import { getOfferComparison } from "@/db/queries/offers";
 import { benchmarkRecords, offerFields, offers, tenderReferenceCpms } from "@/db/schema";
@@ -99,6 +100,75 @@ describe("offer fields feed the benchmark database", () => {
     expect(badges.get(ombrevaleCzCommission)?.map((b) => b.text)).toEqual([
       `Effective rate 3.69% at expected volume (headline 4.50%): 2.8% below the group median commission rate (n = 21, ${year})`,
     ]);
+  });
+});
+
+describe("recalculation (D39)", () => {
+  const ombrevale = offerId("ombrevale");
+  const ombrevaleCzDisplay = offerFieldId(ombrevale, "CZ", "cpm.display");
+  const groupFeeId = randomUUID();
+  const badgesNow = async () => getBenchmarkBadges(MAIN_TENDER_ID, await getOfferComparison(MAIN_TENDER_ID));
+  const textOf = async (fieldId: string) => (await badgesNow()).get(fieldId)?.[0]?.text;
+
+  it("an exchange-rate edit rebuilds every record of the tender's offers; only figures that mix currencies move", async () => {
+    // No seeded offer quotes a group-level fee, and only a group-level fee mixes currencies (EUR fee against
+    // group media cost converted to EUR). Add one to Ombrevale for this test.
+    const fee = { amount: "150000", currency: "EUR", tiers: null };
+    await db.insert(offerFields).values({
+      id: groupFeeId,
+      offerId: ombrevale,
+      countryCode: null,
+      fieldKey: "fixed_fee_annual",
+      value: fee,
+      extractedValue: fee,
+      verification: "verified",
+      reviewStatus: "confirmed",
+    });
+    await syncOffersToBenchmark(db, [ombrevale]);
+    const [groupBefore] = await recordsOf(groupFeeId);
+    const [commissionBefore] = await recordsOf(ombrevaleCzCommission);
+    const [feeBefore] = await recordsOf(wrzosmarkFee);
+    const badgeBefore = await textOf(groupFeeId);
+    expect(groupBefore).toMatchObject({ metric: "fee_pct", countryCode: null, amount: "150000.0000", currency: "EUR" });
+    expect(badgeBefore).toMatch(/^Group level: fee [\d.]+% of group media cost \(150,000\.00 EUR a year\)/);
+
+    // A weaker zloty (5.00 instead of 4.30 per EUR) makes Poland's media cost smaller in EUR.
+    await setFxRate(MAIN_TENDER_ID, "PLN", { rate: "5.000000", date: `${year}-11-01`, source: "Test rate" }, actor);
+
+    const [groupAfter] = await recordsOf(groupFeeId);
+    const [commissionAfter] = await recordsOf(ombrevaleCzCommission);
+    const [feeAfter] = await recordsOf(wrzosmarkFee);
+    // Rebuilt: new rows for every offer of the tender.
+    expect(groupAfter.id).not.toBe(groupBefore.id);
+    expect(commissionAfter.id).not.toBe(commissionBefore.id);
+    expect(feeAfter.id).not.toBe(feeBefore.id);
+    // Local fee and commission shares are local currency over local currency: the rate cannot move them.
+    expect(commissionAfter.value).toBe(commissionBefore.value);
+    expect(feeAfter.value).toBe(feeBefore.value);
+    // The group-level share is EUR over EUR-converted media cost: smaller media in EUR, larger share.
+    expect(Number(groupAfter.value)).toBeGreaterThan(Number(groupBefore.value));
+    const badgeAfter = await textOf(groupFeeId);
+    expect(badgeAfter).not.toBe(badgeBefore);
+    expect(badgeAfter).toContain(`fee ${Number(groupAfter.value).toFixed(2)}% of group media cost`);
+
+    await db.delete(offerFields).where(eq(offerFields.id, groupFeeId));
+    await seedDatabase(urls.direct);
+  });
+
+  it("a CPM correction moves the same offer's effective commission rate, stored and on its badge", async () => {
+    const [cpm] = await db.select().from(offerFields).where(eq(offerFields.id, ombrevaleCzDisplay));
+    const [before] = await recordsOf(ombrevaleCzCommission);
+    const badgeBefore = await textOf(ombrevaleCzCommission);
+    const amount = (Number((cpm.value as { amount: string }).amount) * 1.5).toFixed(2);
+    await correctOfferField(ombrevaleCzDisplay, { value: { amount, currency: "CZK" }, reason: "Test: dearer display CPM" }, actor);
+    // More media cost runs further into the 3.0% band of the marginal tiers: the effective rate falls.
+    const [after] = await recordsOf(ombrevaleCzCommission);
+    expect(Number(after.value)).toBeLessThan(Number(before.value));
+    expect(after.headlinePct).toBe(before.headlinePct);
+    const badgeAfter = await textOf(ombrevaleCzCommission);
+    expect(badgeAfter).not.toBe(badgeBefore);
+    expect(badgeAfter).toContain(`Effective rate ${Number(after.value).toFixed(2)}% at expected volume (headline 4.50%)`);
+    await seedDatabase(urls.direct);
   });
 });
 

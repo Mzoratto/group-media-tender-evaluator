@@ -2,9 +2,10 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 
-export type AppUser = { id: string; name: string; title: string; role: string; canApprove: boolean };
+/** `homeCountry`: D42, null for group users. */
+export type AppUser = { id: string; name: string; title: string; role: string; canApprove: boolean; homeCountry: string | null };
 
-const columns = { id: users.id, name: users.name, title: users.title, role: users.role, canApprove: users.canApprove };
+const columns = { id: users.id, name: users.name, title: users.title, role: users.role, canApprove: users.canApprove, homeCountry: users.homeCountry };
 
 export async function listUsers(): Promise<AppUser[]> {
   return db.select(columns).from(users).orderBy(desc(users.isDefault), asc(users.name));

@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { resetTestDatabase } from "../support/test-db";
+
+test.beforeAll(resetTestDatabase);
 
 test("benchmarks: filter the price database, then see offers against the group median", async ({ page }) => {
   test.setTimeout(60_000);
@@ -37,7 +40,10 @@ test("benchmarks: filter the price database, then see offers against the group m
   await page.goto("/tenders");
   await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
   await page.getByRole("link", { name: "Offers", exact: true }).click();
-  await page.getByRole("link", { name: "Poland", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Offers and extraction review" })).toBeVisible();
+  // The country switch in the tender header (D40); it is on every tab, so wait for the offers page first.
+  await page.getByRole("navigation", { name: "Country view" }).getByRole("link", { name: "Poland" }).click();
+  await expect(page.getByRole("heading", { name: "Pricing in Poland" })).toBeVisible();
   await expect(page.getByText(/^10\.0% below the group median CPM for online video in Poland \(n = 5, \d{4}\)$/)).toBeVisible();
   await expect(page.getByText("Group median day rate for Programmatic specialist (EUR): insufficient data (n = 2)")).toBeVisible();
 });

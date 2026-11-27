@@ -4,11 +4,14 @@ import { connection } from "next/server";
 import { BenchmarkBadges } from "@/components/benchmark-badge";
 import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
+import { CountryNote, GroupLevel } from "@/components/group-level";
 import { getBenchmarkBadges, getBenchmarkRecords, type BenchmarkBadge } from "@/db/queries/benchmarks";
 import { getReviewItems, offerFlags, type FlagView } from "@/db/queries/compliance";
 import { getOfferComparison, type OfferSummary, type ReviewField } from "@/db/queries/offers";
 import { getCostInputs, getTenderHeader } from "@/db/queries/tenders";
 import { countryName, countryOrder } from "@/domain/countries";
+import { withCountry } from "@/lib/country-view";
+import { getCountryView } from "@/lib/tender-country-view";
 import { describeFieldValue } from "@/domain/field-display";
 import { CHANNELS } from "@/domain/calc";
 import { FIELD_LABELS, GROUP_FIELD_ORDER } from "@/domain/offer-fields";
@@ -60,7 +63,7 @@ function FieldCell({
       )}
       <SourceQuote quote={field.sourceQuote} location={field.sourceLocation} />
       {field.reviewStatus === "pending" && (
-        <Link href={`${reviewHref}?field=${field.id}`} className="text-xs font-medium underline">
+        <Link href={reviewHref} className="text-xs font-medium underline">
           Review this field
         </Link>
       )}
@@ -74,14 +77,15 @@ function Matrix({
   offers,
   flags,
   benchmarks,
-  tenderId,
+  hrefFor,
 }: {
   caption: string;
   rows: Row[];
   offers: OfferSummary[];
   flags: Map<string, FlagView[]>;
   benchmarks: Map<string, BenchmarkBadge[]>;
-  tenderId: string;
+  /** The review link for one field of one offer, keeping the country view. */
+  hrefFor: (offerId: string, fieldId: string) => string;
 }) {
   // `relative`: absolutely positioned screen-reader text in the cells stays inside the scroll area.
   return (
@@ -112,7 +116,7 @@ function Matrix({
                     field={row.pick(o)}
                     flags={flags.get(o.offerId) ?? []}
                     benchmarks={benchmarks}
-                    reviewHref={`/tenders/${tenderId}/offers/${o.offerId}`}
+                    reviewHref={hrefFor(o.offerId, row.pick(o)?.id ?? "")}
                   />
                 </td>
               ))}
@@ -134,30 +138,55 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
   const flags = new Map(offers.map((o) => [o.offerId, offerFlags(o, tender, reviews)]));
   const benchmarks = await getBenchmarkBadges(id, offers);
   const query = await searchParams;
+  const view = await getCountryView(id, query.country);
+  const inView = view.country;
+  const link = (path: string) => withCountry(`/tenders/${id}${path}`, view.param);
+  const hrefFor = (offerId: string, fieldId: string) => link(`/offers/${offerId}?field=${fieldId}`);
 
-  const countries = [...new Set(offers.flatMap((o) => o.countries))].sort((a, b) => countryOrder(a) - countryOrder(b));
-  const requested = typeof query.country === "string" ? query.country : "";
-  const country = countries.includes(requested) ? requested : countries[0];
-  const inCountry = offers.filter((o) => o.countries.includes(country));
+  const allCountries = [...new Set(offers.flatMap((o) => o.countries))].sort((a, b) => countryOrder(a) - countryOrder(b));
+  const shown = inView ? offers.filter((o) => o.countries.includes(inView)) : offers;
+  // In a country view, counts and flags cover that country and the offer as a whole, not its other countries.
+  const relevant = (countryCode: string | null) => !inView || countryCode === null || countryCode === inView;
   const find = (o: OfferSummary, key: string, countryCode: string | null) =>
     o.fields.find((f) => f.fieldKey === key && f.countryCode === countryCode);
-  const groupRows: Row[] = GROUP_FIELD_ORDER.filter((key) => offers.some((o) => find(o, key, null))).map((key) => ({
+  const groupRows: Row[] = GROUP_FIELD_ORDER.filter((key) => shown.some((o) => find(o, key, null))).map((key) => ({
     id: key,
     label: FIELD_LABELS[key] ?? key,
     pick: (o) => find(o, key, null),
   }));
   // Commission, fixed fee or retainer: whichever the offer uses, in one row.
-  const countryRows: Row[] = [
+  const countryRows = (country: string): Row[] => [
     { id: "remuneration", label: "Remuneration", pick: (o) => REMUNERATION_KEYS.map((k) => find(o, k, country)).find(Boolean) },
     ...CHANNELS.map((ch): Row => ({ id: `cpm.${ch}`, label: FIELD_LABELS[`cpm.${ch}`], pick: (o) => find(o, `cpm.${ch}`, country) })),
   ];
+  // D43: in "All countries", a country's section opens by default when it has a flag or a field still to review.
+  const attention = (country: string) => ({
+    pending: offers.reduce((n, o) => n + o.fields.filter((f) => f.countryCode === country && f.reviewStatus === "pending").length, 0),
+    flags: offers.reduce((n, o) => n + (flags.get(o.offerId) ?? []).filter((f) => f.countryCode === country).length, 0),
+  });
 
   if (offers.length === 0) {
     return <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">No offers received yet.</p>;
   }
 
+  const pricing = (country: string) => {
+    const inCountry = offers.filter((o) => o.countries.includes(country));
+    const missing = offers.filter((o) => !o.countries.includes(country));
+    return (
+      <>
+        {missing.length > 0 && (
+          <p className="text-sm text-slate-600">
+            Not offered in {countryName(country)}: {missing.map((o) => o.agencyName).join(", ")}.
+          </p>
+        )}
+        <Matrix caption={`Pricing in ${countryName(country)}`} rows={countryRows(country)} offers={inCountry} flags={flags} benchmarks={benchmarks} hrefFor={hrefFor} />
+      </>
+    );
+  };
+
   return (
     <div className="space-y-8">
+      <CountryNote note={view.note} />
       <section aria-labelledby="received-heading" className="space-y-3">
         <h2 id="received-heading" className="text-lg font-semibold">
           Offers and extraction review
@@ -179,72 +208,84 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
             </ul>
           </div>
         )}
+        {shown.length === 0 && (
+          <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">No offer covers {countryName(inView ?? "")}.</p>
+        )}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {offers.map((o) => (
-            <li key={o.offerId} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-              <h3 className="font-semibold">{o.agencyName}</h3>
-              <p className="text-xs text-slate-600">
-                {o.agencyScope === "group" ? "Group-wide network" : `Local agency · ${countryName(o.countries[0] ?? "")}`} · received {o.receivedOn}
-              </p>
-              <p className="text-xs text-slate-600">Fields: {o.extractionLabel}</p>
-              <p className={o.needsReview > 0 ? "text-sm font-medium text-amber-900" : "text-sm font-medium text-emerald-800"}>
-                {o.needsReview > 0 ? `${o.needsReview} of ${o.fields.length} fields need review` : `All ${o.fields.length} fields reviewed`}
-              </p>
-              {(flags.get(o.offerId)?.length ?? 0) > 0 && (
-                <Link href={`/tenders/${id}/compliance`} className="text-sm font-medium text-orange-900 underline">
-                  ⚑ {flags.get(o.offerId)?.length} contract {flags.get(o.offerId)?.length === 1 ? "flag" : "flags"}
-                  <span className="sr-only"> for {o.agencyName}</span>
+          {shown.map((o) => {
+            const fields = o.fields.filter((f) => relevant(f.countryCode));
+            const toReview = fields.filter((f) => f.reviewStatus === "pending").length;
+            const offerFlagCount = (flags.get(o.offerId) ?? []).filter((f) => relevant(f.countryCode)).length;
+            return (
+              <li key={o.offerId} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                <h3 className="font-semibold">{o.agencyName}</h3>
+                <p className="text-xs text-slate-600">
+                  {o.agencyScope === "group" ? "Group-wide network" : `Local agency · ${countryName(o.countries[0] ?? "")}`} · received {o.receivedOn}
+                </p>
+                <p className="text-xs text-slate-600">Fields: {o.extractionLabel}</p>
+                <p className={toReview > 0 ? "text-sm font-medium text-amber-900" : "text-sm font-medium text-emerald-800"}>
+                  {toReview > 0 ? `${toReview} of ${fields.length} fields need review` : `All ${fields.length} fields reviewed`}
+                  {inView && <span className="block text-xs font-normal text-slate-600">{countryName(inView)} and whole-offer fields</span>}
+                </p>
+                {offerFlagCount > 0 && (
+                  <Link href={link("/compliance")} className="text-sm font-medium text-orange-900 underline">
+                    ⚑ {offerFlagCount} contract {offerFlagCount === 1 ? "flag" : "flags"}
+                    <span className="sr-only"> for {o.agencyName}</span>
+                  </Link>
+                )}
+                <Link
+                  href={link(`/offers/${o.offerId}`)}
+                  className="mt-auto inline-block rounded-md bg-slate-900 px-3 py-1.5 text-center text-sm font-medium text-white hover:bg-slate-700"
+                >
+                  {toReview > 0 ? "Review fields" : "Open offer"}
+                  <span className="sr-only"> of {o.agencyName}</span>
                 </Link>
-              )}
-              <Link
-                href={`/tenders/${id}/offers/${o.offerId}`}
-                className="mt-auto inline-block rounded-md bg-slate-900 px-3 py-1.5 text-center text-sm font-medium text-white hover:bg-slate-700"
-              >
-                {o.needsReview > 0 ? "Review fields" : "Open offer"}
-                <span className="sr-only"> of {o.agencyName}</span>
-              </Link>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
-      <section aria-labelledby="terms-heading" className="space-y-3">
-        <h2 id="terms-heading" className="text-lg font-semibold">
-          Terms for the whole offer
-        </h2>
-        <Matrix caption="Terms stated once per offer" rows={groupRows} offers={offers} flags={flags} benchmarks={benchmarks} tenderId={id} />
-      </section>
+      {shown.length > 0 && (
+        <section aria-labelledby="terms-heading" className="space-y-3">
+          <h2 id="terms-heading" className="text-lg font-semibold">
+            Terms for the whole offer
+          </h2>
+          <GroupLevel active={inView !== null}>
+            <Matrix caption="Terms stated once per offer" rows={groupRows} offers={shown} flags={flags} benchmarks={benchmarks} hrefFor={hrefFor} />
+          </GroupLevel>
+        </section>
+      )}
 
-      <section aria-labelledby="country-heading" className="space-y-3">
-        <h2 id="country-heading" className="text-lg font-semibold">
-          Pricing in {countryName(country)}
-        </h2>
-        <nav aria-label="Country" className="flex flex-wrap gap-1.5">
-          {countries.map((c) => (
-            <Link
-              key={c}
-              href={`/tenders/${id}/offers?country=${c}`}
-              aria-current={c === country ? "page" : undefined}
-              className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${
-                c === country ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
-              }`}
-            >
-              {countryName(c)}
-            </Link>
-          ))}
-        </nav>
-        {offers.length > inCountry.length && (
-          <p className="text-sm text-slate-600">
-            Not offered in {countryName(country)}:{" "}
-            {offers
-              .filter((o) => !o.countries.includes(country))
-              .map((o) => o.agencyName)
-              .join(", ")}
-            .
-          </p>
-        )}
-        <Matrix caption={`Pricing in ${countryName(country)}`} rows={countryRows} offers={inCountry} flags={flags} benchmarks={benchmarks} tenderId={id} />
-      </section>
+      {inView ? (
+        shown.length > 0 && (
+          <section aria-labelledby="country-heading" className="space-y-3">
+            <h2 id="country-heading" className="text-lg font-semibold">
+              Pricing in {countryName(inView)}
+            </h2>
+            {pricing(inView)}
+          </section>
+        )
+      ) : (
+        <section aria-labelledby="country-heading" className="space-y-3">
+          <h2 id="country-heading" className="text-lg font-semibold">
+            Pricing by country
+          </h2>
+          {allCountries.map((c) => {
+            const a = attention(c);
+            const notes = [a.pending > 0 ? `${a.pending} to review` : null, a.flags > 0 ? `${a.flags} ${a.flags === 1 ? "flag" : "flags"}` : null].filter(Boolean);
+            return (
+              <details key={c} open={a.pending > 0 || a.flags > 0} className="group rounded-lg border border-slate-200 bg-white">
+                <summary className="cursor-pointer px-4 py-2 text-sm font-medium">
+                  Pricing in {countryName(c)}
+                  {notes.length > 0 && <span className="ml-2 font-normal text-amber-900">{notes.join(" · ")}</span>}
+                </summary>
+                <div className="space-y-3 border-t border-slate-200 p-3">{pricing(c)}</div>
+              </details>
+            );
+          })}
+        </section>
+      )}
     </div>
   );
 }

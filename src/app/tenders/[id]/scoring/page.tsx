@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CountryNote, GroupLevel } from "@/components/group-level";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SourceQuote } from "@/components/field-status";
@@ -20,6 +20,7 @@ import { getCostInputs } from "@/db/queries/tenders";
 import { awardScenarios, dec, formatDecimal, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { getCurrentUser } from "@/lib/current-user";
+import { getCountryView } from "@/lib/tender-country-view";
 import { scenarioOffers } from "@/lib/tender-costs";
 import { saveScore, settleSuggestion, updateScoreTolerance } from "./actions";
 
@@ -38,6 +39,22 @@ function PriceCell({ score }: { score: CountryScore }) {
         5 × lowest {formatMoney(p.lowestEur, "EUR")} ÷ this {formatMoney(p.totalEur, "EUR")}
       </p>
     </div>
+  );
+}
+
+/** All countries: the price score per country (each is normalised within its country). */
+function PricesByCountry({ offer }: { offer: OfferScoring }) {
+  return (
+    <ul className="space-y-0.5 text-sm tabular-nums">
+      {offer.countries.map((c) => (
+        <li key={c}>
+          <abbr title={countryName(c)} className="no-underline">
+            {c}
+          </abbr>{" "}
+          {offer.perCountry[c]?.price.score ? formatScore(offer.perCountry[c].price.score) : <span className="text-amber-900">incomplete</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -150,12 +167,15 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
   };
   const optionLabel = (oid: string) => options.find((x) => optionIdOf(x) === oid)?.label ?? oid;
   const query = await searchParams;
-  const requested = typeof query.country === "string" ? query.country : "";
-  const country = scoring.countries.includes(requested) ? requested : scoring.countries[0];
-  const inCountry = scoring.offers.filter((o) => o.countries.includes(country));
+  const view = await getCountryView(id, query.country);
+  const inView = view.country;
+  const summaryCountries = inView ? [inView] : scoring.countries;
+  const matrixOffers = inView ? scoring.offers.filter((o) => o.countries.includes(inView)) : scoring.offers;
+  const groupCell = inView ? "group" : undefined;
 
   return (
     <div className="space-y-8">
+      <CountryNote note={view.note} />
       <div className="max-w-3xl space-y-2">
         <h2 className="text-lg font-semibold">Scoring</h2>
         <p className="text-sm text-slate-600">
@@ -184,30 +204,33 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
                 <th scope="col" className="px-3 py-2 font-medium">
                   Offer
                 </th>
-                {scoring.countries.map((c) => (
+                {summaryCountries.map((c) => (
                   <th key={c} scope="col" className="px-3 py-2 text-right font-medium">
                     <abbr title={countryName(c)} className="no-underline">
                       {c}
                     </abbr>
                   </th>
                 ))}
-                <th scope="col" className="px-3 py-2 text-right font-medium">
+                <th scope="col" className="px-3 py-2 text-right font-medium" data-scope={groupCell}>
                   Overall (budget-weighted)
+                  {inView && <span className="block text-xs font-normal uppercase tracking-wide text-slate-500">Group level · all its countries</span>}
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {scoring.offers.map((o) => (
+              {matrixOffers.map((o) => (
                 <tr key={o.offerId}>
                   <th scope="row" className="px-3 py-2 text-left font-medium">
                     {o.agencyName}
                   </th>
-                  {scoring.countries.map((c) => (
+                  {summaryCountries.map((c) => (
                     <td key={c} className="px-3 py-2 text-right tabular-nums">
                       {o.perCountry[c] ? (o.perCountry[c].weighted.value ? formatScore(o.perCountry[c].weighted.value) : "Incomplete") : <span className="text-slate-400">–</span>}
                     </td>
                   ))}
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{o.overall ? formatScore(o.overall) : "Incomplete"}</td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums" data-scope={groupCell}>
+                    {o.overall ? formatScore(o.overall) : "Incomplete"}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -215,6 +238,7 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
         </div>
       </section>
 
+      <GroupLevel active={inView !== null}>
       <section aria-labelledby="options-heading" className="space-y-3">
         <h3 id="options-heading" className="text-base font-semibold">
           Award options by score
@@ -245,32 +269,24 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
           />
         </div>
       </section>
+      </GroupLevel>
 
       <section aria-labelledby="matrix-heading" className="space-y-3">
         <h3 id="matrix-heading" className="text-base font-semibold">
-          Scores in {countryName(country)}
+          {inView ? `Scores in ${countryName(inView)}` : "Scores by criterion"}
         </h3>
-        <nav aria-label="Country" className="flex flex-wrap gap-1.5">
-          {scoring.countries.map((c) => (
-            <Link
-              key={c}
-              href={`/tenders/${id}/scoring?country=${c}`}
-              aria-current={c === country ? "page" : undefined}
-              className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${c === country ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"}`}
-            >
-              {countryName(c)}
-            </Link>
-          ))}
-        </nav>
+        {!inView && (
+          <p className="max-w-3xl text-sm text-slate-600">Price is scored per country; pick a country in the header to see one country&apos;s price and weighted scores.</p>
+        )}
         <div className="relative overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full min-w-[760px] table-fixed text-sm">
-            <caption className="sr-only">Scores by criterion in {countryName(country)}</caption>
+            <caption className="sr-only">{inView ? `Scores by criterion in ${countryName(inView)}` : "Scores by criterion, price per country"}</caption>
             <thead className="bg-slate-50 text-left text-slate-600">
               <tr>
                 <th scope="col" className="w-44 px-3 py-2 font-medium">
                   Criterion (weight)
                 </th>
-                {inCountry.map((o) => (
+                {matrixOffers.map((o) => (
                   <th key={o.offerId} scope="col" className="px-3 py-2 font-medium text-slate-900">
                     {o.agencyName}
                   </th>
@@ -283,10 +299,19 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
                   <th scope="row" className="px-3 py-3 text-left font-medium text-slate-700">
                     {c.name} ({c.weight})<span className="mt-0.5 block text-xs font-normal text-slate-500">{c.description}</span>
                   </th>
-                  {inCountry.map((o) => (
+                  {matrixOffers.map((o) => (
                     <td key={o.offerId} className="px-3 py-3">
                       {c.method === "price_formula" ? (
-                        <PriceCell score={o.perCountry[country]} />
+                        inView ? (
+                          <PriceCell score={o.perCountry[inView]} />
+                        ) : (
+                          <PricesByCountry offer={o} />
+                        )
+                      ) : inView ? (
+                        <div data-scope="group" className="space-y-1">
+                          <p className="text-xs uppercase tracking-wide text-slate-500">Group level · per agency</p>
+                          <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} />
+                        </div>
                       ) : (
                         <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} />
                       )}
@@ -296,11 +321,17 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
               ))}
               <tr className="bg-slate-50">
                 <th scope="row" className="px-3 py-3 text-left font-semibold">
-                  Weighted score
+                  {inView ? "Weighted score" : "Overall (budget-weighted)"}
                 </th>
-                {inCountry.map((o) => (
+                {matrixOffers.map((o) => (
                   <td key={o.offerId} className="px-3 py-3">
-                    <Weighted w={o.perCountry[country].weighted} />
+                    {inView ? (
+                      <Weighted w={o.perCountry[inView].weighted} />
+                    ) : o.overall ? (
+                      <span className="text-base font-semibold tabular-nums">{formatScore(o.overall)}</span>
+                    ) : (
+                      <span className="text-sm text-amber-900">Incomplete</span>
+                    )}
                   </td>
                 ))}
               </tr>

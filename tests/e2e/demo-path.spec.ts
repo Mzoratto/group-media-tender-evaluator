@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { SEED_USERS } from "../../seed/data/users";
+import { resetTestDatabase } from "../support/test-db";
 import { expectPrintedMemo } from "./printed-memo";
+
+test.beforeAll(resetTestDatabase);
 
 const martinId = SEED_USERS.find((u) => u.key === "martin")?.id ?? "";
 
@@ -189,6 +192,9 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
     page.getByLabel("Acting as").selectOption({ label: "Ana Popescu · Group Marketing Director" }),
   ]);
   await page.reload();
+  // The country switch in the tender header (D40): scores in the Czech Republic.
+  await page.getByRole("navigation", { name: "Country view" }).getByRole("link", { name: "Czech Republic" }).click();
+  await expect(page.getByRole("heading", { name: "Scores in Czech Republic" })).toBeVisible();
   const strategyRow = page.getByRole("row", { name: /^Strategic & media approach/ });
   const tessarideStrategy = strategyRow.getByRole("cell").nth(1);
   await expect(tessarideStrategy).toContainText("Suggestion: 4 (does not count)");

@@ -2,21 +2,32 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ScoreBadge } from "@/components/award-badges";
+import { CountryNote, GroupLevel } from "@/components/group-level";
+import { LocalAndEur } from "@/components/local-and-eur";
 import { compareNetworkScores, getScoring } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
 import { dec, formatMoney, formatScore, fxFor, offerCosts, scenarioFactor, toEur } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { PRICING_MODEL_LABELS } from "@/domain/labels";
+import { withCountry } from "@/lib/country-view";
+import { getCountryView } from "@/lib/tender-country-view";
 
-export default async function TenderOverviewPage({ params }: PageProps<"/tenders/[id]">) {
+export default async function TenderOverviewPage({ params, searchParams }: PageProps<"/tenders/[id]">) {
   await connection();
   const { id } = await params;
-  const [inputs, scoring] = await Promise.all([getCostInputs(id), getScoring(id)]);
+  const [inputs, scoring, view] = await Promise.all([getCostInputs(id), getScoring(id), getCountryView(id, (await searchParams).country)]);
   if (!inputs) notFound();
   const { tender } = inputs;
   // Score near-ties: only group-wide networks are ranked against each other; local agencies cover one country.
   const networkScores = scoring ? compareNetworkScores(scoring) : null;
   const expected = scenarioFactor(dec("0"));
+  const inView = view.country;
+  const offers = inputs.offers
+    .filter((o) => !inView || o.input.countries.includes(inView))
+    .map((offer) => ({ offer, costs: offerCosts(inputs.plans, inputs.fx, offer.input, expected) }));
+  const countries = inView ? [inView] : inputs.countries;
+  const scoreOf = (oid: string) => scoring?.offers.find((o) => o.offerId === oid);
+  const href = (path: string) => withCountry(`/tenders/${tender.id}${path}`, view.param);
 
   const facts: [string, string][] = [
     ["Contract length", `${tender.contractMonths} months`],
@@ -33,31 +44,37 @@ export default async function TenderOverviewPage({ params }: PageProps<"/tenders
 
   return (
     <div className="space-y-8">
-      <dl className="grid gap-x-6 gap-y-3 rounded-lg border border-slate-200 bg-white p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-slate-500">{label}</dt>
-            <dd className="font-medium">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <CountryNote note={view.note} />
+      <GroupLevel active={inView !== null}>
+        <dl className="grid gap-x-6 gap-y-3 rounded-lg border border-slate-200 bg-white p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-slate-500">{label}</dt>
+              <dd className="font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </GroupLevel>
 
       <section aria-labelledby="offers-heading" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="offers-heading" className="text-lg font-semibold">
             Offers received
           </h2>
-          <p className="text-sm text-slate-600">Annual cost on the expected scenario, all covered countries, in EUR.</p>
+          <p className="text-sm text-slate-600">
+            {inView ? `Annual cost in ${countryName(inView)} on the expected scenario.` : "Annual cost on the expected scenario, all covered countries, in EUR."}
+          </p>
         </div>
-        {inputs.offers.length === 0 ? (
+        {offers.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
-            No offers received yet.
+            {inView ? `No offer covers ${countryName(inView)}.` : "No offers received yet."}
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {inputs.offers.map((offer) => {
-              const costs = offerCosts(inputs.plans, inputs.fx, offer.input, expected);
-              const model = offer.input.termsByCountry[offer.input.countries[0]]?.pricingModel;
+            {offers.map(({ offer, costs }) => {
+              const model = offer.input.termsByCountry[inView ?? offer.input.countries[0]]?.pricingModel;
+              const overall = scoreOf(offer.offerId)?.overall;
+              const countryScore = inView ? scoreOf(offer.offerId)?.perCountry[inView]?.weighted.value : null;
               return (
                 <article key={offer.offerId} className="flex flex-col rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                   <h3 className="font-semibold">{offer.agencyName}</h3>
@@ -71,37 +88,53 @@ export default async function TenderOverviewPage({ params }: PageProps<"/tenders
                       <dt className="text-slate-500">Pricing model</dt>
                       <dd>{model?.ok ? PRICING_MODEL_LABELS[model.value] : "Not stated"}</dd>
                     </div>
-                    <div>
-                      <dt className="text-slate-500">Countries</dt>
-                      <dd>{offer.input.countries.join(", ")}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Expected annual cost (EUR)</dt>
-                      <dd className="text-lg font-semibold tabular-nums">
-                        {costs.group.totalEur ? (
-                          formatMoney(costs.group.totalEur, "EUR")
-                        ) : (
-                          <span className="text-amber-800">
-                            Incomplete ({costs.group.completeCount}/{costs.group.countryCount} countries)
-                          </span>
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Weighted score (budget-weighted over its countries)</dt>
-                      <dd className="tabular-nums">
-                        {(() => {
-                          const overall = scoring?.offers.find((o) => o.offerId === offer.offerId)?.overall;
-                          return overall ? <span className="font-semibold">{formatScore(overall)} / 100</span> : <span className="text-amber-800">Incomplete</span>;
-                        })()}
-                        <ScoreBadge
-                          id={offer.offerId}
-                          comparison={networkScores}
-                          scoreOf={(oid) => scoring?.offers.find((o) => o.offerId === oid)?.overall ?? undefined}
-                          labelOf={(oid) => inputs.offers.find((o) => o.offerId === oid)?.agencyName ?? oid}
-                        />
-                      </dd>
-                    </div>
+                    {inView ? (
+                      <>
+                        <div>
+                          <dt className="text-slate-500">Expected annual cost in {countryName(inView)}</dt>
+                          <dd className="text-lg">
+                            <LocalAndEur cost={costs.byCountry[inView]} />
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Weighted score in {countryName(inView)}</dt>
+                          <dd className="tabular-nums">
+                            {countryScore ? <span className="font-semibold">{formatScore(countryScore)} / 100</span> : <span className="text-amber-800">Incomplete</span>}
+                          </dd>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <dt className="text-slate-500">Countries</dt>
+                          <dd>{offer.input.countries.join(", ")}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Expected annual cost (EUR)</dt>
+                          <dd className="text-lg font-semibold tabular-nums">
+                            {costs.group.totalEur ? (
+                              formatMoney(costs.group.totalEur, "EUR")
+                            ) : (
+                              <span className="text-amber-800">
+                                Incomplete ({costs.group.completeCount}/{costs.group.countryCount} countries)
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Weighted score (budget-weighted over its countries)</dt>
+                          <dd className="tabular-nums">
+                            {overall ? <span className="font-semibold">{formatScore(overall)} / 100</span> : <span className="text-amber-800">Incomplete</span>}
+                            <ScoreBadge
+                              id={offer.offerId}
+                              comparison={networkScores}
+                              scoreOf={(oid) => scoreOf(oid)?.overall ?? undefined}
+                              labelOf={(oid) => inputs.offers.find((o) => o.offerId === oid)?.agencyName ?? oid}
+                            />
+                          </dd>
+                        </div>
+                      </>
+                    )}
                   </dl>
                   <p className="mt-3 text-xs text-slate-500">
                     Received {offer.receivedOn} · extraction {offer.extractionLabel}
@@ -111,14 +144,39 @@ export default async function TenderOverviewPage({ params }: PageProps<"/tenders
             })}
           </div>
         )}
+        {inView && offers.length > 0 && (
+          <GroupLevel active>
+            <table className="w-full text-sm" aria-label="Group totals of these offers">
+              <thead className="text-left text-slate-600">
+                <tr>
+                  <th scope="col" className="py-1 pr-3 font-medium">Offer</th>
+                  <th scope="col" className="py-1 pr-3 text-right font-medium">Expected annual cost, all its countries (EUR)</th>
+                  <th scope="col" className="py-1 text-right font-medium">Weighted score, all its countries</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {offers.map(({ offer, costs }) => {
+                  const overall = scoreOf(offer.offerId)?.overall;
+                  return (
+                    <tr key={offer.offerId}>
+                      <th scope="row" className="py-1 pr-3 text-left font-medium">{offer.agencyName}</th>
+                      <td className="py-1 pr-3 text-right tabular-nums">{costs.group.totalEur ? formatMoney(costs.group.totalEur, "EUR") : "Incomplete"}</td>
+                      <td className="py-1 text-right tabular-nums">{overall ? formatScore(overall) : "Incomplete"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </GroupLevel>
+        )}
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link href={`/tenders/${tender.id}/offers`} className="inline-block text-sm font-medium underline">
+          <Link href={href("/offers")} className="inline-block text-sm font-medium underline">
             Compare the offers and review the extracted fields →
           </Link>
-          <Link href={`/tenders/${tender.id}/costs`} className="inline-block text-sm font-medium underline">
+          <Link href={href("/costs")} className="inline-block text-sm font-medium underline">
             See the cost normalisation by country →
           </Link>
-          <Link href={`/tenders/${tender.id}/memo`} className="inline-block text-sm font-medium underline">
+          <Link href={href("/memo")} className="inline-block text-sm font-medium underline">
             Read the decision memo →
           </Link>
         </div>
@@ -138,7 +196,7 @@ export default async function TenderOverviewPage({ params }: PageProps<"/tenders
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {inputs.countries.map((code) => {
+              {countries.map((code) => {
                 const plan = inputs.plans[code];
                 const eur = toEur(plan.budget, fxFor(inputs.fx, plan.currency));
                 return (

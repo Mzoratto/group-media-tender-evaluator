@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "home_country" text;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_home_country_check" CHECK ("users"."home_country" in ('CZ', 'SK', 'PL', 'RO', 'HR', 'ME', 'LT'));

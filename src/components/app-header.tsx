@@ -51,7 +51,14 @@ async function ActingAs() {
       </span>
     );
   }
-  return <RoleSwitcher key={data.current.id} users={data.users} currentId={data.current.id} />;
+  return (
+    <>
+      <RoleSwitcher key={data.current.id} users={data.users} currentId={data.current.id} />
+      <Link href="/account" className="text-xs text-slate-600 underline hover:text-slate-900">
+        Home country: {data.current.homeCountry ?? "none"}
+      </Link>
+    </>
+  );
 }
 
 export function AppHeader() {
