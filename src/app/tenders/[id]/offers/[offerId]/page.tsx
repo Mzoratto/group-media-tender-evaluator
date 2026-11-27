@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { BenchmarkBadges } from "@/components/benchmark-badge";
 import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
-import { CountryNote, GroupLevel } from "@/components/group-level";
+import { CountryNote, ScopeBlock, scopeLabel, type Scope } from "@/components/scope";
 import { LegalReviewForm } from "@/components/legal-review-form";
 import { ConfirmForm, CorrectionForm } from "@/components/review-forms";
 import { getReviewItems, offerFlags, waitsForLegal } from "@/db/queries/compliance";
@@ -120,7 +120,13 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
   const base = `/tenders/${id}/offers/${offerId}`;
   const link = (href: string) => withCountry(href, view.param);
   const target = { tenderId: id, offerId, fieldId: selected?.id ?? "", show, country: inView, countryParam: view.param } as const;
-  const groupMark = (f: ReviewField) => (inView && f.countryCode === null ? " · Group level" : "");
+  // In a country view, fields without a country are the offer's own terms ("Whole offer"), except fees quoted once for the whole group.
+  const scopeOf = (f: ReviewField): Scope | null =>
+    !inView || f.countryCode !== null ? null : f.fieldKey === "fixed_fee_annual" || f.fieldKey === "retainer_monthly" ? "group" : "offer";
+  const groupMark = (f: ReviewField) => {
+    const scope = scopeOf(f);
+    return scope ? ` · ${scopeLabel(scope)}` : "";
+  };
 
   return (
     <div className="space-y-6">
@@ -178,7 +184,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
           </div>
           <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white text-sm lg:max-h-[70vh]">
             {listed.map((f) => (
-              <li key={f.id} data-scope={groupMark(f) ? "group" : undefined}>
+              <li key={f.id} data-scope={scopeOf(f) ?? undefined}>
                 <Link
                   href={link(`${base}?show=${show}&field=${f.id}`)}
                   aria-current={f.id === selected?.id ? "true" : undefined}
@@ -277,13 +283,13 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
         )}
 
         <div className="lg:col-span-2 xl:col-span-1">
-          <GroupLevel active={inView !== null}>
+          <ScopeBlock scope="offer" active={inView !== null}>
             {review.document ? (
               <DocumentPanel fileName={review.document.fileName} blocks={review.document.blocks} field={selected} />
             ) : (
               <p className="text-sm text-slate-600">No document text stored for this offer.</p>
             )}
-          </GroupLevel>
+          </ScopeBlock>
         </div>
       </div>
     </div>

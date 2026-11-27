@@ -243,6 +243,8 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D42 | Users have an optional home country; the six group users have none. Two local users: marketing managers for Poland and Romania, who can score quality criteria and send items to Legal but cannot make the procurement proposal or approve. Switching user drops `country` from the URL. Changing a home country is audited | owner, after PR #8 |
 | D43 | Offers tab in "All countries": one pricing section per country, collapsible, expanded by default when the country has a flag or a field still to review | owner, after PR #8 |
 | D44 | For the country view the maths module may return local-currency amounts beside EUR; no calculation changes and the pinned totals stay unchanged | owner, after PR #8 |
+| D45 | Scope labels in a country view (refines D41). "Group level" only for what exists at group level: group totals, award scenarios, the memo, fees quoted for the whole group. "Whole offer" for an offer's own terms, flags, document, hand scores and overall score, shown with that offer in every country it covers. "Whole tender" for the tender's own terms and settings (contract terms, FX rates, scenario settings) | owner, after PR #10 |
+| D46 | Offers tab in "All countries": a collapsed country shows one line per offer covering it: pricing model with its headline figure (commission rate, or first-tier rate and tier mode; annual fee or monthly retainer with currency) and its open fields and flags there, whole-offer ones included. "Expand all" and "Collapse all". The overview's offer cards carry the same headline, so the four offers are comparable on the first screen without a click | owner, after PR #10 |
 
 ## Verification commands (every slice)
 

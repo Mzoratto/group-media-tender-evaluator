@@ -2,20 +2,26 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ScoreBadge } from "@/components/award-badges";
-import { CountryNote, GroupLevel } from "@/components/group-level";
+import { CountryNote, ScopeBlock } from "@/components/scope";
 import { LocalAndEur } from "@/components/local-and-eur";
+import { getOfferComparison } from "@/db/queries/offers";
 import { compareNetworkScores, getScoring } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
 import { dec, formatMoney, formatScore, fxFor, offerCosts, scenarioFactor, toEur } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
-import { PRICING_MODEL_LABELS } from "@/domain/labels";
+import { countryHeadline, offerHeadline } from "@/domain/offer-summary";
 import { withCountry } from "@/lib/country-view";
 import { getCountryView } from "@/lib/tender-country-view";
 
 export default async function TenderOverviewPage({ params, searchParams }: PageProps<"/tenders/[id]">) {
   await connection();
   const { id } = await params;
-  const [inputs, scoring, view] = await Promise.all([getCostInputs(id), getScoring(id), getCountryView(id, (await searchParams).country)]);
+  const [inputs, scoring, view, summaries] = await Promise.all([
+    getCostInputs(id),
+    getScoring(id),
+    getCountryView(id, (await searchParams).country),
+    getOfferComparison(id),
+  ]);
   if (!inputs) notFound();
   const { tender } = inputs;
   // Score near-ties: only group-wide networks are ranked against each other; local agencies cover one country.
@@ -45,7 +51,7 @@ export default async function TenderOverviewPage({ params, searchParams }: PageP
   return (
     <div className="space-y-8">
       <CountryNote note={view.note} />
-      <GroupLevel active={inView !== null}>
+      <ScopeBlock scope="tender" active={inView !== null}>
         <dl className="grid gap-x-6 gap-y-3 rounded-lg border border-slate-200 bg-white p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {facts.map(([label, value]) => (
             <div key={label}>
@@ -54,7 +60,7 @@ export default async function TenderOverviewPage({ params, searchParams }: PageP
             </div>
           ))}
         </dl>
-      </GroupLevel>
+      </ScopeBlock>
 
       <section aria-labelledby="offers-heading" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -72,7 +78,8 @@ export default async function TenderOverviewPage({ params, searchParams }: PageP
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {offers.map(({ offer, costs }) => {
-              const model = offer.input.termsByCountry[inView ?? offer.input.countries[0]]?.pricingModel;
+              const summary = summaries.find((s) => s.offerId === offer.offerId);
+              const headline = summary ? (inView ? countryHeadline(summary.fields, inView) : offerHeadline(summary.fields, summary.countries)) : "Not stated";
               const overall = scoreOf(offer.offerId)?.overall;
               const countryScore = inView ? scoreOf(offer.offerId)?.perCountry[inView]?.weighted.value : null;
               return (
@@ -85,8 +92,8 @@ export default async function TenderOverviewPage({ params, searchParams }: PageP
                   </p>
                   <dl className="mt-3 space-y-2 text-sm">
                     <div>
-                      <dt className="text-slate-500">Pricing model</dt>
-                      <dd>{model?.ok ? PRICING_MODEL_LABELS[model.value] : "Not stated"}</dd>
+                      <dt className="text-slate-500">Pricing</dt>
+                      <dd className="font-medium">{headline}</dd>
                     </div>
                     {inView ? (
                       <>
@@ -145,7 +152,7 @@ export default async function TenderOverviewPage({ params, searchParams }: PageP
           </div>
         )}
         {inView && offers.length > 0 && (
-          <GroupLevel active>
+          <ScopeBlock scope="group" active>
             <table className="w-full text-sm" aria-label="Group totals of these offers">
               <thead className="text-left text-slate-600">
                 <tr>
@@ -167,7 +174,7 @@ export default async function TenderOverviewPage({ params, searchParams }: PageP
                 })}
               </tbody>
             </table>
-          </GroupLevel>
+          </ScopeBlock>
         )}
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           <Link href={href("/offers")} className="inline-block text-sm font-medium underline">

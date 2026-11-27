@@ -1,4 +1,4 @@
-import { CountryNote, GroupLevel } from "@/components/group-level";
+import { CountryNote, ScopeBlock } from "@/components/scope";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SourceQuote } from "@/components/field-status";
@@ -171,7 +171,8 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
   const inView = view.country;
   const summaryCountries = inView ? [inView] : scoring.countries;
   const matrixOffers = inView ? scoring.offers.filter((o) => o.countries.includes(inView)) : scoring.offers;
-  const groupCell = inView ? "group" : undefined;
+  // An offer's overall score and its hand scores belong to the offer as a whole (D4), not to one country.
+  const offerCell = inView ? "offer" : undefined;
 
   return (
     <div className="space-y-8">
@@ -211,9 +212,9 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
                     </abbr>
                   </th>
                 ))}
-                <th scope="col" className="px-3 py-2 text-right font-medium" data-scope={groupCell}>
+                <th scope="col" className="px-3 py-2 text-right font-medium" data-scope={offerCell}>
                   Overall (budget-weighted)
-                  {inView && <span className="block text-xs font-normal uppercase tracking-wide text-slate-500">Group level · all its countries</span>}
+                  {inView && <span className="block text-xs font-normal uppercase tracking-wide text-slate-500">Whole offer · all its countries</span>}
                 </th>
               </tr>
             </thead>
@@ -228,7 +229,7 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
                       {o.perCountry[c] ? (o.perCountry[c].weighted.value ? formatScore(o.perCountry[c].weighted.value) : "Incomplete") : <span className="text-slate-400">–</span>}
                     </td>
                   ))}
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums" data-scope={groupCell}>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums" data-scope={offerCell}>
                     {o.overall ? formatScore(o.overall) : "Incomplete"}
                   </td>
                 </tr>
@@ -238,7 +239,7 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
         </div>
       </section>
 
-      <GroupLevel active={inView !== null}>
+      <ScopeBlock scope="group" active={inView !== null}>
       <section aria-labelledby="options-heading" className="space-y-3">
         <h3 id="options-heading" className="text-base font-semibold">
           Award options by score
@@ -269,7 +270,7 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
           />
         </div>
       </section>
-      </GroupLevel>
+      </ScopeBlock>
 
       <section aria-labelledby="matrix-heading" className="space-y-3">
         <h3 id="matrix-heading" className="text-base font-semibold">
@@ -308,8 +309,8 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
                           <PricesByCountry offer={o} />
                         )
                       ) : inView ? (
-                        <div data-scope="group" className="space-y-1">
-                          <p className="text-xs uppercase tracking-wide text-slate-500">Group level · per agency</p>
+                        <div data-scope="offer" className="space-y-1">
+                          <p className="text-xs uppercase tracking-wide text-slate-500">Whole offer · scored once per agency</p>
                           <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} />
                         </div>
                       ) : (

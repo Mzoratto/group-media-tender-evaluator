@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { MixVsNetwork, NetworkBadge, networkComparison } from "@/components/award-badges";
 import { CostCell } from "@/components/cost-cell";
-import { CountryNote, GroupLevel } from "@/components/group-level";
+import { CountryNote, ScopeBlock } from "@/components/scope";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CpmOverrideForm, FxRateForm } from "@/components/settings-forms";
 import { getCostInputs } from "@/db/queries/tenders";
@@ -41,7 +41,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
   const resolved = resolveScenario(query.scenario, tender);
   const auditHref = `/audit?tender=${tender.id}`;
   const inView = view.country;
-  // Country view (D41): one country's row and plan; totals across countries stay, labelled "Group level".
+  // Country view (D41, D45): one country's row and plan; group totals stay ("Group level"), FX settings are the tender's ("Whole tender").
   const countries = inView ? [inView] : inputs.countries;
 
   const offersForScenario = scenarioOffers(inputs, resolved.factor);
@@ -79,7 +79,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
         </p>
       </div>
 
-      <GroupLevel active={inView !== null}>
+      <ScopeBlock scope="group" active={inView !== null}>
       <section aria-labelledby="group-totals-heading" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 id="group-totals-heading" className="text-base font-semibold">
@@ -135,7 +135,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           Local agencies cover one country, so compare them country by country in the table below.
         </p>
       </section>
-      </GroupLevel>
+      </ScopeBlock>
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="w-full min-w-[960px] text-sm" aria-label="Annual cost by country">
@@ -230,7 +230,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
         </table>
       </div>
 
-      <GroupLevel active={inView !== null}>
+      <ScopeBlock scope="tender" active={inView !== null}>
       <section aria-labelledby="fx-heading" className="space-y-3">
         <h2 id="fx-heading" className="text-lg font-semibold">
           Exchange rates for this tender
@@ -259,7 +259,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           )}
         </div>
       </section>
-      </GroupLevel>
+      </ScopeBlock>
 
       <section aria-labelledby="plan-heading" className="space-y-3">
         <h2 id="plan-heading" className="text-lg font-semibold">

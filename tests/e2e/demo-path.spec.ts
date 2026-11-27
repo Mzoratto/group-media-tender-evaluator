@@ -30,7 +30,9 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   // Step 2: offer comparison on the seeded documents, every value with its quote; review one field.
   await page.getByRole("link", { name: "Offers", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Offers and extraction review" })).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("2 of 52 fields need review");
+  // The offer cards (the country sections below also list each offer on a line of its own).
+  const offerCards = page.getByRole("region", { name: "Offers and extraction review" });
+  await expect(offerCards.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("2 of 52 fields need review");
   const terms = page.getByRole("table", { name: "Terms stated once per offer" });
   const rebates = terms.getByRole("row", { name: /^Rebates/ });
   await expect(rebates.getByRole("cell").first()).toContainText("Retained by the agency");

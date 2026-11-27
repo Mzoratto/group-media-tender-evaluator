@@ -4,12 +4,14 @@ import { connection } from "next/server";
 import { BenchmarkBadges } from "@/components/benchmark-badge";
 import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
-import { CountryNote, GroupLevel } from "@/components/group-level";
+import { DetailsToggle } from "@/components/details-toggle";
+import { CountryNote, ScopeBlock } from "@/components/scope";
 import { getBenchmarkBadges, getBenchmarkRecords, type BenchmarkBadge } from "@/db/queries/benchmarks";
 import { getReviewItems, offerFlags, type FlagView } from "@/db/queries/compliance";
 import { getOfferComparison, type OfferSummary, type ReviewField } from "@/db/queries/offers";
 import { getCostInputs, getTenderHeader } from "@/db/queries/tenders";
 import { countryName, countryOrder } from "@/domain/countries";
+import { countryHeadline, offerHeadline } from "@/domain/offer-summary";
 import { withCountry } from "@/lib/country-view";
 import { getCountryView } from "@/lib/tender-country-view";
 import { describeFieldValue } from "@/domain/field-display";
@@ -164,6 +166,17 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
     pending: offers.reduce((n, o) => n + o.fields.filter((f) => f.countryCode === country && f.reviewStatus === "pending").length, 0),
     flags: offers.reduce((n, o) => n + (flags.get(o.offerId) ?? []).filter((f) => f.countryCode === country).length, 0),
   });
+  // One line per offer in a collapsed country (owner, after PR #10): its pricing, and what is open for it there
+  // (that country's fields and flags plus the offer's whole-offer ones, which apply in every country it covers).
+  const openFor = (o: OfferSummary, country: string) => {
+    const here = (code: string | null) => code === null || code === country;
+    const fieldsOpen = o.fields.filter((f) => here(f.countryCode) && f.reviewStatus === "pending").length;
+    const flagCount = (flags.get(o.offerId) ?? []).filter((f) => here(f.countryCode)).length;
+    return [
+      fieldsOpen === 0 ? "no open fields" : `${fieldsOpen} open ${fieldsOpen === 1 ? "field" : "fields"}`,
+      flagCount === 0 ? "no flags" : `${flagCount} ${flagCount === 1 ? "flag" : "flags"}`,
+    ].join(" · ");
+  };
 
   if (offers.length === 0) {
     return <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">No offers received yet.</p>;
@@ -223,6 +236,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
                   {o.agencyScope === "group" ? "Group-wide network" : `Local agency · ${countryName(o.countries[0] ?? "")}`} · received {o.receivedOn}
                 </p>
                 <p className="text-xs text-slate-600">Fields: {o.extractionLabel}</p>
+                <p className="text-sm font-medium">{inView ? countryHeadline(o.fields, inView) : offerHeadline(o.fields, o.countries)}</p>
                 <p className={toReview > 0 ? "text-sm font-medium text-amber-900" : "text-sm font-medium text-emerald-800"}>
                   {toReview > 0 ? `${toReview} of ${fields.length} fields need review` : `All ${fields.length} fields reviewed`}
                   {inView && <span className="block text-xs font-normal text-slate-600">{countryName(inView)} and whole-offer fields</span>}
@@ -246,44 +260,59 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
         </ul>
       </section>
 
+      {!inView && (
+        <section aria-labelledby="country-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="country-heading" className="text-lg font-semibold">
+              Pricing by country
+            </h2>
+            <DetailsToggle targetId="pricing-by-country" />
+          </div>
+          <div id="pricing-by-country" className="space-y-2">
+            {allCountries.map((c) => {
+              const a = attention(c);
+              const notes = [a.pending > 0 ? `${a.pending} to review` : null, a.flags > 0 ? `${a.flags} ${a.flags === 1 ? "flag" : "flags"}` : null].filter(Boolean);
+              return (
+                <details key={c} open={a.pending > 0 || a.flags > 0} className="group rounded-lg border border-slate-200 bg-white">
+                  <summary className="cursor-pointer space-y-1 px-4 py-2 text-sm">
+                    <span className="font-medium">Pricing in {countryName(c)}</span>
+                    {notes.length > 0 && <span className="ml-2 text-amber-900">{notes.join(" · ")}</span>}
+                    <ul className="space-y-0.5 text-slate-700" aria-label={`Offers in ${countryName(c)}`}>
+                      {offers
+                        .filter((o) => o.countries.includes(c))
+                        .map((o) => (
+                          <li key={o.offerId}>
+                            <span className="font-medium">{o.agencyName}</span> · {countryHeadline(o.fields, c)}{" "}
+                            <span className="text-slate-500">· {openFor(o, c)}</span>
+                          </li>
+                        ))}
+                    </ul>
+                  </summary>
+                  <div className="space-y-3 border-t border-slate-200 p-3">{pricing(c)}</div>
+                </details>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {shown.length > 0 && (
         <section aria-labelledby="terms-heading" className="space-y-3">
           <h2 id="terms-heading" className="text-lg font-semibold">
             Terms for the whole offer
           </h2>
-          <GroupLevel active={inView !== null}>
+          <ScopeBlock scope="offer" active={inView !== null}>
             <Matrix caption="Terms stated once per offer" rows={groupRows} offers={shown} flags={flags} benchmarks={benchmarks} hrefFor={hrefFor} />
-          </GroupLevel>
+          </ScopeBlock>
         </section>
       )}
 
-      {inView ? (
-        shown.length > 0 && (
-          <section aria-labelledby="country-heading" className="space-y-3">
-            <h2 id="country-heading" className="text-lg font-semibold">
-              Pricing in {countryName(inView)}
-            </h2>
-            {pricing(inView)}
-          </section>
-        )
-      ) : (
+      {inView && shown.length > 0 && (
         <section aria-labelledby="country-heading" className="space-y-3">
           <h2 id="country-heading" className="text-lg font-semibold">
-            Pricing by country
+            Pricing in {countryName(inView)}
           </h2>
-          {allCountries.map((c) => {
-            const a = attention(c);
-            const notes = [a.pending > 0 ? `${a.pending} to review` : null, a.flags > 0 ? `${a.flags} ${a.flags === 1 ? "flag" : "flags"}` : null].filter(Boolean);
-            return (
-              <details key={c} open={a.pending > 0 || a.flags > 0} className="group rounded-lg border border-slate-200 bg-white">
-                <summary className="cursor-pointer px-4 py-2 text-sm font-medium">
-                  Pricing in {countryName(c)}
-                  {notes.length > 0 && <span className="ml-2 font-normal text-amber-900">{notes.join(" · ")}</span>}
-                </summary>
-                <div className="space-y-3 border-t border-slate-200 p-3">{pricing(c)}</div>
-              </details>
-            );
-          })}
+          {pricing(inView)}
         </section>
       )}
     </div>

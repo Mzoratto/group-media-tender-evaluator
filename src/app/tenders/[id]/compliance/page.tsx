@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SourceQuote } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
-import { CountryNote } from "@/components/group-level";
+import { CountryNote } from "@/components/scope";
 import { LegalReviewForm } from "@/components/legal-review-form";
 import { getTenderCompliance, waitsForLegal, type ReviewView } from "@/db/queries/compliance";
 import { COMPLIANCE_COPY, FLAG_KIND_LABELS, TOPIC_LABELS } from "@/domain/compliance-copy";
@@ -25,7 +25,7 @@ export default async function CompliancePage({ params, searchParams }: PageProps
   if (!compliance) notFound();
   const isLegal = user.role === "legal";
   const inView = view.country;
-  // Country view (D41): that country's flags and checklist items; flags without a country stay, labelled "Group level".
+  // Country view (D41, D45): that country's flags and checklist items; flags without a country are the offer's own ("Whole offer").
   const offers = compliance.offers
     .filter((o) => !inView || o.countries.includes(inView))
     .map((o) => ({
@@ -70,14 +70,14 @@ export default async function CompliancePage({ params, searchParams }: PageProps
                 {offer.flags.map((flag) => (
                   <li
                     key={flag.key}
-                    data-scope={inView && flag.countryCode === null ? "group" : undefined}
+                    data-scope={inView && flag.countryCode === null ? "offer" : undefined}
                     className="grid gap-3 py-3 md:grid-cols-[minmax(0,1fr)_18rem]"
                   >
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <FlagBadge flag={flag} />
                         <span className="text-xs text-slate-500">{FLAG_KIND_LABELS[flag.kind]}</span>
-                        {inView && flag.countryCode === null && <span className="text-xs uppercase tracking-wide text-slate-500">Group level</span>}
+                        {inView && flag.countryCode === null && <span className="text-xs uppercase tracking-wide text-slate-500">Whole offer</span>}
                         <LegalReviewPill review={flag.review} />
                       </div>
                       <p className="text-sm">{flag.detail}</p>

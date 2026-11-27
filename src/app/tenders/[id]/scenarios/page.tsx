@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { MixVsNetwork, NetworkBadge, networkComparison, RunnerUpNote, ScoreBadge } from "@/components/award-badges";
-import { CountryNote, GroupLevel } from "@/components/group-level";
+import { CountryNote, ScopeBlock } from "@/components/scope";
 import { LocalAndEur } from "@/components/local-and-eur";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CoordinationCostForm, NearTieToleranceForm, ScenarioPctForm } from "@/components/settings-forms";
@@ -56,7 +56,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
         </ul>
       </div>
 
-      <GroupLevel active={inView !== null}>
+      <ScopeBlock scope="group" active={inView !== null}>
       <section aria-labelledby="scenario-totals-heading" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 id="scenario-totals-heading" className="text-base font-semibold">
@@ -112,7 +112,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
           })}
         </ul>
       </section>
-      </GroupLevel>
+      </ScopeBlock>
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="w-full min-w-[720px] text-sm" aria-label="Scenarios by country">
@@ -189,7 +189,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
         </table>
       </div>
 
-      <GroupLevel active={inView !== null}>
+      <ScopeBlock scope="tender" active={inView !== null}>
       <section aria-labelledby="settings-heading" className="space-y-3">
         <h3 id="settings-heading" className="text-base font-semibold">
           Scenario settings
@@ -214,7 +214,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
           />
         </div>
       </section>
-      </GroupLevel>
+      </ScopeBlock>
     </div>
   );
 }

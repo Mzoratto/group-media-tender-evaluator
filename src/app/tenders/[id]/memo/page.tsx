@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { GroupLevel } from "@/components/group-level";
+import { ScopeBlock } from "@/components/scope";
 import { MemoApprovalForm, PrintButton, ProposalForm } from "@/components/memo-approval";
 import { getMemo, type MemoStatus } from "@/db/queries/memo";
 import { dec, formatMoney, formatScore } from "@/domain/calc";
@@ -204,7 +204,7 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
 
   // The memo covers the whole tender (its hash and approval do too): never filtered by country (D41).
   return (
-    <GroupLevel active={view.country !== null}>
+    <ScopeBlock scope="group" active={view.country !== null}>
     <article className="space-y-6 print:space-y-2" aria-labelledby="memo-heading">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
@@ -286,6 +286,6 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
         </details>
       )}
     </article>
-    </GroupLevel>
+    </ScopeBlock>
   );
 }
