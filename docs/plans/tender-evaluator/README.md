@@ -35,7 +35,7 @@ flowchart LR
   UI --> EXTRACT[src/extract: PDF/DOCX/XLSX to text]
   UI --> LLM[src/llm: provider interface]
   LLM -->|live mode only| ANTHROPIC[Anthropic API]
-  LLM -->|offline mode| FIX[seed/extractions/*.json]
+  LLM -->|offline mode| FIX[seed/extractions/hand-prepared/*.json]
   Q --> AUDIT[src/db/audit.ts]
 ```
 
@@ -48,7 +48,7 @@ flowchart LR
 | Audit | `src/db/audit.ts` | Every user-made change writes an `audit_log` row in the same transaction. |
 | Text extraction | `src/extract/` | `unpdf` (PDF, per page), `mammoth` (DOCX, per paragraph), `exceljs` (XLSX, per cell). |
 | LLM | `src/llm/` | One `LlmProvider` interface, typed zod schemas, Anthropic implementation, fixture implementation for offline mode. |
-| Seed | `seed/` | `seed/data/*.ts` (spec), `seed/offers/` (document generator and generated files), `seed/extractions/` (saved extraction JSON), `seed/run.ts` (idempotent). |
+| Seed | `seed/` | `seed/data/*.ts` (spec, incl. `offer-documents.ts`: document text and answer key), `seed/offers/` (document generator `npm run offers:generate` and generated files), `seed/extractions/hand-prepared/` (saved extraction JSON; slice 09 adds `recorded/`), `seed/samples/` (planted test cases), `seed/run.ts` (idempotent). |
 | Tests | `src/**/*.test.ts` (unit), `tests/integration/` (test branch), `tests/e2e/demo-path.spec.ts` (Playwright) | |
 
 ### Conventions
@@ -245,7 +245,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 |---|---|---|---|
 | 01 | Seeded tender and cost normalisation | ☑ | #2 |
 | 02 | Award scenarios, role switcher and audit log | ☑ | #3 |
-| 03 | Offer comparison on seeded documents | ☐ | |
+| 03 | Offer comparison on seeded documents | ☑ | #4 |
 | 04 | Contract and compliance flags | ☐ | |
 | 05 | Scoring and evaluation | ☐ | |
 | 06 | Recommendation memo with named approval | ☐ | |
