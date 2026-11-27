@@ -18,7 +18,10 @@ export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]
             active ? "bg-carbon text-on-carbon" : t.isSample ? "border border-dashed border-input-line text-muted hover:bg-card" : "border border-input-line bg-card hover:bg-subtle"
           }`}
         >
-          <span className="sm:truncate">{t.title}</span>
+          <span className="sm:truncate">
+            <span className={`font-black ${active ? "text-accent" : ""}`}>{t.reference}</span>
+            <span className="font-medium"> — {t.title}</span>
+          </span>
           <LinkPending />
         </Link>
       </li>

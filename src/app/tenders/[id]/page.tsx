@@ -1,192 +1,122 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ScoreBadge } from "@/components/award-badges";
-import { CountryNote, ScopeBlock } from "@/components/scope";
-import { LocalAndEur } from "@/components/local-and-eur";
+import { CountryNote } from "@/components/scope";
+import { networkComparison } from "@/components/award-badges";
+import { Clarifications } from "@/components/workspace/clarifications";
+import { ControlBar } from "@/components/workspace/control-bar";
+import { DrawerContent } from "@/components/workspace/drawer-content";
+import { Matrix } from "@/components/workspace/matrix";
+import { sourceLinks, type Workspace, type WorkspaceOffer } from "@/components/workspace/model";
+import { OfferDrawers } from "@/components/workspace/offer-drawer";
+import { SummaryCard } from "@/components/workspace/summary-card";
+import { getReviewItems, offerFlags } from "@/db/queries/compliance";
 import { getOfferComparison } from "@/db/queries/offers";
 import { compareNetworkScores, getScoring } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
-import { dec, formatMoney, formatScore, offerCosts, scenarioFactor } from "@/domain/calc";
+import { awardScenarios, bestMixSaving, offerCosts } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
-import { countryHeadline, offerHeadline } from "@/domain/offer-summary";
-import { withCountry } from "@/lib/country-view";
+import { criteriaFixedStatus } from "@/domain/criteria-status";
+import { workLeft } from "@/domain/workspace";
 import { getCountryView } from "@/lib/tender-country-view";
+import { resolveScenario, scenarioOffers } from "@/lib/tender-costs";
 
-export default async function TenderOverviewPage({ params, searchParams }: PageProps<"/tenders/[id]">) {
+const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
+
+/**
+ * The evaluation workspace (DS2, D48): the tender summary, the controls, and the offers side by side with every value
+ * linked to its source. It never names a winner: near-ties read "Effectively equal" with the gap (D24).
+ */
+export default async function WorkspacePage({ params, searchParams }: PageProps<"/tenders/[id]">) {
   await connection();
   const { id } = await params;
-  const [inputs, scoring, view, summaries] = await Promise.all([
+  const query = await searchParams;
+  const [inputs, scoring, view, summaries, reviews] = await Promise.all([
     getCostInputs(id),
     getScoring(id),
-    getCountryView(id, (await searchParams).country),
+    getCountryView(id, query.country),
     getOfferComparison(id),
+    getReviewItems(id),
   ]);
-  if (!inputs) notFound();
+  if (!inputs || !scoring) notFound();
   const { tender } = inputs;
-  // Score near-ties: only group-wide networks are ranked against each other; local agencies cover one country.
-  const networkScores = scoring ? compareNetworkScores(scoring) : null;
-  const expected = scenarioFactor(dec("0"));
-  const inView = view.country;
-  const offers = inputs.offers
-    .filter((o) => !inView || o.input.countries.includes(inView))
-    .map((offer) => ({ offer, costs: offerCosts(inputs.plans, inputs.fx, offer.input, expected) }));
-  const scoreOf = (oid: string) => scoring?.offers.find((o) => o.offerId === oid);
-  const href = (path: string) => withCountry(`/tenders/${tender.id}${path}`, view.param);
+  const scenario = resolveScenario(query.scenario, tender);
+  const country = view.country;
+  const results = awardScenarios(scenarioOffers(inputs, scenario.factor), inputs.countries, tender.coordinationCostEur);
 
-  const facts: [string, string][] = [
-    ["Contract length", `${tender.contractMonths} months`],
-    ["Requested payment terms", `${tender.requestedPaymentDays} days`],
-    ["Maximum notice period", `${tender.maxNoticeDays} days`],
-    ["Audit rights", tender.auditRightsRequired ? "Required" : "Not required"],
-    [
-      "Savings baseline",
-      tender.savingsBaselineEur
-        ? `${formatMoney(tender.savingsBaselineEur, "EUR")} (${tender.savingsBaselineLabel ?? "unlabelled"})`
-        : "Not set",
-    ],
-  ];
+  // Flags per offer (whole tender, for the counts' filter) and the offers shown in this view.
+  const flagsByOffer = new Map(summaries.map((s) => [s.offerId, offerFlags(s, tender, reviews)]));
+  const here = (code: string | null) => country === null || code === null || code === country;
+  const offers: WorkspaceOffer[] = inputs.offers
+    .filter((o) => country === null || o.input.countries.includes(country))
+    .flatMap((o) => {
+      const summary = summaries.find((s) => s.offerId === o.offerId);
+      if (!summary) return [];
+      return [
+        {
+          offerId: o.offerId,
+          agencyName: o.agencyName,
+          scope: o.agencyScope,
+          homeCountry: o.homeCountry,
+          countries: o.input.countries,
+          summary,
+          costs: offerCosts(inputs.plans, inputs.fx, o.input, scenario.factor),
+          scoring: scoring.offers.find((s) => s.offerId === o.offerId),
+          flags: (flagsByOffer.get(o.offerId) ?? []).filter((f) => here(f.countryCode)),
+          fieldsToReview: summary.fields.filter((f) => f.reviewStatus === "pending" && here(f.countryCode)).length,
+        },
+      ];
+    });
+  const suggestions = new Map(
+    scoring.offers.map((o) => [o.offerId, Object.values(o.hand).filter((h) => h.suggestion?.status === "pending").length]),
+  );
+
+  const ws: Workspace = {
+    tenderId: id,
+    tender,
+    country,
+    countryParam: view.param,
+    scenario,
+    cost: one(query.cost) === "raw" ? "raw" : "normalised",
+    tab: one(query.view) === "clarifications" ? "clarifications" : "matrix",
+    offers,
+    received: summaries,
+    criteria: scoring.criteria,
+    criteriaStatus: criteriaFixedStatus(
+      scoring.criteria.map((c) => c.fixedOn),
+      summaries.map((s) => s.receivedOn),
+    ),
+    results,
+    networks: networkComparison(results, tender.nearTieTolerancePct),
+    saving: bestMixSaving(results),
+    scores: compareNetworkScores(scoring),
+    work: workLeft(summaries, flagsByOffer, suggestions, country),
+  };
+  const links = sourceLinks(ws);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <CountryNote note={view.note} />
-      <ScopeBlock scope="tender" active={inView !== null}>
-        <dl className="card grid gap-x-6 gap-y-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt className="label-caps text-muted">{label}</dt>
-              <dd className="mt-1 font-bold">{value}</dd>
+      <SummaryCard ws={ws} links={links} />
+      <ControlBar ws={ws} clarifications={0} />
+      {ws.tab === "clarifications" ? (
+        <Clarifications reference={tender.reference} />
+      ) : (
+        <section aria-labelledby="offers-heading">
+          {offers.length === 0 ? (
+            <div className="card space-y-1 border-dashed p-6">
+              <h2 id="offers-heading" className="text-base font-black tracking-tight">
+                Offers received
+              </h2>
+              <p className="text-sm text-muted">{country ? `No offer covers ${countryName(country)}.` : "No offers received yet."}</p>
             </div>
-          ))}
-        </dl>
-      </ScopeBlock>
-
-      <section aria-labelledby="offers-heading" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="offers-heading" className="text-lg font-black tracking-tight">
-            Offers received
-          </h2>
-          <p className="text-sm text-muted">
-            {inView ? `Annual cost in ${countryName(inView)} on the expected scenario.` : "Annual cost on the expected scenario, all covered countries, in EUR."}
-          </p>
-        </div>
-        {offers.length === 0 ? (
-          <p className="card border-dashed p-6 text-sm text-muted">
-            {inView ? `No offer covers ${countryName(inView)}.` : "No offers received yet."}
-          </p>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {offers.map(({ offer, costs }) => {
-              const summary = summaries.find((s) => s.offerId === offer.offerId);
-              const headline = summary ? (inView ? countryHeadline(summary.fields, inView) : offerHeadline(summary.fields, summary.countries)) : "Not stated";
-              const overall = scoreOf(offer.offerId)?.overall;
-              const countryScore = inView ? scoreOf(offer.offerId)?.perCountry[inView]?.weighted.value : null;
-              return (
-                <article key={offer.offerId} className="card flex flex-col p-5">
-                  <h3 className="text-base font-extrabold">{offer.agencyName}</h3>
-                  <p className="mt-1">
-                    <span className={`pill ${offer.agencyScope === "group" ? "pill-dark" : "pill-ask"}`}>
-                      {offer.agencyScope === "group" ? "Group-wide network" : `Local agency · ${countryName(offer.homeCountry ?? "")}`}
-                    </span>
-                  </p>
-                  <dl className="mt-4 space-y-3 text-sm">
-                    <div>
-                      <dt className="label-caps text-muted">Pricing</dt>
-                      <dd className="mt-0.5 font-bold">{headline}</dd>
-                    </div>
-                    {inView ? (
-                      <>
-                        <div>
-                          <dt className="label-caps text-muted">Expected annual cost in {countryName(inView)}</dt>
-                          <dd className="mt-0.5 text-lg font-extrabold">
-                            <LocalAndEur cost={costs.byCountry[inView]} />
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="label-caps text-muted">Weighted score in {countryName(inView)}</dt>
-                          <dd className="mt-0.5 tabular-nums">
-                            {countryScore ? <span className="font-extrabold">{formatScore(countryScore)} / 100</span> : <span className="pill pill-warn">Incomplete</span>}
-                          </dd>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div>
-                          <dt className="label-caps text-muted">Countries</dt>
-                          <dd className="mt-0.5">{offer.input.countries.join(", ")}</dd>
-                        </div>
-                        <div>
-                          <dt className="label-caps text-muted">Expected annual cost (EUR)</dt>
-                          <dd className="mt-0.5 text-xl font-black tabular-nums">
-                            {costs.group.totalEur ? (
-                              formatMoney(costs.group.totalEur, "EUR")
-                            ) : (
-                              <span className="pill pill-warn">
-                                Incomplete ({costs.group.completeCount}/{costs.group.countryCount} countries)
-                              </span>
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="label-caps text-muted">Weighted score (budget-weighted over its countries)</dt>
-                          <dd className="mt-0.5 tabular-nums">
-                            {overall ? <span className="font-extrabold">{formatScore(overall)} / 100</span> : <span className="pill pill-warn">Incomplete</span>}
-                            <ScoreBadge
-                              id={offer.offerId}
-                              comparison={networkScores}
-                              scoreOf={(oid) => scoreOf(oid)?.overall ?? undefined}
-                              labelOf={(oid) => inputs.offers.find((o) => o.offerId === oid)?.agencyName ?? oid}
-                            />
-                          </dd>
-                        </div>
-                      </>
-                    )}
-                  </dl>
-                  <p className="mt-auto pt-4 text-xs text-muted">
-                    Received {offer.receivedOn} · extraction {offer.extractionLabel}
-                  </p>
-                </article>
-              );
-            })}
-          </div>
-        )}
-        {inView && offers.length > 0 && (
-          <ScopeBlock scope="group" active>
-            <table className="w-full text-sm" aria-label="Group totals of these offers">
-              <thead className="text-left">
-                <tr>
-                  <th scope="col" className="label-caps py-2 pr-3 text-muted">Offer</th>
-                  <th scope="col" className="label-caps py-2 pr-3 text-right text-muted">Expected annual cost, all its countries (EUR)</th>
-                  <th scope="col" className="label-caps py-2 text-right text-muted">Weighted score, all its countries</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {offers.map(({ offer, costs }) => {
-                  const overall = scoreOf(offer.offerId)?.overall;
-                  return (
-                    <tr key={offer.offerId}>
-                      <th scope="row" className="py-2 pr-3 text-left font-bold">{offer.agencyName}</th>
-                      <td className="py-2 pr-3 text-right tabular-nums">{costs.group.totalEur ? formatMoney(costs.group.totalEur, "EUR") : "Incomplete"}</td>
-                      <td className="py-2 text-right tabular-nums">{overall ? formatScore(overall) : "Incomplete"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </ScopeBlock>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Link href={href("/offers")} className="btn btn-secondary">
-            Compare the offers and review the extracted fields →
-          </Link>
-          <Link href={href("/costs")} className="btn btn-secondary">
-            See the cost normalisation by country →
-          </Link>
-          <Link href={href("/memo")} className="btn btn-secondary">
-            Read the decision memo →
-          </Link>
-        </div>
-      </section>
+          ) : (
+            // The matrix carries the section heading in its corner cell, to keep the offers on the first screen.
+            <OfferDrawers drawers={offers.map((o) => ({ offerId: o.offerId, content: <DrawerContent ws={ws} o={o} links={links} /> }))}>
+              <Matrix ws={ws} links={links} />
+            </OfferDrawers>
+          )}
+        </section>
+      )}
     </div>
   );
 }

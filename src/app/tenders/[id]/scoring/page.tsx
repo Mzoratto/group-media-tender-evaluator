@@ -297,7 +297,7 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
             </thead>
             <tbody className="divide-y divide-line align-top">
               {scoring.criteria.map((c) => (
-                <tr key={c.id}>
+                <tr key={c.id} id={`criterion-${c.id}`} className="scroll-mt-4">
                   <th scope="row" className="px-4 py-3.5 text-left font-bold text-ink">
                     {c.name} ({c.weight})<span className="mt-0.5 block text-xs font-normal text-muted">{c.description}</span>
                   </th>

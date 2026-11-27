@@ -182,7 +182,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                 Country · budget (local currency)
               </th>
               {shownCosts.map(({ offer: o, notes }) => (
-                <th key={o.offerId} scope="col" className="label-caps px-4 py-3.5">
+                <th key={o.offerId} id={`cost-${o.offerId}`} scope="col" className="label-caps scroll-mt-4 px-4 py-3.5">
                   <span className="block text-sm normal-case tracking-normal text-ink">{o.agencyName}</span>
                   <span className="block">Total (EUR)</span>
                   {[...notes.entries()].map(([kind, count]) => {

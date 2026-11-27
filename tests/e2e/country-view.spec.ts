@@ -19,7 +19,7 @@ const TABS: [string, string][] = [
   ["Scoring", "/scoring"],
   ["Compliance", "/compliance"],
   ["Memo", "/memo"],
-  ["Overview", ""],
+  ["Workspace", ""],
 ];
 
 const switcher = (page: Page) => page.getByRole("navigation", { name: "Country view" });
@@ -116,17 +116,31 @@ test("the first screen shows the four offers comparable at a glance, without a c
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${base}?country=all`);
   await settled(page);
-  const cards = page.getByRole("region", { name: "Offers received" }).getByRole("article");
-  await expect(cards).toHaveCount(4);
-  for (const [agency, pricing] of [
-    ["Ombrevale Media Network", "Commission 4.50% first tier (marginal bands) in all 7 countries"],
-    ["Tessaride Collective", "Retainer, set per country in local currency (7 countries)"],
-    ["Wrzosmark Media", "Fixed fee 600,000.00 PLN a year"],
-    ["Oltenvia Media", "Fixed fee 480,000.00 RON a year"],
-  ]) {
-    const card = cards.filter({ has: page.getByRole("heading", { name: agency }) });
-    await expect(card).toContainText(pricing);
-    await expect(card.getByText(pricing)).toBeInViewport();
+  // The workspace matrix (DS2): one column per offer, with name, weighted score and normalised cost on the first screen.
+  const matrix = page.getByRole("table", { name: "Comparison matrix" });
+  const bidders = matrix.getByRole("columnheader");
+  await expect(bidders).toHaveCount(5); // the row-label column and four offers
+  const offers = ["Ombrevale Media Network", "Tessaride Collective", "Wrzosmark Media", "Oltenvia Media"];
+  for (const [i, agency] of offers.entries()) {
+    await expect(bidders.nth(i + 1).getByRole("button", { name: new RegExp(agency) })).toBeInViewport();
+  }
+  for (const row of ["Weighted score", "Normalised annual cost"]) {
+    const cells = matrix.getByRole("row", { name: new RegExp(`^${row}`) }).getByRole("cell");
+    await expect(cells).toHaveCount(4);
+    for (const cell of await cells.all()) await expect(cell.getByRole("link").first()).toBeInViewport();
+  }
+
+  // The quoted pricing, side by side, is one toggle away and on the same first screen.
+  await page.getByRole("navigation", { name: "Cost" }).getByRole("link", { name: "Raw quote" }).click();
+  await expect(page).toHaveURL(/cost=raw/);
+  const quotes = matrix.getByRole("row", { name: /^Raw quote/ }).getByRole("cell");
+  for (const [i, pricing] of [
+    "Commission 4.50% first tier (marginal bands) in all 7 countries",
+    "Retainer, set per country in local currency (7 countries)",
+    "Fixed fee 600,000.00 PLN a year",
+    "Fixed fee 480,000.00 RON a year",
+  ].entries()) {
+    await expect(quotes.nth(i).getByText(pricing)).toBeInViewport();
   }
 
   // The offers tab: collapsed countries still show one line per offer; expand and collapse all.

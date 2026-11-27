@@ -24,11 +24,12 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
     "aria-current",
     "page",
   );
+  // The workspace (DS2): the offers received side by side, one column each.
   const offers = page.getByRole("region", { name: "Offers received" });
   for (const agency of ["Ombrevale Media Network", "Tessaride Collective", "Wrzosmark Media", "Oltenvia Media"]) {
-    await expect(offers.getByRole("heading", { name: agency })).toBeVisible();
+    await expect(offers.getByRole("columnheader").getByRole("button", { name: new RegExp(agency) })).toBeVisible();
   }
-  await expect(offers.getByRole("article")).toHaveCount(4);
+  await expect(offers.getByRole("columnheader")).toHaveCount(5);
 
   // Step 2: offer comparison on the seeded documents, every value with its quote; review one field.
   await page.getByRole("link", { name: "Offers", exact: true }).click();
@@ -246,7 +247,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   // The tender status follows the approval (one source of truth), in the tender header too.
   const memoUrl = page.url();
   await page.goto("/tenders");
-  await expect(page.locator("main header")).toContainText("Award approved: Best mix (4 agencies)");
+  await expect(page.locator("header", { has: page.getByRole("heading", { level: 1 }) })).toContainText("Award approved: Best mix (4 agencies)");
   await page.goto(memoUrl);
   await expect(memo.getByText(/^Approved: Best mix/).first()).toBeVisible();
 

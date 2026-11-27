@@ -27,6 +27,10 @@
   --color-ask-bg: #e3e8f3;
   --color-ask-fg: #2b3550;
   --color-danger: #a11d1d; /* form errors: 7.75:1 on white */
+  /* The evaluation-weights bar: carbon, three steps lighter (white text ≥ 5.97:1), then the accent (carbon text). */
+  --color-series-2: #272d38;
+  --color-series-3: #3f4757;
+  --color-series-4: #5b6475;
 
   --radius-card: 16px;
   --radius-control: 12px;
