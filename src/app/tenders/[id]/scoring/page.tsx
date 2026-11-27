@@ -2,13 +2,26 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SourceQuote } from "@/components/field-status";
+import { ScoreBadge } from "@/components/award-badges";
 import { FlagBadge } from "@/components/flag-badge";
 import { ScoreForm, SuggestionForm } from "@/components/score-forms";
-import { getScoring, type CountryScore, type HandCell, type OfferScoring, type ScoringCriterion } from "@/db/queries/scoring";
-import { formatDecimal, formatMoney, formatScore } from "@/domain/calc";
+import { ScoreToleranceForm } from "@/components/settings-forms";
+import {
+  compareAwardOptions,
+  getScoring,
+  optionIdOf,
+  scoreOfScenario,
+  type CountryScore,
+  type HandCell,
+  type OfferScoring,
+  type ScoringCriterion,
+} from "@/db/queries/scoring";
+import { getCostInputs } from "@/db/queries/tenders";
+import { awardScenarios, dec, formatDecimal, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { getCurrentUser } from "@/lib/current-user";
-import { saveScore, settleSuggestion } from "./actions";
+import { scenarioOffers } from "@/lib/tender-costs";
+import { saveScore, settleSuggestion, updateScoreTolerance } from "./actions";
 
 function Weighted({ w }: { w: CountryScore["weighted"] | { value: null; missing: string[] } }) {
   if (w.value) return <span className="text-base font-semibold tabular-nums">{formatScore(w.value)}</span>;
@@ -126,8 +139,16 @@ function HandScoreCell({
 export default async function ScoringPage({ params, searchParams }: PageProps<"/tenders/[id]/scoring">) {
   await connection();
   const { id } = await params;
-  const [scoring, user] = await Promise.all([getScoring(id), getCurrentUser()]);
-  if (!scoring) notFound();
+  const [scoring, inputs, user] = await Promise.all([getScoring(id), getCostInputs(id), getCurrentUser()]);
+  if (!scoring || !inputs) notFound();
+  // Award options on the expected scenario (the composition of the best mix depends on the cost scenario).
+  const options = awardScenarios(scenarioOffers(inputs, dec("1")), inputs.countries, inputs.tender.coordinationCostEur);
+  const byScore = compareAwardOptions(options, scoring);
+  const optionScore = (oid: string) => {
+    const r = options.find((x) => optionIdOf(x) === oid);
+    return r ? (scoreOfScenario(r, scoring) ?? undefined) : undefined;
+  };
+  const optionLabel = (oid: string) => options.find((x) => optionIdOf(x) === oid)?.label ?? oid;
   const query = await searchParams;
   const requested = typeof query.country === "string" ? query.country : "";
   const country = scoring.countries.includes(requested) ? requested : scoring.countries[0];
@@ -191,6 +212,37 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="options-heading" className="space-y-3">
+        <h3 id="options-heading" className="text-base font-semibold">
+          Award options by score
+        </h3>
+        <p className="max-w-3xl text-sm text-slate-600">
+          Expected scenario. Options within {formatScore(scoring.tender.scoreTolerancePoints)} points of each other are effectively equal on score; the
+          memo then sets out the trade-off instead of ranking them.
+        </p>
+        <ul className="grid gap-3 md:grid-cols-3">
+          {[...options]
+            .sort((a, b) => (optionScore(optionIdOf(b))?.comparedTo(optionScore(optionIdOf(a)) ?? dec("0")) ?? 0))
+            .map((r) => {
+              const s = optionScore(optionIdOf(r));
+              return (
+                <li key={optionIdOf(r)} className="rounded-lg border border-slate-200 bg-white p-4">
+                  <div className="text-sm font-medium">{r.label}</div>
+                  <div className="text-lg font-semibold tabular-nums">{s ? `${formatScore(s)} / 100` : "Incomplete"}</div>
+                  <ScoreBadge id={optionIdOf(r)} comparison={byScore} scoreOf={optionScore} labelOf={optionLabel} />
+                </li>
+              );
+            })}
+        </ul>
+        <div className="max-w-sm">
+          <ScoreToleranceForm
+            action={updateScoreTolerance.bind(null, id)}
+            value={scoring.tender.scoreTolerancePoints.toFixed(2)}
+            auditHref={`/audit?tender=${id}`}
+          />
         </div>
       </section>
 

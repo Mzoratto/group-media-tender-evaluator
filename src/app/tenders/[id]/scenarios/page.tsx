@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { MixVsNetwork, NetworkBadge, networkComparison, RunnerUpNote } from "@/components/award-badges";
+import { MixVsNetwork, NetworkBadge, networkComparison, RunnerUpNote, ScoreBadge } from "@/components/award-badges";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CoordinationCostForm, NearTieToleranceForm, ScenarioPctForm } from "@/components/settings-forms";
-import { getScoring, scoreOfScenario } from "@/db/queries/scoring";
+import { compareAwardOptions, getScoring, optionIdOf, scoreOfScenario } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
 import { awardScenarios, bestMixSaving, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
@@ -25,6 +25,12 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
   const networks = networkComparison(results, tender.nearTieTolerancePct);
   const labelOf = (offerId: string): string => results.find((r) => r.offerId === offerId)?.label ?? offerId;
   const auditHref = `/audit?tender=${tender.id}`;
+  const byScore = scoring ? compareAwardOptions(results, scoring) : null;
+  const optionLabel = (optionId: string): string => results.find((r) => optionIdOf(r) === optionId)?.label ?? optionId;
+  const optionScore = (optionId: string) => {
+    const r = results.find((x) => optionIdOf(x) === optionId);
+    return r && scoring ? (scoreOfScenario(r, scoring) ?? undefined) : undefined;
+  };
 
   return (
     <div className="space-y-8">
@@ -87,6 +93,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
                       return s ? <span className="font-semibold tabular-nums">{formatScore(s)} / 100</span> : <span className="text-amber-800">incomplete</span>;
                     })()}
                     <span className="block text-xs text-slate-500">Budget-weighted over the countries; price scores on the expected scenario</span>
+                    <ScoreBadge id={optionIdOf(r)} comparison={byScore} scoreOf={optionScore} labelOf={optionLabel} />
                   </div>
                 )}
                 {r.offerId && <NetworkBadge offerId={r.offerId} comparison={networks} labelOf={labelOf} />}

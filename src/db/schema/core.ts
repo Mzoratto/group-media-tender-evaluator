@@ -52,6 +52,8 @@ export const tenders = pgTable(
     coordinationCostEur: numeric("coordination_cost_eur", { precision: 18, scale: 2 }).notNull().default("0"),
     /** D24: below this difference (%) two options are "effectively equal" and no winner is named. */
     nearTieTolerancePct: numeric("near_tie_tolerance_pct", { precision: 5, scale: 2 }).notNull().default("1"),
+    /** Score near-ties: below this difference (points) two options are "effectively equal on score". */
+    scoreTolerancePoints: numeric("score_tolerance_points", { precision: 4, scale: 2 }).notNull().default("1"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

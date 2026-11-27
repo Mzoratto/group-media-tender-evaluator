@@ -7,6 +7,7 @@ import {
   parseReferenceCpm,
   parseReviewNote,
   parseScore,
+  parseScoreTolerance,
   parseScenarioPercentages,
 } from "./edit-rules";
 
@@ -120,5 +121,14 @@ describe("parseScore", () => {
     });
     expect(parseScore("3.5", "A long enough comment").ok).toBe(false);
     expect(parseScore("", "A long enough comment").ok).toBe(false);
+  });
+});
+
+describe("parseScoreTolerance", () => {
+  it("accepts 0 to 10 points with up to 2 decimals, normalised", () => {
+    expect(parseScoreTolerance("1")).toEqual({ ok: true, value: "1.00" });
+    expect(parseScoreTolerance("0,5")).toEqual({ ok: true, value: "0.50" });
+    expect(parseScoreTolerance("10.01").ok).toBe(false);
+    expect(parseScoreTolerance("-1").ok).toBe(false);
   });
 });

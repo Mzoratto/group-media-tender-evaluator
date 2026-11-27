@@ -58,6 +58,13 @@ export function parseNearTieTolerance(input: string): Parsed<string> {
   return { ok: true, value: value.toFixed(2) };
 }
 
+/** Score near-ties: points (0–10) below which two options are effectively equal on score. */
+export function parseScoreTolerance(input: string): Parsed<string> {
+  const value = parseDecimal(input, 2);
+  if (!value || value.isNegative() || value.greaterThan(10)) return { ok: false, error: "Enter a tolerance between 0 and 10 points." };
+  return { ok: true, value: value.toFixed(2) };
+}
+
 export function parseReferenceCpm(input: string): Parsed<string> {
   const value = parseDecimal(input, 4);
   if (!value || !value.greaterThan(0)) return { ok: false, error: "Enter a CPM greater than 0 with up to 4 decimals." };

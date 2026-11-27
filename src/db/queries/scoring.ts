@@ -8,9 +8,11 @@ import { getCostInputs, type TenderHeader } from "@/db/queries/tenders";
 import { criteria, scores, scoreSuggestions, users } from "@/db/schema";
 import {
   aggregateScores,
+  compareScores,
   dec,
   fxFor,
   offerCosts,
+  optionScoreComponents,
   priceScores,
   scenarioFactor,
   scenarioScore,
@@ -19,6 +21,8 @@ import {
   type Aggregate,
   type PriceScore,
   type ScenarioResult,
+  type ScoreComparison,
+  type ScoreComponents,
 } from "@/domain/calc";
 import type { FlagType } from "@/domain/flags";
 
@@ -177,5 +181,42 @@ export function scoreOfScenario(result: ScenarioResult, scoring: TenderScoring):
       weighted: c.offerId ? (scoring.offers.find((o) => o.offerId === c.offerId)?.perCountry[c.countryCode]?.weighted.value ?? null) : null,
       budgetEur: scoring.budgetsEur[c.countryCode],
     })),
+  );
+}
+
+/** Stable id of an award option: the network's offer id, or "best_mix". */
+export const optionIdOf = (result: ScenarioResult): string => result.offerId ?? "best_mix";
+
+/** Award options ranked by score with the tender's score tolerance (score near-ties). */
+export function compareAwardOptions(results: ScenarioResult[], scoring: TenderScoring): ScoreComparison | null {
+  return compareScores(
+    results.flatMap((r) => {
+      const score = scoreOfScenario(r, scoring);
+      return score ? [{ id: optionIdOf(r), score }] : [];
+    }),
+    scoring.tender.scoreTolerancePoints,
+  );
+}
+
+/** Group-wide networks ranked by their overall score (local agencies cover one country and are not ranked). */
+export function compareNetworkScores(scoring: TenderScoring): ScoreComparison | null {
+  return compareScores(
+    scoring.offers.flatMap((o) => (o.scope === "group" && o.overall ? [{ id: o.offerId, score: o.overall }] : [])),
+    scoring.tender.scoreTolerancePoints,
+  );
+}
+
+/** Per-country inputs of an option's score, split into price and hand-scored parts (for the price-weight sensitivity). */
+export function optionComponents(result: ScenarioResult, scoring: TenderScoring): ScoreComponents | null {
+  const hand = scoring.criteria.filter((c) => c.method === "hand_scored");
+  return optionScoreComponents(
+    result.perCountry.map((c) => {
+      const offer = scoring.offers.find((o) => o.offerId === c.offerId);
+      return {
+        budgetEur: scoring.budgetsEur[c.countryCode],
+        price: offer?.perCountry[c.countryCode]?.price.score ?? null,
+        hand: hand.map((h) => ({ weight: h.weight, score: offer?.hand[h.id]?.aggregate?.mean ?? null })),
+      };
+    }),
   );
 }

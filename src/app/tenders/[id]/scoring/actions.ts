@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { resolveSuggestion, submitScore } from "@/db/mutations/scoring";
-import { parseScore } from "@/domain/edit-rules";
+import { setScoreTolerance } from "@/db/mutations/tender-settings";
+import { parseScore, parseScoreTolerance } from "@/domain/edit-rules";
 import { getCurrentUser } from "@/lib/current-user";
 import { submitted, type FormState } from "@/lib/form-state";
 
@@ -46,4 +47,13 @@ export async function settleSuggestion(
   } catch (error) {
     return fail(error, formData);
   }
+}
+
+export async function updateScoreTolerance(tenderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseScoreTolerance(String(formData.get("tolerance") ?? ""));
+  if (!parsed.ok) return { status: "error", errors: { tolerance: parsed.error }, values: submitted(formData, ["tolerance"]) };
+  const user = await getCurrentUser();
+  const { changed } = await setScoreTolerance(tenderId, parsed.value, { id: user.id, name: user.name });
+  revalidatePath(`/tenders/${tenderId}`, "layout");
+  return changed ? { status: "saved", message: `Saved as ${user.name}.` } : { status: "unchanged", message: "No change." };
 }

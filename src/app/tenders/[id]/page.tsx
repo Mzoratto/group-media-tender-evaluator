@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { getScoring } from "@/db/queries/scoring";
+import { ScoreBadge } from "@/components/award-badges";
+import { compareNetworkScores, getScoring } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
 import { dec, formatMoney, formatScore, fxFor, offerCosts, scenarioFactor, toEur } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
@@ -13,6 +14,8 @@ export default async function TenderOverviewPage({ params }: PageProps<"/tenders
   const [inputs, scoring] = await Promise.all([getCostInputs(id), getScoring(id)]);
   if (!inputs) notFound();
   const { tender } = inputs;
+  // Score near-ties: only group-wide networks are ranked against each other; local agencies cover one country.
+  const networkScores = scoring ? compareNetworkScores(scoring) : null;
   const expected = scenarioFactor(dec("0"));
 
   const facts: [string, string][] = [
@@ -91,6 +94,12 @@ export default async function TenderOverviewPage({ params }: PageProps<"/tenders
                           const overall = scoring?.offers.find((o) => o.offerId === offer.offerId)?.overall;
                           return overall ? <span className="font-semibold">{formatScore(overall)} / 100</span> : <span className="text-amber-800">Incomplete</span>;
                         })()}
+                        <ScoreBadge
+                          id={offer.offerId}
+                          comparison={networkScores}
+                          scoreOf={(oid) => scoring?.offers.find((o) => o.offerId === oid)?.overall ?? undefined}
+                          labelOf={(oid) => inputs.offers.find((o) => o.offerId === oid)?.agencyName ?? oid}
+                        />
                       </dd>
                     </div>
                   </dl>
