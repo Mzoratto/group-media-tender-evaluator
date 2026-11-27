@@ -36,11 +36,13 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(page.getByRole("heading", { name: "Offers and extraction review" })).toBeVisible();
   // The offer cards (the country sections below also list each offer on a line of its own).
   const offerCards = page.getByRole("region", { name: "Offers and extraction review" });
-  await expect(offerCards.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("2 of 52 fields need review");
+  // With the committed recording: proposed team and assumptions (D8), and the rate card, whose role names the model
+  // copied in lower case, so the seed leaves it for a person (D30).
+  await expect(offerCards.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("3 of 52 fields need review");
   const terms = page.getByRole("table", { name: "Terms stated once per offer" });
   const rebates = terms.getByRole("row", { name: /^Rebates/ });
   await expect(rebates.getByRole("cell").first()).toContainText("Retained by the agency");
-  await expect(rebates.getByRole("cell").first()).toContainText("7.4 Volume-related incentives received from media owners are retained by the Agency");
+  await expect(rebates.getByRole("cell").first()).toContainText("Volume-related incentives received from media owners are retained by the Agency");
   await expect(rebates.getByRole("cell").first()).toContainText("p. 4");
   await expect(rebates.getByRole("cell").first()).toContainText("Retained rebates");
   const payment = terms.getByRole("row", { name: /^Payment terms/ });
@@ -48,27 +50,32 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(payment.getByRole("cell").nth(1)).toContainText("Not stated in the offer");
 
   await page.getByRole("link", { name: "Review fields of Ombrevale Media Network" }).click();
-  await expect(page.getByRole("heading", { name: "Proposed team", level: 2 })).toBeVisible();
-  await expect(page.locator("mark")).toContainText("Proposed team: a group account director in Prague");
+  await expect(page.getByRole("heading", { name: "Rate card (day rates)", level: 2 })).toBeVisible();
+  await expect(page.locator("mark")).toContainText("Account director: 1,100 EUR per day; media planner: 650 EUR per day");
   await page.getByRole("button", { name: "Confirm as extracted" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Confirmed: Proposed team" })).toContainText("Next: Assumptions.");
-  await expect(page.getByText("1 of 52 fields need review")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Assumptions", level: 2 })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Confirmed: Rate card (day rates)" })).toContainText("Next: Proposed team.");
+  await expect(page.getByText("2 of 52 fields need review")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Proposed team", level: 2 })).toBeVisible();
 
   await page.goto("/audit");
-  await expect(page.getByRole("row", { name: /Offer field · Ombrevale Media Network · Proposed team/ }).first()).toContainText("confirmed");
+  await expect(page.getByRole("row", { name: /Offer field · Ombrevale Media Network · Rate card \(day rates\)/ }).first()).toContainText("confirmed");
 
   // Contract flags with their quotes: Petra sends the retained rebate to Legal, Laura marks it reviewed.
   await page.goto("/tenders");
   await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
   await page.getByRole("link", { name: "Compliance", exact: true }).click();
-  const rebateFlag = page.getByRole("region", { name: "Ombrevale Media Network" }).getByRole("listitem").filter({ hasText: "Retained rebates" });
-  await expect(rebateFlag).toContainText("7.4 Volume-related incentives received from media owners are retained by the Agency");
+  // The rule flag (exact region: the page also lists the flags model's suggestions, as "Suggestion: …").
+  const rebateFlag = page
+    .getByRole("region", { name: "Ombrevale Media Network", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "Retained rebates" })
+    .filter({ hasNotText: "Suggestion:" });
+  await expect(rebateFlag).toContainText("Volume-related incentives received from media owners are retained by the Agency");
   await expect(rebateFlag.getByRole("button", { name: "Reviewed by Legal" })).toBeDisabled();
   await rebateFlag.getByRole("textbox").fill("Clause 7.4 keeps all rebates");
   await rebateFlag.getByRole("button", { name: "Needs Legal review", exact: true }).click();
   await expect(rebateFlag).toContainText("Needs Legal review · Petra Valentová");
-  await expect(page.getByRole("region", { name: "Tessaride Collective" })).toContainText("Notice period longer than requested");
+  await expect(page.getByRole("region", { name: "Tessaride Collective", exact: true })).toContainText("Notice period longer than requested");
 
   await chooseUser(page, "Laura Kazlauskienė · Legal & Compliance Counsel");
   await page.reload();

@@ -1,11 +1,21 @@
 "use server";
 
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { db } from "@/db";
+import { liveLabel } from "@/db/mutations/create-offer";
 import { resolveSuggestion, submitScore } from "@/db/mutations/scoring";
 import { setScoreTolerance } from "@/db/mutations/tender-settings";
+import { agencies, criteria, offerFields, offers, scoreSuggestions } from "@/db/schema";
 import { parseScore, parseScoreTolerance } from "@/domain/edit-rules";
+import { describeFieldValue } from "@/domain/field-display";
+import { FIELD_LABELS } from "@/domain/offer-fields";
+import { getLlmProvider, LiveModeOff, RateLimited, reserveLlmCalls } from "@/llm";
+import { LlmProviderError, ModelNotAccepted } from "@/llm/anthropic";
+import type { SuggestInput } from "@/llm/provider";
 import { getCurrentUser } from "@/lib/current-user";
 import { submitted, type FormState } from "@/lib/form-state";
+import { todayInPrague } from "@/lib/today";
 
 const fail = (error: unknown, formData: FormData): FormState => ({
   status: "error",
@@ -56,4 +66,70 @@ export async function updateScoreTolerance(tenderId: string, _prev: FormState, f
   const { changed } = await setScoreTolerance(tenderId, parsed.value, { id: user.id, name: user.name });
   revalidatePath(`/tenders/${tenderId}`, "layout");
   return changed ? { status: "saved", message: `Saved as ${user.name}.` } : { status: "unchanged", message: "No change." };
+}
+
+/** What the model may see for a suggestion: the criterion and the agency's reviewed fields with their quotes. */
+async function suggestionContext(target: { tenderId: string; offerId: string; criterionId: string }): Promise<SuggestInput> {
+  const [[criterion], [offer], [pending]] = await Promise.all([
+    db
+      .select({ name: criteria.name, description: criteria.description, method: criteria.method })
+      .from(criteria)
+      .where(and(eq(criteria.id, target.criterionId), eq(criteria.tenderId, target.tenderId))),
+    db
+      .select({ agencyName: agencies.name })
+      .from(offers)
+      .innerJoin(agencies, eq(agencies.id, offers.agencyId))
+      .where(and(eq(offers.id, target.offerId), eq(offers.tenderId, target.tenderId))),
+    db
+      .select({ id: scoreSuggestions.id })
+      .from(scoreSuggestions)
+      .where(and(eq(scoreSuggestions.offerId, target.offerId), eq(scoreSuggestions.criterionId, target.criterionId), eq(scoreSuggestions.status, "pending"))),
+  ]);
+  if (!criterion || criterion.method !== "hand_scored") throw new Error("Suggestions are only for criteria people score.");
+  if (!offer) throw new Error("This offer is not part of this tender.");
+  if (pending) throw new Error("A suggestion is already waiting for this agency and criterion.");
+  // Confirmed or corrected fields only (a person has checked them); pending model output is never passed on.
+  const fields = await db
+    .select()
+    .from(offerFields)
+    .where(and(eq(offerFields.offerId, target.offerId), inArray(offerFields.reviewStatus, ["confirmed", "corrected"])));
+  if (fields.length === 0) throw new Error("No reviewed fields yet: confirm this offer's fields before asking for a suggestion.");
+  return {
+    criterion: { name: criterion.name, description: criterion.description },
+    agencyName: offer.agencyName,
+    fields: fields.map((f) => ({
+      label: FIELD_LABELS[f.fieldKey] ?? f.fieldKey,
+      country: f.countryCode,
+      value: describeFieldValue(f.fieldKey, f.value),
+      quote: f.sourceQuote,
+    })),
+  };
+}
+
+/** Live "Suggest score" (slice 09): one LLM call; the result is a pending suggestion that counts only once a person settles it. */
+export async function suggestScore(target: { tenderId: string; offerId: string; criterionId: string }, _prev: FormState, _formData: FormData): Promise<FormState> {
+  try {
+    const provider = getLlmProvider();
+    const input = await suggestionContext(target);
+    reserveLlmCalls(1);
+    const { output, model } = await provider.suggestScore(input);
+    await db.insert(scoreSuggestions).values({
+      tenderId: target.tenderId,
+      offerId: target.offerId,
+      criterionId: target.criterionId,
+      suggestedScore: output.score,
+      reasoning: output.reasoning,
+      sourceLabel: liveLabel(model, todayInPrague()),
+      model,
+      status: "pending",
+    });
+    revalidatePath(`/tenders/${target.tenderId}`, "layout");
+    return { status: "saved", message: `Suggestion from ${model} added; it does not count until a person accepts or changes it.` };
+  } catch (error) {
+    if (error instanceof ModelNotAccepted) return { status: "error", message: `Model not accepted: ${error.message}. Check LLM_MODEL.` };
+    if (error instanceof LlmProviderError || error instanceof RateLimited || error instanceof LiveModeOff) return { status: "error", message: error.message };
+    if (error instanceof Error && error.name === "Error" && !error.cause) return { status: "error", message: error.message };
+    console.error("score suggestion failed:", error instanceof Error ? error.name : typeof error);
+    return { status: "error", message: "The suggestion could not be made; nothing was saved." };
+  }
 }

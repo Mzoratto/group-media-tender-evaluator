@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { setReviewStatus, type ReviewStatus } from "@/db/mutations/compliance";
+import { decideFlagSuggestion, type FlagDecision } from "@/db/mutations/flag-suggestions";
 import { REVIEW_STATUS_LABELS } from "@/domain/compliance-copy";
-import { parseReviewNote } from "@/domain/edit-rules";
+import { parseDecisionReason, parseReviewNote } from "@/domain/edit-rules";
 import { getCurrentUser } from "@/lib/current-user";
 import { submitted, type FormState } from "@/lib/form-state";
 
@@ -24,5 +25,27 @@ export async function updateReviewStatus(target: ReviewTarget, _prev: FormState,
     return changed ? { status: "saved", message: `${REVIEW_STATUS_LABELS[status]}, saved as ${user.name}.` } : { status: "unchanged", message: "No change." };
   } catch (error) {
     return { status: "error", message: error instanceof Error ? error.message : "Could not save.", values: submitted(formData, ["note"]) };
+  }
+}
+
+export type FlagSuggestionTarget = { tenderId: string; offerId: string; suggestionId: string };
+
+const isDecision = (v: unknown): v is FlagDecision => v === "confirmed" || v === "dismissed";
+
+/** Confirm or dismiss an LLM flag suggestion with a reason (D29); used on the compliance page and the field review screen. */
+export async function decideFlagSuggestionAction(target: FlagSuggestionTarget, _prev: FormState, formData: FormData): Promise<FormState> {
+  const decision = formData.get("decision");
+  if (!isDecision(decision)) return { status: "error", message: "Choose Confirm or Dismiss." };
+  const reason = parseDecisionReason(String(formData.get("reason") ?? ""));
+  if (!reason.ok) return { status: "error", errors: { reason: reason.error }, values: submitted(formData, ["reason"]) };
+  const user = await getCurrentUser();
+  try {
+    const { changed } = await decideFlagSuggestion({ ...target, decision, reason: reason.value }, { id: user.id, name: user.name });
+    revalidatePath(`/tenders/${target.tenderId}`, "layout");
+    return changed
+      ? { status: "saved", message: `${decision === "confirmed" ? "Confirmed" : "Dismissed"}, saved as ${user.name}.` }
+      : { status: "unchanged", message: "No change." };
+  } catch (error) {
+    return { status: "error", message: error instanceof Error ? error.message : "Could not save.", values: submitted(formData, ["reason"]) };
   }
 }

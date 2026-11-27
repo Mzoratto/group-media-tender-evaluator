@@ -100,3 +100,17 @@ export function SuggestionForm({ action, suggestedScore, label }: { action: Acti
     </form>
   );
 }
+
+/** Live mode only: asks the model for a suggestion, which then appears as a pending suggestion (one LLM call). */
+export function SuggestScoreForm({ action, label }: { action: Action; label: string }) {
+  const [state, formAction, pending] = useActionState(action, IDLE);
+  return (
+    <form action={formAction} className="space-y-1" aria-label={label}>
+      {/* The visible text is short; the accessible name says which criterion and agency (one button per cell). */}
+      <button type="submit" disabled={pending} aria-label={label} className={`${button} btn-secondary`}>
+        {pending ? "Asking the model…" : "Suggest score"}
+      </button>
+      <Status state={state} />
+    </form>
+  );
+}

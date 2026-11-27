@@ -149,9 +149,10 @@ test("the first screen shows the four offers comparable at a glance, without a c
   const czech = page.locator("details").filter({ has: page.locator("summary", { hasText: "Pricing in Czech Republic" }) });
   await expect(czech).not.toHaveAttribute("open");
   const czechOffers = czech.getByRole("list", { name: "Offers in Czech Republic" });
-  // Open fields and flags here include the offer's whole-offer ones, which apply in every country it covers.
-  await expect(czechOffers).toContainText("Ombrevale Media Network · Commission 4.50% first tier (marginal bands) · 2 open fields · 2 flags");
-  await expect(czechOffers).toContainText("Tessaride Collective · Retainer 230,000.00 CZK a month · 3 open fields · 2 flags");
+  // Open fields and flags here include the offer's whole-offer ones, which apply in every country it covers; with the
+  // committed recordings the rate card is open too (D30).
+  await expect(czechOffers).toContainText("Ombrevale Media Network · Commission 4.50% first tier (marginal bands) · 3 open fields · 2 flags");
+  await expect(czechOffers).toContainText("Tessaride Collective · Retainer 230,000.00 CZK a month · 4 open fields · 2 flags");
   const sections = page.locator("#pricing-by-country > details");
   // The buttons work once the page is interactive; retry the click until it takes effect.
   await expect(async () => {

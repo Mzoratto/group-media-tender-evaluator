@@ -3,15 +3,17 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SourceQuote } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
+import { FlagSuggestionList } from "@/components/flag-suggestions";
 import { CountryNote } from "@/components/scope";
 import { LegalReviewForm } from "@/components/legal-review-form";
 import { getTenderCompliance, waitsForLegal, type ReviewView } from "@/db/queries/compliance";
+import { getFlagSuggestions } from "@/db/queries/flag-suggestions";
 import { COMPLIANCE_COPY, FLAG_KIND_LABELS, TOPIC_LABELS } from "@/domain/compliance-copy";
 import { countryName } from "@/domain/countries";
 import { getCurrentUser } from "@/lib/current-user";
 import { withCountry } from "@/lib/country-view";
 import { getCountryView } from "@/lib/tender-country-view";
-import { updateReviewStatus } from "./actions";
+import { decideFlagSuggestionAction, updateReviewStatus } from "./actions";
 
 function ReviewNote({ review }: { review: ReviewView | null }) {
   if (!review?.note) return null;
@@ -21,7 +23,12 @@ function ReviewNote({ review }: { review: ReviewView | null }) {
 export default async function CompliancePage({ params, searchParams }: PageProps<"/tenders/[id]/compliance">) {
   await connection();
   const { id } = await params;
-  const [compliance, user, view] = await Promise.all([getTenderCompliance(id), getCurrentUser(), getCountryView(id, (await searchParams).country)]);
+  const [compliance, user, view, suggestions] = await Promise.all([
+    getTenderCompliance(id),
+    getCurrentUser(),
+    getCountryView(id, (await searchParams).country),
+    getFlagSuggestions(id),
+  ]);
   if (!compliance) notFound();
   const isLegal = user.role === "legal";
   const inView = view.country;
@@ -32,6 +39,7 @@ export default async function CompliancePage({ params, searchParams }: PageProps
       ...o,
       flags: o.flags.filter((f) => !inView || f.countryCode === null || f.countryCode === inView),
       checklist: o.checklist.filter((item) => !inView || item.countryCode === inView),
+      suggestions: (suggestions.get(o.offerId) ?? []).filter((s) => !inView || s.countryCode === null || s.countryCode === inView),
     }));
 
   return (
@@ -103,6 +111,13 @@ export default async function CompliancePage({ params, searchParams }: PageProps
                 ))}
               </ul>
             )}
+
+            <FlagSuggestionList
+              agencyName={offer.agencyName}
+              suggestions={offer.suggestions}
+              actionFor={(s) => decideFlagSuggestionAction.bind(null, { tenderId: id, offerId: offer.offerId, suggestionId: s.id })}
+              fieldHref={(fieldId) => withCountry(`/tenders/${id}/offers/${offer.offerId}?show=all&field=${fieldId}`, view.param)}
+            />
 
             <details className="rounded-card border border-line bg-subtle p-3">
               <summary className="cursor-pointer text-sm font-bold">
