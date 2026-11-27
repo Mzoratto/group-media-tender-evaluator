@@ -32,4 +32,5 @@ export {
   type ScenarioResult,
 } from "./scenarios";
 export { compareBestToNext, type BestComparison, type RankedOption } from "./near-tie";
+export { aggregateScores, commercialScore, priceScores, scenarioScore, weightedScore, type Aggregate, type PriceScore } from "./scoring";
 export * from "./types";

@@ -1,6 +1,6 @@
 import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { agencies, auditLog, offerFields, offers, tenders } from "@/db/schema";
+import { agencies, auditLog, criteria, offerFields, offers, scoreSuggestions, tenders } from "@/db/schema";
 
 export const AUDIT_PAGE_SIZE = 50;
 
@@ -20,6 +20,7 @@ export type AuditRow = {
   agencyName: string | null;
   fieldKey: string | null;
   fieldCountry: string | null;
+  criterionName: string | null;
 };
 
 export type AuditFilter = { tenderId?: string; entity?: string; page?: number };
@@ -55,15 +56,22 @@ export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]
       agencyName: agencies.name,
       fieldKey: offerFields.fieldKey,
       fieldCountry: offerFields.countryCode,
+      criterionName: criteria.name,
     })
     .from(auditLog)
     .leftJoin(tenders, eq(tenders.id, auditLog.tenderId))
     .leftJoin(offerFields, and(eq(auditLog.entity, "offer_field"), sql`${offerFields.id}::text = ${auditLog.entityId}`))
     .leftJoin(
       offers,
-      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} when ${auditLog.entity} = 'review_item' then left(${auditLog.entityId}, 36) end)`,
+      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} when ${auditLog.entity} in ('review_item', 'score', 'score_suggestion') then left(${auditLog.entityId}, 36) end)`,
     )
     .leftJoin(agencies, eq(agencies.id, offers.agencyId))
+    // Scores: "<offer>:<criterion>:<scorer>"; suggestions: "<offer>:<suggestion>".
+    .leftJoin(scoreSuggestions, and(eq(auditLog.entity, "score_suggestion"), sql`${scoreSuggestions.id}::text = split_part(${auditLog.entityId}, ':', 2)`))
+    .leftJoin(
+      criteria,
+      sql`${criteria.id}::text = coalesce(case when ${auditLog.entity} = 'score' then split_part(${auditLog.entityId}, ':', 2) end, ${scoreSuggestions.criterionId}::text)`,
+    )
     .where(where)
     .orderBy(desc(auditLog.at), desc(auditLog.id))
     .limit(AUDIT_PAGE_SIZE)

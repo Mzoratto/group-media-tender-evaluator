@@ -62,6 +62,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   status: "Status",
   text: "Text",
   archived: "Archived",
+  score: "Score",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -72,4 +73,6 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   offer_field: "Offer field",
   review_item: "Legal review",
   checklist_item: "Checklist item",
+  score: "Score",
+  score_suggestion: "Score suggestion",
 };

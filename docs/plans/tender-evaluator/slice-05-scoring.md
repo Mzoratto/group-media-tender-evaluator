@@ -83,3 +83,23 @@ npm run dev   # walk: Scoring → suggestion → accept/change → Scenarios sco
 
 - Weighted scores and scenario scores visible; the suggestion never counts until a person resolves it.
 - Tracker row 05 ticked; PR opened.
+
+## As built
+
+- Scores and suggestions reference the **offer** (`offer_id`), not the agency: an offer is one agency in one tender, so this is the same thing with simpler joins. Unique per offer, criterion and scorer.
+- Criteria carry a short description shown in the matrix; the seed adds the five criteria to both tenders (the sample tender's scores stay empty, so its weighted scores read "Incomplete").
+- The seed restores the saved suggestion to pending and removes any score made from resolving it (`scores.suggestion_id`), so seed state never contradicts itself. Other visitor scores are left for the demo reset (slice 13).
+- Accepting writes the resolver's own score with the suggested value; changing writes the resolver's chosen value. The suggestion row keeps suggested and final value; the audit log has a "Score suggestion" row ("Suggested 4, final 4: <comment>") and a "Score" row with old and new value.
+- Beside Commercial terms the matrix shows the D5 flags only (payment terms, notice period, audit rights) with quotes; all other flags stay on the Compliance tab.
+- Overall score per offer (overview card, scoring summary) is the budget-weighted average over the offer's own countries. Scenario scores appear on each scenario card; they do not change with the cost scenario because price scores always use the expected scenario, which the cards say.
+- `getCostInputs` is now cached per request, since the overview and scenarios pages read it directly and through `getScoring`.
+
+Seeded figures (pinned in `tests/integration/scoring.test.ts`; Ombrevale CZ checked by hand: 40 + 4 + 17.33 + 11 + 13 = 85.33):
+
+| | Overall / scenario score |
+|---|---|
+| Ombrevale Media Network (alone) | 83.21 |
+| Tessaride Collective (alone) | 83.02 |
+| Best mix | 82.51 |
+| Wrzosmark Media (PL) | 78.33 |
+| Oltenvia Media (RO) | 81.33 |

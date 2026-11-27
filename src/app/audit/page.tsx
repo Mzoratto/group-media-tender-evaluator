@@ -32,6 +32,9 @@ function subject(r: AuditRow): string {
     const what = subjectType === "flag" ? (FLAG_LABELS[flagType as FlagType] ?? flagType) : "Checklist item";
     return `${label} · ${r.agencyName ?? "removed offer"} · ${what}`;
   }
+  if (r.entity === "score" || r.entity === "score_suggestion") {
+    return `${label} · ${r.agencyName ?? "removed offer"} · ${r.criterionName ?? "removed criterion"}`;
+  }
   return label;
 }
 

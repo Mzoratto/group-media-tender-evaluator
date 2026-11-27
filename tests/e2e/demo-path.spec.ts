@@ -173,4 +173,30 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   const toleranceRow = page.getByRole("row").filter({ hasText: "Near-tie tolerance (%)" }).first();
   await expect(toleranceRow).toContainText("1.00");
   await expect(toleranceRow).toContainText("0.50");
+
+  // Step 5: scoring. The pending suggestion does not count until a person resolves it, with a comment.
+  await page.goto("/tenders");
+  await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
+  await page.getByRole("link", { name: "Scoring", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Weighted score by country" })).toBeVisible();
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByLabel("Acting as").selectOption({ label: "Ana Popescu · Group Marketing Director" }),
+  ]);
+  await page.reload();
+  const strategyRow = page.getByRole("row", { name: /^Strategic & media approach/ });
+  const tessarideStrategy = strategyRow.getByRole("cell").nth(1);
+  await expect(tessarideStrategy).toContainText("Suggestion: 4 (does not count)");
+  await expect(tessarideStrategy).toContainText(/4\.00\s*2 scorers/);
+  await tessarideStrategy.getByRole("button", { name: "Accept 4" }).click();
+  await expect(tessarideStrategy).toContainText("Write a comment of 10 to 1000 characters.");
+  await tessarideStrategy.getByLabel("Your comment (required to accept or change)").fill("Agree: the hub model fits the brief.");
+  await tessarideStrategy.getByRole("button", { name: "Accept 4" }).click();
+  await expect(tessarideStrategy).toContainText("Suggestion 4 → accepted 4 by Ana Popescu");
+  await expect(tessarideStrategy).toContainText(/4\.00\s*3 scorers/);
+
+  await page.getByRole("link", { name: "Audit log", exact: true }).click();
+  const suggestionRow = page.getByRole("row").filter({ hasText: "Score suggestion · Tessaride Collective · Strategic & media approach" }).first();
+  await expect(suggestionRow).toContainText("Ana Popescu");
+  await expect(suggestionRow).toContainText("Suggested 4, final 4: Agree: the hub model fits the brief.");
 });

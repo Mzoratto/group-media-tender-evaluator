@@ -3,8 +3,9 @@ import { connection } from "next/server";
 import { MixVsNetwork, NetworkBadge, networkComparison, RunnerUpNote } from "@/components/award-badges";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CoordinationCostForm, NearTieToleranceForm, ScenarioPctForm } from "@/components/settings-forms";
+import { getScoring, scoreOfScenario } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
-import { awardScenarios, bestMixSaving, formatMoney } from "@/domain/calc";
+import { awardScenarios, bestMixSaving, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { resolveScenario, scenarioOffers } from "@/lib/tender-costs";
 import { updateCoordinationCost, updateNearTieTolerance, updateScenarioPercentages } from "./actions";
@@ -13,7 +14,7 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const inputs = await getCostInputs(id);
+  const [inputs, scoring] = await Promise.all([getCostInputs(id), getScoring(id)]);
   if (!inputs) notFound();
   const { tender } = inputs;
   const resolved = resolveScenario(query.scenario, tender);
@@ -78,6 +79,16 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
                   </div>
                 )}
                 {isMix && <MixVsNetwork saving={saving} againstLabel={cheapest?.label} tolerancePct={tender.nearTieTolerancePct} />}
+                {scoring && (
+                  <div className="mt-2 border-t border-slate-100 pt-2 text-sm">
+                    Score:{" "}
+                    {(() => {
+                      const s = scoreOfScenario(r, scoring);
+                      return s ? <span className="font-semibold tabular-nums">{formatScore(s)} / 100</span> : <span className="text-amber-800">incomplete</span>;
+                    })()}
+                    <span className="block text-xs text-slate-500">Budget-weighted over the countries; price scores on the expected scenario</span>
+                  </div>
+                )}
                 {r.offerId && <NetworkBadge offerId={r.offerId} comparison={networks} labelOf={labelOf} />}
               </li>
             );

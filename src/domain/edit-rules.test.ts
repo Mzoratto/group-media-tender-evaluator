@@ -6,6 +6,7 @@ import {
   parseNearTieTolerance,
   parseReferenceCpm,
   parseReviewNote,
+  parseScore,
   parseScenarioPercentages,
 } from "./edit-rules";
 
@@ -104,5 +105,20 @@ describe("parseReviewNote", () => {
     expect(parseReviewNote("   ")).toEqual({ ok: true, value: null });
     expect(parseReviewNote(" Negotiate pass-back ")).toEqual({ ok: true, value: "Negotiate pass-back" });
     expect(parseReviewNote("x".repeat(501)).ok).toBe(false);
+  });
+});
+
+describe("parseScore", () => {
+  it("accepts a whole score from 1 to 5 with a comment of 10 to 1000 characters", () => {
+    expect(parseScore("4", "  Clear group plan.  ")).toEqual({ ok: true, value: { score: 4, comment: "Clear group plan." } });
+  });
+
+  it("names every problem", () => {
+    expect(parseScore("6", "short")).toEqual({
+      ok: false,
+      errors: { score: "Choose a score from 1 to 5.", comment: "Write a comment of 10 to 1000 characters." },
+    });
+    expect(parseScore("3.5", "A long enough comment").ok).toBe(false);
+    expect(parseScore("", "A long enough comment").ok).toBe(false);
   });
 });

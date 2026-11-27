@@ -1,4 +1,4 @@
-import { getTableColumns, sql, type SQL } from "drizzle-orm";
+import { getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { RetryingPool } from "@/db/retrying-pool";
@@ -6,6 +6,8 @@ import * as schema from "@/db/schema";
 import { CHANNELS, dec, latestYearSample, median, type Channel, type Currency } from "@/domain/calc";
 import { seedClock, seedUuid } from "./ids";
 import { seedChecklistItems } from "./data/checklists";
+import { CRITERIA, criterionId, seedScores } from "./data/scores";
+import { loadSeedSuggestions } from "./data/suggestions";
 import { seedBenchmarkRecords } from "./data/benchmarks";
 import { loadSeedOffers } from "./data/saved-offers";
 import { SAMPLE_COUNTRY_PLANS, SAMPLE_FX, SAMPLE_TENDER_ID, SAMPLE_TENDER_TERMS, SAMPLE_TENDER_TITLE } from "./data/sample-tender";
@@ -49,6 +51,8 @@ type TenderSeed = {
  */
 export async function seedDatabase(directUrl: string, now = new Date()): Promise<SeedSummary> {
   const checklist = seedChecklistItems(now);
+  const scores = seedScores(MAIN_TENDER_ID, now);
+  const suggestions = await loadSeedSuggestions();
   const clock = seedClock(now);
   const benchmarks = seedBenchmarkRecords(clock);
   const offers = await loadSeedOffers();
@@ -209,6 +213,40 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
         .insert(t.checklistItems)
         .values(checklist)
         .onConflictDoUpdate({ target: t.checklistItems.id, set: excludedExcept(t.checklistItems, ["id"]) });
+
+      // Criteria for both tenders; seeded scores and suggestions on the main tender only.
+      await tx
+        .insert(t.criteria)
+        .values(
+          tenderSeeds.flatMap((s) =>
+            CRITERIA.map((c, sort) => ({
+              id: criterionId(s.id, c.key),
+              tenderId: s.id,
+              name: c.name,
+              description: c.description,
+              kind: c.kind,
+              method: c.method,
+              weight: c.weight,
+              sort,
+            })),
+          ),
+        )
+        .onConflictDoUpdate({ target: t.criteria.id, set: excludedExcept(t.criteria, ["id"]) });
+      await tx
+        .insert(t.scores)
+        .values(scores)
+        .onConflictDoUpdate({ target: t.scores.id, set: excludedExcept(t.scores, ["id"]) });
+      // A seeded suggestion goes back to pending, so a score made from resolving it goes too.
+      await tx.delete(t.scores).where(
+        inArray(
+          t.scores.suggestionId,
+          suggestions.map((s) => s.id),
+        ),
+      );
+      await tx
+        .insert(t.scoreSuggestions)
+        .values(suggestions)
+        .onConflictDoUpdate({ target: t.scoreSuggestions.id, set: excludedExcept(t.scoreSuggestions, ["id"]) });
     });
   } finally {
     await pool.end();
@@ -223,5 +261,8 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
     offerDocuments: offers.length,
     offerFields: offers.reduce((n, o) => n + o.fields.length, 0),
     checklistItems: checklist.length,
+    criteria: tenderSeeds.length * CRITERIA.length,
+    scores: scores.length,
+    scoreSuggestions: suggestions.length,
   };
 }
