@@ -10,8 +10,8 @@ export function LinkPending() {
   const { pending } = useLinkStatus();
   if (!pending) return null;
   return (
-    <span role="status" className="ml-1.5 inline-flex items-center gap-1 align-middle text-xs font-normal text-slate-500">
-      <span aria-hidden className="inline-block size-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent motion-reduce:animate-none" />
+    <span role="status" className="ml-1.5 inline-flex items-center gap-1 align-middle text-xs font-normal opacity-80">
+      <span aria-hidden className="inline-block size-3 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />
       Loading…
     </span>
   );

@@ -1,0 +1,40 @@
+import Link from "next/link";
+import type { TenderSummary } from "@/db/queries/tenders";
+import { LinkPending } from "./link-pending";
+
+/**
+ * One chip per tender (D48); the active one is carbon. Sample tenders sit apart and look secondary: they never
+ * count in reports (D22).
+ */
+export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]; activeId: string }) {
+  const chip = (t: TenderSummary) => {
+    const active = t.id === activeId;
+    return (
+      <li key={t.id}>
+        <Link
+          href={`/tenders/${t.id}`}
+          aria-current={active ? "page" : undefined}
+          className={`inline-flex max-w-full items-center gap-2 rounded-control px-3 py-1.5 text-xs font-bold ${
+            active ? "bg-carbon text-on-carbon" : t.isSample ? "border border-dashed border-input-line text-muted hover:bg-card" : "border border-input-line bg-card hover:bg-subtle"
+          }`}
+        >
+          <span className="truncate">{t.title}</span>
+          <LinkPending />
+        </Link>
+      </li>
+    );
+  };
+  const live = tenders.filter((t) => !t.isSample);
+  const samples = tenders.filter((t) => t.isSample);
+  return (
+    <nav aria-label="Tenders" className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+      <ul className="flex flex-wrap gap-2">{live.map(chip)}</ul>
+      {samples.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="label-caps text-muted">Test samples</span>
+          <ul className="flex flex-wrap gap-2">{samples.map(chip)}</ul>
+        </div>
+      )}
+    </nav>
+  );
+}

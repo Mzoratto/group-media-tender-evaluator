@@ -1,8 +1,40 @@
 @import "tailwindcss";
 
-@theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/*
+ * Design tokens (D47), defined once. Components use these names (bg-carbon, text-muted, rounded-card …), never
+ * raw hex values. The accent is used only as a background under carbon text, or as text on carbon.
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-carbon: #0f1115;
+  --color-carbon-deep: #08090b; /* the sidebar's tab container */
+  --color-carbon-raised: #1a1d24; /* hover on carbon */
+  --color-on-carbon: #ffffff;
+  --color-on-carbon-muted: #9aa1ae; /* 7.27:1 on carbon */
+  --color-page: #f4f5f7;
+  --color-card: #ffffff;
+  --color-line: #e2e5ea; /* card borders (decorative) */
+  --color-input-line: #878e9c; /* control borders: 3.29:1 on white */
+  --color-subtle: #f7f8fa; /* sub-surfaces */
+  --color-ink: #0f1115;
+  --color-muted: #646b7a; /* 5.35:1 on white, 4.90:1 on page */
+  --color-accent: #ff6a1a; /* 6.59:1 with carbon; never as text on white */
+  --color-warn-bg: #ffedd1;
+  --color-warn-fg: #7a4100;
+  --color-ok-bg: #dcf3e6;
+  --color-ok-fg: #125a38;
+  --color-ask-bg: #e3e8f3;
+  --color-ask-fg: #2b3550;
+  --color-danger: #a11d1d; /* form errors: 7.75:1 on white */
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+
+  --text-label: 0.6875rem; /* 11 px */
+  --text-label--line-height: 1rem;
+  --text-micro: 0.625rem; /* 10 px */
+  --text-micro--line-height: 0.875rem;
 }
 
 :root {
@@ -10,7 +42,117 @@
 }
 
 body {
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible focus everywhere: carbon on light surfaces, accent on carbon. */
+:focus-visible {
+  outline: 2px solid var(--color-carbon);
+  outline-offset: 2px;
+}
+.on-carbon :focus-visible {
+  outline-color: var(--color-accent);
+}
+
+/* Shared building blocks (D47). */
+@utility card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+@utility label-caps {
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@utility section-bar {
+  background: var(--color-carbon);
+  color: var(--color-accent);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.5rem 1rem;
+}
+@utility pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.125rem 0.625rem;
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+@utility pill-warn {
+  background: var(--color-warn-bg);
+  color: var(--color-warn-fg);
+}
+@utility pill-ok {
+  background: var(--color-ok-bg);
+  color: var(--color-ok-fg);
+}
+@utility pill-ask {
+  background: var(--color-ask-bg);
+  color: var(--color-ask-fg);
+}
+@utility pill-dark {
+  background: var(--color-carbon);
+  color: var(--color-on-carbon);
+}
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: var(--radius-control);
+  padding: 0.5rem 0.875rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+@utility btn-primary {
+  background: var(--color-carbon);
+  color: var(--color-on-carbon);
+  &:hover:not(:disabled) {
+    background: var(--color-carbon-raised);
+  }
+}
+@utility btn-accent {
+  background: var(--color-accent);
+  color: var(--color-carbon);
+  &:hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
+}
+@utility btn-secondary {
+  background: var(--color-card);
+  color: var(--color-ink);
+  border: 1px solid var(--color-input-line);
+  &:hover:not(:disabled) {
+    background: var(--color-subtle);
+  }
+}
+@utility field {
+  width: 100%;
+  border: 1px solid var(--color-input-line);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  padding: 0.375rem 0.625rem;
+  font-size: 0.875rem;
+  &[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
 }
 
 @media print {
