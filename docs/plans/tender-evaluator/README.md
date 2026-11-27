@@ -22,7 +22,7 @@ A reviewer gives it about three minutes. The demo path below must work perfectly
 - VAT, indexation, live FX feeds, valuing payment terms in money.
 - Live bidding engine (the e-auction is a log).
 - Storing uploaded files. Only the extracted text and its SHA-256 are kept.
-- Deployment. The app stays deployable (no local file writes at runtime, pooled DB connections), but no slice deploys it.
+- Deployment. The app stays deployable (no local file writes at runtime, pooled DB connections), but no slice deploys it. Slice 13 (demo reset) assumes a Vercel deployment for its scheduled reset; that assumption waits for the owner's OK. Migrations and the seed reach `production` only by the owner or with the owner's explicit OK (D26).
 - CI of any kind. No GitHub Actions, no PR review workflows. Reviews run on the owner's local PR-Agent runner.
 
 ## Architecture
@@ -186,7 +186,8 @@ Criteria (sum 100): Price 40 (commercial, formula); Commercial terms 10 (commerc
 | 10 | [Contract tracker](slice-10-contract-tracker.md) | 02 | |
 | 11 | [Dashboard, report and exports](slice-11-dashboard-exports.md) | 06, 10 | |
 | 12 | [E-auction log](slice-12-e-auction.md) | 02 | |
-| 13 | [Project README and final demo run](slice-13-readme.md) | all | |
+| 13 | [Demo reset](slice-13-demo-reset.md) (mechanism awaiting owner OK) | 01–12 | |
+| 14 | [Project README and final demo run](slice-14-readme.md) | all | |
 
 Slices 01–09 are the MVP. After slice 09 is merged: run the demo path with no API key and report before slice 10.
 
@@ -219,6 +220,10 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D21 | Planted test cases (paraphrased quote → "unverified"; instruction line in offer text → no effect) live only in the separate "Sample: planted test cases" tender and its hand-written fixture, labelled as planted and never re-recorded. The four main offers contain no planted cases. Both are described in the project README (slice 13) | owner, item 3 |
 | D22 | `tenders.is_sample` marks the "Sample: planted test cases" tender. Sample tenders never count in the dashboard, reports, savings figures or the benchmark database, and their offers never feed the benchmark. Exclusions are built into slices 07 and 11; new tenders are never samples (slice 08) | owner, after PR #1 |
 | D23 | Design patterns adopted from the PitchCraft prototype review: list-and-detail field review with source quote and auto-advance (slice 03), one-colour-per-meaning status pills (03, 04), editing clears an approval (03, 06), a locked approval panel that lists its blockers (06), step-by-step progress for live extraction (09); in slice 01, a group-totals strip, notes shown once per offer, and channel-split bars. Not adopted: confidence-based bulk approval, modelled ROAS/reach figures, typed-in signatures, a second design system, runtime Google Fonts, floating dock and command palette | owner, after PR #2 review |
+| D24 | Near-ties: wherever the app names a cheapest network or a best option it also shows the difference to the next one in EUR and %. Each tender has an editable, audited near-tie tolerance (default 1%). Below it the app says "effectively equal (difference x%)" instead of naming a winner. The best mix still uses the cheapest offer per country (cost only), but marks countries where the runner-up is within the tolerance. Built in slice 03 | owner, after PR #3 |
+| D25 | Demo reset: a slice before the README restores the seeded state (including clearing audit rows and visitor edits). Proposed mechanism in slice 13: an owner command plus a secret-protected Vercel Cron route that answers 404 to everyone else. Waiting for the owner's OK | owner, after PR #3 |
+| D26 | Migrations and the seed have only been applied to `dev` and `test`. `production` gets them once, by the owner or with the owner's explicit OK | owner, after PR #3 |
+| D27 | Cold starts: the database pool retries transient connection failures (timeouts, refused or unreachable hosts) with a short backoff, and pages show a loading state while the database wakes. Built in slice 03 | owner, after PR #3 |
 
 ## Verification commands (every slice)
 
@@ -248,4 +253,5 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | 10 | Contract tracker | ☐ | |
 | 11 | Dashboard, report and exports | ☐ | |
 | 12 | E-auction log | ☐ | |
-| 13 | Project README and final demo run | ☐ | |
+| 13 | Demo reset | ☐ | |
+| 14 | Project README and final demo run | ☐ | |
