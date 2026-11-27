@@ -248,7 +248,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | 01 | Seeded tender and cost normalisation | ☑ | #2 |
 | 02 | Award scenarios, role switcher and audit log | ☑ | #3 |
 | 03 | Offer comparison on seeded documents | ☑ | #4 |
-| 04 | Contract and compliance flags | ☐ | |
+| 04 | Contract and compliance flags | ☑ | #5 |
 | 05 | Scoring and evaluation | ☐ | |
 | 06 | Recommendation memo with named approval | ☐ | |
 | 07 | Price-benchmarking database | ☐ | |
