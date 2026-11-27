@@ -16,6 +16,16 @@ export function readEnv(): Record<string, string | undefined> {
   return { ...fromFile, ...process.env };
 }
 
+/**
+ * Puts .env.local into process.env for scripts (values already set win), so modules that read process.env when
+ * they load (src/db/index.ts) see them. Call it before importing such a module.
+ */
+export function loadEnvLocal(): void {
+  for (const [key, value] of Object.entries(readEnv())) {
+    if (process.env[key] === undefined && value !== undefined) process.env[key] = value;
+  }
+}
+
 export function dbTargetFromEnv(env: Record<string, string | undefined> = process.env): DbTarget {
   return env.DB_TARGET === "test" ? "test" : "dev";
 }
