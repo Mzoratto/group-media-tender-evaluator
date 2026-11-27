@@ -56,7 +56,7 @@ async function ActingAs() {
 
 export function AppHeader() {
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="border-b border-slate-200 bg-white print:hidden">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
         <Link href="/tenders" className="text-sm font-semibold tracking-tight text-slate-900">
           Group Media &amp; Marketing Tender Evaluator
@@ -87,7 +87,7 @@ export function AppHeader() {
 export function AppFooter() {
   const { mode, missing } = getLlmMode();
   return (
-    <footer className="mt-auto border-t border-slate-200 bg-white">
+    <footer className="mt-auto border-t border-slate-200 bg-white print:hidden">
       <div className="mx-auto max-w-7xl space-y-1 px-4 py-4 text-xs text-slate-500 sm:px-6">
         <p>Independent portfolio demo. Every company, agency, person and figure in it is fictional.</p>
         <p>

@@ -14,7 +14,12 @@ body {
 }
 
 @media print {
-  .no-print {
-    display: none !important;
+  /* The decision memo prints on one A4 page (slice 06). */
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: white;
   }
 }

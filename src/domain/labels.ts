@@ -64,6 +64,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   text: "Text",
   archived: "Archived",
   score: "Score",
+  approval: "Approval",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -76,4 +77,5 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   checklist_item: "Checklist item",
   score: "Score",
   score_suggestion: "Score suggestion",
+  memo: "Decision memo",
 };

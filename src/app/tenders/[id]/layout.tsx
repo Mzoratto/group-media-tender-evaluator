@@ -14,7 +14,7 @@ export default async function TenderLayout({ children, params }: LayoutProps<"/t
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Link href="/tenders" className="text-sm text-slate-600 hover:text-slate-900">
+        <Link href="/tenders" className="text-sm text-slate-600 hover:text-slate-900 print:hidden">
           ← Tenders
         </Link>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
@@ -30,7 +30,7 @@ export default async function TenderLayout({ children, params }: LayoutProps<"/t
             </span>
           )}
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight">{tender.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight print:text-sm">{tender.title}</h1>
       </div>
       <TenderNav tenderId={tender.id} />
       {children}

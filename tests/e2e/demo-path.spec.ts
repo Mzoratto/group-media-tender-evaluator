@@ -199,4 +199,36 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   const suggestionRow = page.getByRole("row").filter({ hasText: "Score suggestion · Tessaride Collective · Strategic & media approach" }).first();
   await expect(suggestionRow).toContainText("Ana Popescu");
   await expect(suggestionRow).toContainText("Suggested 4, final 4: Agree: the hub model fits the brief.");
+
+  // Step 6: the memo. The three options are within the score tolerance, so it ranks none and sets out the
+  // trade-off; it stays "Not approved" until an approver names an option with a reason.
+  await page.goto("/tenders");
+  await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
+  await page.getByRole("link", { name: "Memo", exact: true }).click();
+  const memo = page.getByRole("article", { name: "Decision memo" });
+  await expect(memo.getByText("Not approved", { exact: true })).toBeVisible();
+  await expect(memo).toContainText("All three options are effectively equal on score");
+  await expect(memo).toContainText("The decision rests on the trade-off below.");
+  await expect(memo).toContainText(/Best mix \(4 agencies\) ranks first if price is weighted at [\d.]+% or more\./);
+  await expect(memo).toContainText("a 5% cost difference is worth about 1.9 points");
+  await expect(memo.getByRole("button", { name: "Approve as Ana Popescu" })).toBeEnabled();
+
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByLabel("Acting as").selectOption({ label: "Martin Krejčí · Group Procurement Lead" }),
+  ]);
+  await page.reload();
+  await memo.getByLabel("Option to approve").selectOption({ label: "Best mix (4 agencies)" });
+  await memo.getByRole("button", { name: "Approve as Martin Krejčí" }).click();
+  await expect(memo).toContainText("Write a comment of 10 to 1000 characters.");
+  await memo.getByLabel("Option to approve").selectOption({ label: "Best mix (4 agencies)" });
+  await memo.getByLabel("Reason for the decision (required)").fill("Lowest cost; scores effectively equal; we take on coordinating four agencies.");
+  await memo.getByRole("button", { name: "Approve as Martin Krejčí" }).click();
+  await expect(memo.getByText(/^Approved: Best mix \(4 agencies\), by Martin Krejčí on /).first()).toBeVisible();
+
+  // Printed, the memo fits one A4 page (content area at 96 dpi with 12 mm margins: about 703 × 1032 px).
+  await page.setViewportSize({ width: 703, height: 1000 });
+  await page.emulateMedia({ media: "print" });
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(height).toBeLessThanOrEqual(1032);
 });
