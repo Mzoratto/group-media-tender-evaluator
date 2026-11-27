@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { BenchmarkBadges } from "@/components/benchmark-badge";
 import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
+import { getBenchmarkBadges, getBenchmarkRecords, type BenchmarkBadge } from "@/db/queries/benchmarks";
 import { getReviewItems, offerFlags, type FlagView } from "@/db/queries/compliance";
 import { getOfferComparison, type OfferSummary, type ReviewField } from "@/db/queries/offers";
 import { getTenderHeader } from "@/db/queries/tenders";
@@ -16,7 +18,17 @@ type Row = { id: string; label: string; pick: (o: OfferSummary) => ReviewField |
 
 const REMUNERATION_KEYS = ["commission", "fixed_fee_annual", "retainer_monthly"];
 
-function FieldCell({ field, flags, reviewHref }: { field: ReviewField | undefined; flags: FlagView[]; reviewHref: string }) {
+function FieldCell({
+  field,
+  flags,
+  benchmarks,
+  reviewHref,
+}: {
+  field: ReviewField | undefined;
+  flags: FlagView[];
+  benchmarks: Map<string, BenchmarkBadge[]>;
+  reviewHref: string;
+}) {
   if (!field) return <span className="text-slate-500">Not extracted</span>;
   // Only exceptions get a pill: a verified, confirmed value is the normal case.
   const needsAttention = field.reviewStatus !== "confirmed" || field.verification !== "verified";
@@ -24,6 +36,7 @@ function FieldCell({ field, flags, reviewHref }: { field: ReviewField | undefine
   return (
     <div className="space-y-1.5">
       <p className={field.value === null ? "font-medium text-amber-900" : "font-medium"}>{describeFieldValue(field.fieldKey, field.value)}</p>
+      <BenchmarkBadges badges={benchmarks.get(field.id)} />
       {fieldFlags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {fieldFlags.map((f) => (
@@ -60,16 +73,19 @@ function Matrix({
   rows,
   offers,
   flags,
+  benchmarks,
   tenderId,
 }: {
   caption: string;
   rows: Row[];
   offers: OfferSummary[];
   flags: Map<string, FlagView[]>;
+  benchmarks: Map<string, BenchmarkBadge[]>;
   tenderId: string;
 }) {
+  // `relative`: absolutely positioned screen-reader text in the cells stays inside the scroll area.
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div className="relative overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table className="w-full min-w-[720px] table-fixed text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-slate-50 text-left text-slate-600">
@@ -92,7 +108,12 @@ function Matrix({
               </th>
               {offers.map((o) => (
                 <td key={o.offerId} className="px-3 py-3">
-                  <FieldCell field={row.pick(o)} flags={flags.get(o.offerId) ?? []} reviewHref={`/tenders/${tenderId}/offers/${o.offerId}`} />
+                  <FieldCell
+                    field={row.pick(o)}
+                    flags={flags.get(o.offerId) ?? []}
+                    benchmarks={benchmarks}
+                    reviewHref={`/tenders/${tenderId}/offers/${o.offerId}`}
+                  />
                 </td>
               ))}
             </tr>
@@ -108,8 +129,10 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
   const { id } = await params;
   const tender = await getTenderHeader(id);
   if (!tender) notFound();
-  const [offers, reviews] = await Promise.all([getOfferComparison(id), getReviewItems(id)]);
+  // The price database is read alongside the offers; the badges then come from memory.
+  const [offers, reviews] = await Promise.all([getOfferComparison(id), getReviewItems(id), getBenchmarkRecords()]);
   const flags = new Map(offers.map((o) => [o.offerId, offerFlags(o, tender, reviews)]));
+  const benchmarks = await getBenchmarkBadges(offers);
   const query = await searchParams;
 
   const countries = [...new Set(offers.flatMap((o) => o.countries))].sort((a, b) => countryOrder(a) - countryOrder(b));
@@ -141,7 +164,11 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
         </h2>
         <p className="max-w-3xl text-sm text-slate-600">
           Every value comes with the passage it was read from. Code checks that each quote is really in the document; a person confirms or
-          corrects every field. Only reviewed values should be relied on.
+          corrects every field. Only reviewed values should be relied on. Prices are set against the group median from the{" "}
+          <Link href="/benchmarks" className="underline">
+            benchmark database
+          </Link>
+          , leaving out this offer&apos;s own records.
         </p>
         {tender.isSample && (
           <div className="max-w-3xl rounded-lg border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">
@@ -185,7 +212,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
         <h2 id="terms-heading" className="text-lg font-semibold">
           Terms for the whole offer
         </h2>
-        <Matrix caption="Terms stated once per offer" rows={groupRows} offers={offers} flags={flags} tenderId={id} />
+        <Matrix caption="Terms stated once per offer" rows={groupRows} offers={offers} flags={flags} benchmarks={benchmarks} tenderId={id} />
       </section>
 
       <section aria-labelledby="country-heading" className="space-y-3">
@@ -216,7 +243,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
             .
           </p>
         )}
-        <Matrix caption={`Pricing in ${countryName(country)}`} rows={countryRows} offers={inCountry} flags={flags} tenderId={id} />
+        <Matrix caption={`Pricing in ${countryName(country)}`} rows={countryRows} offers={inCountry} flags={flags} benchmarks={benchmarks} tenderId={id} />
       </section>
     </div>
   );

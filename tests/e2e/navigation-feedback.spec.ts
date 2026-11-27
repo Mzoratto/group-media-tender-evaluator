@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // A slow first click (database waking up) must never look frozen: the clicked link shows "Loading…" until
-// the next page arrives. The test holds back the navigation's data request to make the click slow.
+// the next page arrives. The test holds back every data request, prefetches included, as a waking database
+// does: a prefetch that had already finished would let the router show the next page's loading state at once.
 
 async function slowNavigations(page: Page, ms: number): Promise<void> {
   await page.route(
     (url) => url.searchParams.has("_rsc"),
     async (route) => {
-      if (route.request().headers()["next-router-prefetch"]) return route.continue();
       await new Promise((resolve) => setTimeout(resolve, ms));
       await route.continue();
     },
@@ -15,8 +15,8 @@ async function slowNavigations(page: Page, ms: number): Promise<void> {
 }
 
 test("the clicked tender link shows a loading marker while the tender loads", async ({ page }) => {
-  await page.goto("/tenders");
   await slowNavigations(page, 2000);
+  await page.goto("/tenders");
   const link = page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ });
   await link.click();
   await expect(link.getByRole("status")).toHaveText("Loading…");

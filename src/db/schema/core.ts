@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -11,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { json } from "./json";
@@ -62,7 +64,8 @@ export const tenders = pgTable(
       "tenders_category_check",
       sql`${t.category} in ('media_buying', 'creative', 'production', 'sponsorship', 'crm_tooling')`,
     ),
-    check("tenders_status_check", sql`${t.status} in ('draft', 'open', 'evaluation', 'recommended', 'approved')`),
+    // The stored stage stops at evaluation; "award approved" is derived from the memo's approval.
+    check("tenders_status_check", sql`${t.status} in ('draft', 'open', 'evaluation')`),
   ],
 );
 
@@ -133,7 +136,8 @@ export const benchmarkRecords = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     metric: text("metric").notNull(),
-    countryCode: text("country_code").notNull(),
+    /** Null = group-wide (a network's rate card states day rates once for all countries). */
+    countryCode: text("country_code"),
     channel: text("channel"),
     role: text("role"),
     year: integer("year").notNull(),
@@ -141,13 +145,18 @@ export const benchmarkRecords = pgTable(
     currency: text("currency"),
     kind: text("kind").notNull(),
     sourceLabel: text("source_label").notNull(),
-    sourceOfferFieldId: uuid("source_offer_field_id"),
+    /** Set for `quoted` records fed from a confirmed or corrected offer field (slice 07); null for seed records. */
+    sourceOfferFieldId: uuid("source_offer_field_id").references((): AnyPgColumn => offerFields.id, { onDelete: "cascade" }),
     recordedOn: date("recorded_on").notNull(),
   },
   (t) => [
     check("benchmark_records_metric_check", sql`${t.metric} in ('cpm', 'commission_pct', 'fee_annual', 'day_rate')`),
     check("benchmark_records_kind_check", sql`${t.kind} in ('quoted', 'contracted')`),
-    index("benchmark_records_lookup_idx").on(t.metric, t.countryCode, t.channel, t.year),
+    index("benchmark_records_lookup_idx").on(t.metric, t.countryCode, t.channel, t.role, t.year),
+    // One record per offer field (per role for a rate card): re-confirming replaces it instead of adding one.
+    uniqueIndex("benchmark_records_source_unique")
+      .on(t.sourceOfferFieldId, sql`coalesce(${t.role}, '')`)
+      .where(sql`${t.sourceOfferFieldId} is not null`),
   ],
 );
 

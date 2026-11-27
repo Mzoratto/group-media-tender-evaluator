@@ -1,6 +1,7 @@
 import { getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgTable } from "drizzle-orm/pg-core";
+import { syncOfferFieldsToBenchmark } from "@/db/benchmark-feed";
 import { RetryingPool } from "@/db/retrying-pool";
 import * as schema from "@/db/schema";
 import { CHANNELS, dec, latestYearSample, median, type Channel, type Currency } from "@/domain/calc";
@@ -71,8 +72,9 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
     { id: SAMPLE_TENDER_ID, title: SAMPLE_TENDER_TITLE, terms: SAMPLE_TENDER_TERMS, isSample: true, baselineLabel: null, plans: SAMPLE_COUNTRY_PLANS, fx: SAMPLE_FX },
   ];
 
-  // Reference CPM snapshot (D3): latest-year median of records dated before the tender's creation.
-  const before = benchmarks.filter((r) => r.recordedOn < clock.today);
+  // Reference CPM snapshot (D3): latest-year median of seed CPM records dated before the tender's creation.
+  // Records added later (offer fields feeding the database) never change a stored snapshot.
+  const before = benchmarks.filter((r) => r.metric === "cpm" && r.recordedOn < clock.today);
   const referenceCpms = (tender: TenderSeed) =>
     tender.plans.flatMap((plan) =>
       CHANNELS.map((channel) => {
@@ -185,6 +187,11 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
           ),
         )
         .onConflictDoUpdate({ target: t.offerFields.id, set: excludedExcept(t.offerFields, ["id"]) });
+      // Seeded fields are back in their seed state; the price database follows them (slice 07).
+      await syncOfferFieldsToBenchmark(
+        tx,
+        offers.flatMap((o) => o.fields.map((f) => f.id)),
+      );
 
       // One audit summary row per offer stands in for the individual seeded confirmations.
       await tx

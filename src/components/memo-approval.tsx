@@ -97,3 +97,61 @@ export function PrintButton() {
     </button>
   );
 }
+
+/** The procurement proposal: a person's proposed option and reasons. Entered by the procurement role only. */
+export function ProposalForm({
+  action,
+  options,
+  current,
+}: {
+  action: Action;
+  options: { id: string; label: string }[];
+  current: { optionId: string; reasons: string } | null;
+}) {
+  const [state, formAction, pending] = useActionState(action, IDLE);
+  const id = useId();
+  const values = state.values ?? { option: current?.optionId ?? "", reasons: current?.reasons ?? "" };
+  return (
+    <form action={formAction} className="space-y-3">
+      <div className="space-y-1">
+        <label htmlFor={`${id}-option`} className="block text-xs font-medium text-slate-700">
+          Proposed option
+        </label>
+        <select id={`${id}-option`} name="option" defaultValue={values.option ?? ""} aria-invalid={state.errors?.option ? true : undefined} className={input}>
+          <option value="">Choose an option…</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        {state.errors?.option && <p className="text-xs text-red-700">{state.errors.option}</p>}
+      </div>
+      <div className="space-y-1">
+        <label htmlFor={`${id}-reasons`} className="block text-xs font-medium text-slate-700">
+          Reasons (required)
+        </label>
+        <textarea
+          id={`${id}-reasons`}
+          name="reasons"
+          rows={4}
+          defaultValue={values.reasons ?? ""}
+          aria-invalid={state.errors?.reasons ? true : undefined}
+          className={input}
+        />
+        {state.errors?.reasons && <p className="text-xs text-red-700">{state.errors.reasons}</p>}
+      </div>
+      <button
+        type="submit"
+        disabled={pending}
+        className="rounded-md bg-indigo-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {pending ? "Saving…" : current ? "Update proposal" : "Save proposal"}
+      </button>
+      <p role="status" aria-live="polite" className="text-xs">
+        {state.status === "error" && state.message && <span className="text-red-700">{state.message}</span>}
+        {(state.status === "saved" || state.status === "unchanged") && <span className="text-slate-600">{state.message}</span>}
+      </p>
+    </form>
+  );
+}

@@ -1,6 +1,6 @@
 import type Decimal from "decimal.js";
-import { compareBestToNext, formatScore, type BestComparison, type BestMixSaving, type ScenarioResult, type ScoreComparison } from "@/domain/calc";
-import { effectivelyEqualOnScoreText, effectivelyEqualText, gapText } from "@/lib/near-tie-text";
+import { compareBestToNext, formatMoney, formatScore, type BestComparison, type BestMixSaving, type ScenarioResult, type ScoreComparison } from "@/domain/calc";
+import { BASE_COUNTRY, BASE_NETWORK, effectivelyEqualOnScoreText, effectivelyEqualText, gapText } from "@/lib/near-tie-text";
 
 /** Best group-wide network against the next one (D24), keyed by offer id. */
 export function networkComparison(results: ScenarioResult[], tolerancePct: Decimal): BestComparison | null {
@@ -28,10 +28,10 @@ export function NetworkBadge({
     return (
       <div className="mt-1 space-y-0.5">
         <div className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">
-          {effectivelyEqualText(comparison.diffPct)}
+          {effectivelyEqualText(comparison.diffPct, BASE_NETWORK)}
         </div>
         <div className="text-xs text-slate-600">
-          with {labelOf(other)}: {gapText(comparison.diffEur, comparison.diffPct)}
+          with {labelOf(other)}: {formatMoney(comparison.diffEur, "EUR")} difference
         </div>
       </div>
     );
@@ -43,7 +43,7 @@ export function NetworkBadge({
         Cheapest group-wide network
       </div>
       <div className="text-xs text-slate-600">
-        {gapText(comparison.diffEur, comparison.diffPct)} below {labelOf(comparison.nextId)}
+        {labelOf(comparison.nextId)} is {gapText(comparison.diffEur, comparison.diffPct)} above {BASE_NETWORK}
       </div>
     </div>
   );
@@ -64,13 +64,13 @@ export function MixVsNetwork({
   if (saving.savingEur.isZero() || pct.lessThan(tolerancePct)) {
     return (
       <div className="mt-1 text-xs font-medium text-slate-800">
-        {effectivelyEqualText(pct)} to {againstLabel}: {gapText(saving.savingEur.abs(), pct)}
+        {effectivelyEqualText(pct, BASE_NETWORK)} ({againstLabel}): {formatMoney(saving.savingEur.abs(), "EUR")} difference
       </div>
     );
   }
   return (
     <div className={`mt-1 text-xs font-medium ${saving.savingEur.isNegative() ? "text-amber-800" : "text-emerald-800"}`}>
-      {gapText(saving.savingEur.abs(), pct)} {saving.savingEur.isNegative() ? "above" : "below"} {againstLabel}
+      {gapText(saving.savingEur.abs(), pct)} {saving.savingEur.isNegative() ? "above" : "below"} {BASE_NETWORK} ({againstLabel})
     </div>
   );
 }
@@ -96,13 +96,13 @@ export function RunnerUpNote({
   if (gap.kind === "near_tie") {
     return (
       <span className="block font-medium text-slate-800">
-        {effectivelyEqualText(gap.diffPct)} with {runnerUp.agencyName}
+        {effectivelyEqualText(gap.diffPct, BASE_COUNTRY)} with {runnerUp.agencyName}
       </span>
     );
   }
   return (
     <span className="block">
-      next: {runnerUp.agencyName}, {gapText(gap.diffEur, gap.diffPct)} more
+      next: {runnerUp.agencyName}, {gapText(gap.diffEur, gap.diffPct)} above {BASE_COUNTRY}
     </span>
   );
 }

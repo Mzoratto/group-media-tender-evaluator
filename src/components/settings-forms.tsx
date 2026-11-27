@@ -159,7 +159,10 @@ export function NearTieToleranceForm({ action, value, auditHref }: { action: Act
         error={state.errors?.tolerance}
         inputMode="decimal"
       />
-      <p className="text-xs text-slate-500">Below this difference, two options are shown as effectively equal.</p>
+      <p className="text-xs text-slate-500">
+        Below this difference, two options are shown as effectively equal. The difference is a % of the cheapest single network for award
+        options, and of the cheapest offer in a country for per-country gaps.
+      </p>
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Saving…" : "Save tolerance"}
       </button>

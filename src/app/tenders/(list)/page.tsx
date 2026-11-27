@@ -2,7 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { LinkPending } from "@/components/link-pending";
 import { listTenders } from "@/db/queries/tenders";
-import { CATEGORY_LABELS, STATUS_LABELS, TENDER_TYPE_LABELS } from "@/domain/labels";
+import { TenderStatus } from "@/components/tender-status";
+import { CATEGORY_LABELS, TENDER_TYPE_LABELS } from "@/domain/labels";
 
 export default async function TendersPage() {
   await connection();
@@ -34,7 +35,7 @@ export default async function TendersPage() {
                 </span>
                 <span>{CATEGORY_LABELS[t.category] ?? t.category}</span>
                 <span aria-hidden>·</span>
-                <span>{STATUS_LABELS[t.status] ?? t.status}</span>
+                <TenderStatus tenderId={t.id} stage={t.status} />
                 {t.isSample && (
                   <span className="rounded bg-violet-100 px-1.5 py-0.5 font-medium text-violet-800">
                     Sample: not counted in reports

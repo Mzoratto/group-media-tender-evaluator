@@ -39,7 +39,11 @@ export type MemoInputs = {
   openQuestions: { agencyName: string; text: string }[];
   pendingSuggestions: number;
   approvers: string[];
+  /** Entered by a person (procurement role), never computed. Null until someone enters one. */
+  proposal: MemoProposal | null;
 };
+
+export type MemoProposal = { optionId: string; optionLabel: string; reasons: string; proposedByName: string; proposedAt: string };
 
 export type MemoOption = MemoInputs["options"][number] & { complete: boolean };
 
@@ -62,6 +66,7 @@ export type Memo = {
   openQuestions: MemoInputs["openQuestions"];
   pendingSuggestions: number;
   approvers: string[];
+  proposal: MemoProposal | null;
 };
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six"];
@@ -93,15 +98,22 @@ function scoreSummary(options: MemoOption[], tolerance: Decimal): Memo["scoreSum
   };
 }
 
+/**
+ * Cost of each option, lowest first. Every percentage has one base, the cheapest single network (the same
+ * base as the scenario cards), and the line names it.
+ */
 function costLines(options: MemoOption[]): string[] {
   const priced = options.filter((o) => o.totalEur).sort((a, b) => dec(a.totalEur ?? "0").comparedTo(dec(b.totalEur ?? "0")));
-  const lowest = priced[0];
+  const networks = priced.filter((o) => o.kind === "network_alone");
+  const base = networks[0];
   const lines = priced.map((o) => {
     const total = dec(o.totalEur ?? "0");
-    if (o === lowest) return `${o.label}: ${formatMoney(total, "EUR")}, the lowest cost.`;
-    const base = dec(lowest.totalEur ?? "0");
-    const diff = total.minus(base);
-    return `${o.label}: ${formatMoney(total, "EUR")}, ${formatMoney(diff, "EUR")} (${formatPct(diff.dividedBy(base).times(100), 2)}) more than the lowest.`;
+    if (!base) return `${o.label}: ${formatMoney(total, "EUR")}.`;
+    if (o === base) return `${o.label}: ${formatMoney(total, "EUR")}, the cheapest single network.`;
+    const baseTotal = dec(base.totalEur ?? "0");
+    const diff = total.minus(baseTotal);
+    const pct = formatPct(diff.abs().dividedBy(baseTotal).times(100), 2);
+    return `${o.label}: ${formatMoney(total, "EUR")}, ${formatMoney(diff.abs(), "EUR")} (${pct}) ${diff.isNegative() ? "below" : "above"} the cheapest single network.`;
   });
   return [...lines, ...options.filter((o) => !o.totalEur).map((o) => `${o.label}: total incomplete.`)];
 }
@@ -183,6 +195,7 @@ export function buildMemo(inputs: MemoInputs): Memo {
     openQuestions: inputs.openQuestions,
     pendingSuggestions: inputs.pendingSuggestions,
     approvers: inputs.approvers,
+    proposal: inputs.proposal,
   };
 }
 

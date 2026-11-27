@@ -68,3 +68,14 @@ npm run dev   # walk: Benchmarks filters → offer comparison badges → confirm
 
 - Confirmed fields feed the database; badges show median comparison with n or "insufficient data".
 - Tracker row 07 ticked; PR opened.
+
+## As built (D37)
+
+- **Feed:** `syncOfferFieldsToBenchmark(tx, fieldIds)` in `src/db/benchmark-feed.ts` (batched; the plan's single-field `syncOfferFieldToBenchmark`) runs in the confirm and correct transactions and in the seed after offer fields are restored, so seeded confirmed prices are in the database from the start (350 records after seeding). It deletes the field's records and writes what the field now gives: nothing for pending, "not stated" or sample-tender fields.
+- **What a field gives** (`pointsFromField`, `src/domain/benchmark.ts`): CPM per country and channel; commission as the first-tier rate (a tiered offer has no single rate); fixed fee, and monthly retainer × 12, as `fee_annual`; one `day_rate` per rate-card role. A network's rate card is group-wide (`country_code` null, now nullable); a local agency's belongs to its one country.
+- **Schema (migration 0011):** lookup index `(metric, country_code, channel, role, year)`; unique `(source_offer_field_id, coalesce(role, ''))` where the source is set, because a rate card gives one record per role (the plan had unique per field); `source_offer_field_id` references `offer_fields` with cascade.
+- **Comparison:** `compareToMedian` in `src/domain/calc/benchmark.ts`; `compareWithGroup` picks like-for-like records (D37), keeps the latest year (D18) and leaves out every record of the offer being compared, not only the field's own: Ombrevale quotes the same commission in seven countries and would otherwise pull its own median. Seeded examples: "10.0% below the group median CPM for online video in Poland (n = 5, 2026)" (Wrzosmark), "Group median day rate for Programmatic specialist (EUR): insufficient data (n = 2)" (Ombrevale).
+- **Queries:** `getBenchmarkRecords` (cached per request) reads the whole table once, leaving out records whose source field belongs to a sample tender; `listBenchmarks(filters)` and `getBenchmarkBadges(offers)` work in memory on it (the plan's `getComparisonSample` per field would have been one query per badge).
+- **Reference CPM snapshot (D3):** computed by the seed from seed CPM records only and stored per tender; nothing recomputes it, so fed records never change it (integration test).
+- **UI:** `/benchmarks` (header link "Benchmarks"), GET filters for metric, country, channel or role, year, kind; value and currency columns; source links to the offer for fed records. Badges on the offer comparison matrix and the offer detail field panel: above amber, below green, at neutral, insufficient grey.
+- Seed adds commission levels, annual fees and day rates for two years, and two Programmatic specialist (EUR, ME) points.

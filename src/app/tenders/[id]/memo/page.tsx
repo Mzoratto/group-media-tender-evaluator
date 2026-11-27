@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { MemoApprovalForm, PrintButton } from "@/components/memo-approval";
+import { MemoApprovalForm, PrintButton, ProposalForm } from "@/components/memo-approval";
 import { getMemo, type MemoStatus } from "@/db/queries/memo";
 import { dec, formatMoney, formatScore } from "@/domain/calc";
-import { approvalBlockers, type Memo } from "@/domain/memo";
+import { approvalBlockers, type Memo, type MemoProposal } from "@/domain/memo";
 import { REVIEW_STATUS_LABELS } from "@/domain/compliance-copy";
 import { getCurrentUser } from "@/lib/current-user";
-import { approve } from "./actions";
+import { approve, propose } from "./actions";
 
 const PRINT_LIMIT = 5;
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Prague" });
@@ -29,6 +29,33 @@ function StatusBadge({ status }: { status: MemoStatus }) {
     );
   }
   return <span className="rounded-full bg-red-100 px-2.5 py-1 text-sm font-medium text-red-900">Approved version out of date</span>;
+}
+
+/** When the approver chose a different option from the procurement proposal, say so. */
+function proposalDiffers(approvedOptionId: string, proposal: MemoProposal | null | undefined): string {
+  return proposal && proposal.optionId !== approvedOptionId ? ` The procurement proposal was ${proposal.optionLabel}.` : "";
+}
+
+/** A person's proposal, kept visually apart from the computed evidence. */
+function ProposalSection({ proposal, children }: { proposal: MemoProposal | null; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby="proposal-heading" className="space-y-2 rounded-lg border-l-4 border-indigo-500 bg-indigo-50/60 p-4 print:p-1.5">
+      <h3 id="proposal-heading" className="text-base font-semibold print:text-[11px]">
+        Procurement proposal
+      </h3>
+      {proposal ? (
+        <div className="space-y-1 text-sm print:text-[10px]">
+          <p>
+            <span className="font-medium">{proposal.optionLabel}</span>, proposed by {proposal.proposedByName} on {dateFormat.format(new Date(proposal.proposedAt))}.
+          </p>
+          <p className="whitespace-pre-line print:line-clamp-2">{proposal.reasons}</p>
+        </div>
+      ) : (
+        <p className="text-sm print:text-[10px]">No procurement proposal yet.</p>
+      )}
+      {children}
+    </section>
+  );
 }
 
 /** Lists that print at most PRINT_LIMIT items, with "+N more (see app)". */
@@ -98,7 +125,10 @@ function MemoBody({ memo }: { memo: Memo }) {
             <li key={l}>{l}</li>
           ))}
           {memo.tradeOff.agencies.map((l) => (
-            <li key={l}>{l}</li>
+            // The options table already shows the agency count; on paper these lines repeat it.
+            <li key={l} className="print:hidden">
+              {l}
+            </li>
           ))}
           {memo.tradeOff.criteria.map((c) => (
             <li key={c.name}>
@@ -171,8 +201,11 @@ export default async function MemoPage({ params }: PageProps<"/tenders/[id]/memo
             Decision memo
           </h2>
           <p className="text-sm text-slate-600 print:text-[10px]">
-            {memo.title} · {dateFormat.format(new Date())} · built from the app&apos;s data; it lists the options and the evidence and recommends none
-            by itself. Demo with fictional data.
+            {memo.title} · {dateFormat.format(new Date())} ·{" "}
+            <span className="print:hidden">
+              The evidence below is computed from the app&apos;s data and recommends nothing; the procurement proposal is a person&apos;s.{" "}
+            </span>
+            Demo with fictional data.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -187,6 +220,26 @@ export default async function MemoPage({ params }: PageProps<"/tenders/[id]/memo
         </p>
       )}
 
+      <ProposalSection proposal={memo.proposal ?? null}>
+        {user.role === "procurement" ? (
+          <details className="print:hidden" open={!memo.proposal}>
+            <summary className="cursor-pointer text-sm font-medium">{memo.proposal ? "Change the proposal" : "Enter a proposal"}</summary>
+            <div className="mt-2">
+              <ProposalForm
+                action={propose.bind(null, id)}
+                options={memo.options.map((o) => ({ id: o.id, label: o.label }))}
+                current={memo.proposal ? { optionId: memo.proposal.optionId, reasons: memo.proposal.reasons } : null}
+              />
+            </div>
+          </details>
+        ) : (
+          <p className="text-xs text-slate-600 print:hidden">The procurement role enters the proposal (demo role switcher, not access control).</p>
+        )}
+      </ProposalSection>
+
+      <h3 className="border-t border-slate-200 pt-4 text-sm font-semibold uppercase tracking-wide text-slate-500 print:pt-1 print:text-[10px]">
+        Computed evidence
+      </h3>
       <MemoBody memo={memo} />
 
       <section aria-labelledby="approval-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:border-0 print:p-0">
@@ -197,9 +250,10 @@ export default async function MemoPage({ params }: PageProps<"/tenders/[id]/memo
           <p className="text-sm print:text-[10px]">
             {status.kind === "approved" ? "Approved" : "Last approved"}: <span className="font-medium">{status.approval.optionLabel}</span>, by{" "}
             {status.approval.approvedByName} on {dateFormat.format(status.approval.approvedAt)}. Reason: {status.approval.comment}
+            {proposalDiffers(status.approval.optionId, status.approval.snapshot.proposal)}
           </p>
         )}
-        {status.kind === "not_approved" && <p className="text-sm print:text-[10px]">Not approved. Every option above is proposed only.</p>}
+        {status.kind === "not_approved" && <p className="text-sm print:text-[10px]">Not approved.</p>}
         <div className="print:hidden">
           <MemoApprovalForm
             action={approve.bind(null, id)}

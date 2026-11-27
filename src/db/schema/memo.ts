@@ -31,3 +31,29 @@ export const memoApprovals = pgTable(
     index("memo_approvals_tender_idx").on(t.tenderId, t.approvedAt.desc()),
   ],
 );
+
+/**
+ * Procurement proposals for the memo: a person's proposed option with reasons. Append-only; the latest row is
+ * the current proposal. Part of the memo, so changing it after approval makes the approval out of date.
+ */
+export const memoProposals = pgTable(
+  "memo_proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenderId: uuid("tender_id")
+      .notNull()
+      .references(() => tenders.id, { onDelete: "cascade" }),
+    optionId: text("option_id").notNull(),
+    optionLabel: text("option_label").notNull(),
+    reasons: text("reasons").notNull(),
+    proposedBy: uuid("proposed_by")
+      .notNull()
+      .references(() => users.id),
+    proposedByName: text("proposed_by_name").notNull(),
+    proposedAt: timestamp("proposed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("memo_proposals_reasons_check", sql`length(${t.reasons}) between 10 and 3000`),
+    index("memo_proposals_tender_idx").on(t.tenderId, t.proposedAt.desc()),
+  ],
+);

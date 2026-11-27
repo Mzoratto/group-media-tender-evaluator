@@ -14,14 +14,6 @@ export const CATEGORY_LABELS: Record<string, string> = {
   crm_tooling: "CRM tooling",
 };
 
-export const STATUS_LABELS: Record<string, string> = {
-  draft: "Draft",
-  open: "Open for offers",
-  evaluation: "In evaluation",
-  recommended: "Recommendation drafted",
-  approved: "Approved",
-};
-
 export const PRICING_MODEL_LABELS: Record<string, string> = {
   commission: "Commission",
   fixed_fee: "Fixed fee",
@@ -65,6 +57,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   archived: "Archived",
   score: "Score",
   approval: "Approval",
+  proposal: "Procurement proposal",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {

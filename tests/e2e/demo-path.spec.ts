@@ -6,6 +6,8 @@ const martinId = SEED_USERS.find((u) => u.key === "martin")?.id ?? "";
 // The three-minute demo path. Each slice extends this walk; it must pass with no API key.
 
 test("demo path: seeded tender, four offers, cost normalisation", async ({ page }) => {
+  // The walk grows with every slice; it covers the whole demo in one test.
+  test.setTimeout(90_000);
   // Step 1: open the seeded tender and see four offers side by side.
   await page.goto("/");
   await expect(page).toHaveURL(/\/tenders$/);
@@ -92,13 +94,13 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   const summary = page.getByRole("region", { name: "Group totals" });
   await expect(summary).toContainText("Expected scenario");
   await expect(summary.getByRole("listitem").filter({ hasText: /^Tessaride Collective/ })).toContainText(
-    "Effectively equal (difference 0.52%)",
+    "Effectively equal (difference 0.52% of the cheapest single network)",
   );
   await expect(summary).not.toContainText("Cheapest group-wide network");
 
   // The best-mix card sits in the same strip, with its saving against the cheapest network.
   await expect(summary.getByRole("listitem").filter({ hasText: /^Best mix/ })).toContainText(
-    "518,662.86 EUR (5.02%) below Tessaride Collective alone",
+    "518,662.86 EUR (5.02%) below the cheapest single network (Tessaride Collective alone)",
   );
 
   // Channel split drawn per country.
@@ -114,10 +116,10 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   // Low scenario: the networks are 0.08% apart, the D24 test case.
   await expect(summary).toContainText("Low scenario");
   await expect(summary.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText(
-    "Effectively equal (difference 0.08%)",
+    "Effectively equal (difference 0.08% of the cheapest single network)",
   );
   await expect(summary.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText(
-    "6,465.03 EUR (0.08%)",
+    "6,465.03 EUR difference",
   );
 
   await page.getByRole("link", { name: /High/ }).click();
@@ -139,7 +141,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   );
   const bestMix = scenarioCards.getByRole("listitem").filter({ hasText: /^Best mix \(4 agencies\)/ });
   await expect(bestMix).toContainText("9,807,228.82 EUR");
-  await expect(bestMix).toContainText("518,662.86 EUR (5.02%) below Tessaride Collective alone");
+  await expect(bestMix).toContainText("518,662.86 EUR (5.02%) below the cheapest single network (Tessaride Collective alone)");
 
   // The person acting is chosen in the header; edits are recorded under that name.
   await Promise.all([
@@ -163,7 +165,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await page.getByRole("button", { name: "Save tolerance" }).click();
   const tessarideCard = scenarioCards.getByRole("listitem").filter({ hasText: /^Tessaride Collective alone/ });
   await expect(tessarideCard).toContainText("Cheapest group-wide network");
-  await expect(tessarideCard).toContainText("53,568.71 EUR (0.52%) below Ombrevale Media Network alone");
+  await expect(tessarideCard).toContainText("Ombrevale Media Network alone is 53,568.71 EUR (0.52%) above the cheapest single network");
 
   await page.getByRole("link", { name: "Audit log", exact: true }).click();
   const auditRow = page.getByRole("row").filter({ hasText: "Coordination cost per additional agency (EUR)" }).first();
@@ -212,6 +214,19 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(memo).toContainText(/Best mix \(4 agencies\) ranks first if price is weighted at [\d.]+% or more\./);
   await expect(memo).toContainText("a 5% cost difference is worth about 1.9 points");
   await expect(memo.getByRole("button", { name: "Approve as Ana Popescu" })).toBeEnabled();
+  await expect(memo).toContainText("No procurement proposal yet.");
+
+  // Petra (procurement) proposes an option with reasons; it sits apart from the computed evidence.
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByLabel("Acting as").selectOption({ label: "Petra Valentová · Group Procurement Specialist" }),
+  ]);
+  await page.reload();
+  const proposal = memo.getByRole("region", { name: "Procurement proposal" });
+  await proposal.getByLabel("Proposed option").selectOption({ label: "Tessaride Collective alone" });
+  await proposal.getByLabel("Reasons (required)").fill("One agency to manage with buyers in every market; 0.52% above the cheapest single network.");
+  await proposal.getByRole("button", { name: "Save proposal" }).click();
+  await expect(proposal).toContainText("Tessaride Collective alone, proposed by Petra Valentová");
 
   await Promise.all([
     page.waitForResponse((r) => r.request().method() === "POST"),
@@ -225,6 +240,14 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await memo.getByLabel("Reason for the decision (required)").fill("Lowest cost; scores effectively equal; we take on coordinating four agencies.");
   await memo.getByRole("button", { name: "Approve as Martin Krejčí" }).click();
   await expect(memo.getByText(/^Approved: Best mix \(4 agencies\), by Martin Krejčí on /).first()).toBeVisible();
+  await expect(memo).toContainText("The procurement proposal was Tessaride Collective alone.");
+
+  // The tender status follows the approval (one source of truth), on the tender list too.
+  const memoUrl = page.url();
+  await page.goto("/tenders");
+  await expect(page.getByRole("listitem").filter({ hasText: /group media buying/ })).toContainText("Award approved: Best mix (4 agencies)");
+  await page.goto(memoUrl);
+  await expect(memo.getByText(/^Approved: Best mix/).first()).toBeVisible();
 
   // Printed, the memo fits one A4 page (content area at 96 dpi with 12 mm margins: about 703 × 1032 px).
   await page.setViewportSize({ width: 703, height: 1000 });

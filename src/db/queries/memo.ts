@@ -1,26 +1,29 @@
 import { desc, eq } from "drizzle-orm";
+import { cache } from "react";
 import { db } from "@/db";
 import { getReviewItems, offerFlags } from "@/db/queries/compliance";
 import { getOfferComparison } from "@/db/queries/offers";
 import { getScoring, optionComponents, optionIdOf, scoreOfScenario } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
 import { listUsers } from "@/db/queries/users";
-import { memoApprovals } from "@/db/schema";
+import { memoApprovals, memoProposals } from "@/db/schema";
 import { awardScenarios, dec, scenarioFactor, sum, ZERO } from "@/domain/calc";
 import { FLAG_LABELS } from "@/domain/compliance-copy";
 import { countryName } from "@/domain/countries";
 import { buildMemo, memoHash, type Memo, type MemoInputs } from "@/domain/memo";
+import { tenderStatusLabel } from "@/domain/tender-status";
 import { FIELD_LABELS } from "@/domain/offer-fields";
 import { scenarioOffers } from "@/lib/tender-costs";
 
 /** Everything the memo shows, read from the app's own data. Null for an unknown tender. */
 export async function getMemoInputs(tenderId: string): Promise<MemoInputs | null> {
-  const [inputs, scoring, comparison, reviews, users] = await Promise.all([
+  const [inputs, scoring, comparison, reviews, users, [proposal]] = await Promise.all([
     getCostInputs(tenderId),
     getScoring(tenderId),
     getOfferComparison(tenderId),
     getReviewItems(tenderId),
     listUsers(),
+    db.select().from(memoProposals).where(eq(memoProposals.tenderId, tenderId)).orderBy(desc(memoProposals.proposedAt)).limit(1),
   ]);
   if (!inputs || !scoring) return null;
   const { tender } = inputs;
@@ -111,6 +114,15 @@ export async function getMemoInputs(tenderId: string): Promise<MemoInputs | null
     openQuestions,
     pendingSuggestions,
     approvers: users.filter((u) => u.canApprove).map((u) => u.name),
+    proposal: proposal
+      ? {
+          optionId: proposal.optionId,
+          optionLabel: proposal.optionLabel,
+          reasons: proposal.reasons,
+          proposedByName: proposal.proposedByName,
+          proposedAt: proposal.proposedAt.toISOString(),
+        }
+      : null,
   };
 }
 
@@ -127,7 +139,8 @@ export type MemoApproval = {
 
 export type MemoStatus = { kind: "not_approved" } | { kind: "approved" | "out_of_date"; approval: MemoApproval };
 
-export async function getMemo(tenderId: string): Promise<{ memo: Memo; hash: string; status: MemoStatus } | null> {
+/** The memo, its hash and its approval state. Cached per request: the tender layout derives the status from it. */
+export const getMemo = cache(async (tenderId: string): Promise<{ memo: Memo; hash: string; status: MemoStatus } | null> => {
   const inputs = await getMemoInputs(tenderId);
   if (!inputs) return null;
   const memo = buildMemo(inputs);
@@ -136,4 +149,12 @@ export async function getMemo(tenderId: string): Promise<{ memo: Memo; hash: str
   if (!latest) return { memo, hash, status: { kind: "not_approved" } };
   const approval: MemoApproval = { ...latest, snapshot: latest.snapshot as Memo };
   return { memo, hash, status: { kind: latest.memoHash === hash ? "approved" : "out_of_date", approval } };
+});
+
+/** The tender status shown everywhere (tender list, tender header): derived from the memo's approval state. */
+export async function getTenderStatusLabel(tenderId: string, stage: string): Promise<string> {
+  if (stage === "draft" || stage === "open") return tenderStatusLabel(stage, { kind: "not_approved" });
+  const memo = await getMemo(tenderId);
+  const status = memo?.status ?? { kind: "not_approved" as const };
+  return tenderStatusLabel(stage, status.kind === "not_approved" ? status : { kind: status.kind, optionLabel: status.approval.optionLabel });
 }
