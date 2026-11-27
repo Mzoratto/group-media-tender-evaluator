@@ -78,6 +78,13 @@
       "when": 1795782862991,
       "tag": "0010_tender_stage",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795783520127,
+      "tag": "0011_benchmark_feed",
+      "breakpoints": true
     }
   ]
 }

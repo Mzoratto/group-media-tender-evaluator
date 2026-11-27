@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { BenchmarkBadges } from "@/components/benchmark-badge";
 import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
 import { LegalReviewForm } from "@/components/legal-review-form";
 import { ConfirmForm, CorrectionForm } from "@/components/review-forms";
 import { getReviewItems, offerFlags, waitsForLegal } from "@/db/queries/compliance";
+import { getBenchmarkBadges, getBenchmarkRecords } from "@/db/queries/benchmarks";
 import { getOfferReview, type ReviewField } from "@/db/queries/offers";
 import { getTenderHeader } from "@/db/queries/tenders";
 import { getCurrentUser } from "@/lib/current-user";
@@ -76,12 +78,19 @@ function DocumentPanel({ fileName, blocks, field }: { fileName: string; blocks: 
 export default async function OfferReviewPage({ params, searchParams }: PageProps<"/tenders/[id]/offers/[offerId]">) {
   await connection();
   const { id, offerId } = await params;
-  const [review, tender, reviews, user] = await Promise.all([getOfferReview(id, offerId), getTenderHeader(id), getReviewItems(id), getCurrentUser()]);
+  const [review, tender, reviews, user] = await Promise.all([
+    getOfferReview(id, offerId),
+    getTenderHeader(id),
+    getReviewItems(id),
+    getCurrentUser(),
+    getBenchmarkRecords(),
+  ]);
   if (!review || !tender) notFound();
   const query = await searchParams;
   const str = (k: string): string => (typeof query[k] === "string" ? (query[k] as string) : "");
 
   const flags = offerFlags(review, tender, reviews);
+  const benchmarks = await getBenchmarkBadges([review]);
   const flagsOf = (f: ReviewField) => flags.filter((x) => x.sourceFieldId === f.id);
   const forLegal = review.fields.filter((f) => flagsOf(f).some((x) => waitsForLegal(x.review)));
   const isLegal = user.role === "legal";
@@ -173,6 +182,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
               {fieldTitle(selected)}
             </h2>
             <p className="text-lg font-medium">{describeFieldValue(selected.fieldKey, selected.value)}</p>
+            <BenchmarkBadges badges={benchmarks.get(selected.id)} />
             <div className="flex flex-wrap gap-1">
               <VerificationPill verification={selected.verification} />
               <ReviewPill field={selected} />

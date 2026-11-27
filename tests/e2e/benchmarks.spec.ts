@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+
+test("benchmarks: filter the price database, then see offers against the group median", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/tenders");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Benchmarks" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Benchmarks" })).toBeVisible();
+
+  const filters = page.getByRole("form", { name: "Filter benchmarks" });
+  await filters.getByLabel("Metric").selectOption({ label: "CPM" });
+  await filters.getByLabel("Country").selectOption({ label: "Poland" });
+  await filters.getByLabel("Channel or role").selectOption({ label: "Online video" });
+  await filters.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(/metric=cpm&country=PL&item=online_video/);
+
+  const table = page.getByRole("table", { name: "Benchmark records" });
+  const rows = table.locator("tbody tr");
+  // Seed records for both years plus the reviewed online-video CPMs of every offer that covers Poland.
+  await expect(rows.first()).toBeVisible();
+  for (const row of await rows.all()) {
+    await expect(row).toContainText("Poland");
+    await expect(row).toContainText("Online video");
+  }
+  await expect(table.getByText("Contracted").first()).toBeVisible();
+  await expect(table.getByText("Quoted").first()).toBeVisible();
+  await expect(table.getByRole("link", { name: "Wrzosmark Media offer: CPM: online video" })).toBeVisible();
+
+  await filters.getByLabel("Kind").selectOption({ label: "Contracted" });
+  await filters.getByLabel("Year").selectOption({ index: 1 });
+  await filters.getByRole("button", { name: "Filter" }).click();
+  await expect(table.getByText("Quoted")).toHaveCount(0);
+
+  await page.goto("/benchmarks?metric=day_rate&item=Nobody");
+  await expect(page.getByText("No records match.")).toBeVisible();
+
+  // The offer comparison sets each price against the group median, or says there is not enough data.
+  await page.goto("/tenders");
+  await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
+  await page.getByRole("link", { name: "Offers", exact: true }).click();
+  await page.getByRole("link", { name: "Poland", exact: true }).click();
+  await expect(page.getByText(/^10\.0% below the group median CPM for online video in Poland \(n = 5, \d{4}\)$/)).toBeVisible();
+  await expect(page.getByText("Group median day rate for Programmatic specialist (EUR): insufficient data (n = 2)")).toBeVisible();
+});

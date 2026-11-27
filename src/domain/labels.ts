@@ -57,6 +57,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   archived: "Archived",
   score: "Score",
   approval: "Approval",
+  proposal: "Procurement proposal",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {

@@ -1,4 +1,5 @@
 import { CHANNELS, dec, type Channel } from "@/domain/calc";
+import type { BenchmarkMetric } from "@/domain/benchmark";
 import { countryCurrency, type CountryCode } from "@/domain/countries";
 import { seedUuid, type SeedClock } from "../ids";
 
@@ -16,14 +17,42 @@ export const SEED_REFERENCE_CPMS: Record<CountryCode, Record<Channel, string>> =
   LT: { tv: "3.20", online_video: "7.20", display: "1.70", paid_social: "2.60", ooh: "2.00" },
 };
 
+/** Fictional commission levels (%) per country: the rate on the first euro of media. */
+const SEED_COMMISSION_PCT: Record<CountryCode, string> = { CZ: "4.00", SK: "4.20", PL: "4.40", RO: "5.00", HR: "4.00", ME: "5.40", LT: "4.20" };
+
+/** Fictional annual agency fees (local currency) per country. */
+const SEED_ANNUAL_FEES: Record<CountryCode, string> = {
+  CZ: "2900000",
+  SK: "32000",
+  PL: "450000",
+  RO: "380000",
+  HR: "28000",
+  ME: "18000",
+  LT: "23000",
+};
+
+/** Fictional day rates by role. EUR roles are recorded in several euro countries and compared across them. */
+const SEED_DAY_RATES: { role: string; currency: string; countries: CountryCode[]; rate: string }[] = [
+  { role: "Account director", currency: "EUR", countries: ["SK", "HR", "LT"], rate: "1050" },
+  { role: "Strategy lead", currency: "EUR", countries: ["SK", "HR", "LT"], rate: "1150" },
+  { role: "Media planner", currency: "EUR", countries: ["SK", "HR", "LT"], rate: "620" },
+  { role: "Media buyer", currency: "EUR", countries: ["SK", "HR", "LT"], rate: "560" },
+  { role: "Data analyst", currency: "EUR", countries: ["SK", "HR", "LT"], rate: "720" },
+  { role: "Media planner", currency: "PLN", countries: ["PL", "PL", "PL"], rate: "2500" },
+  { role: "Media buyer", currency: "PLN", countries: ["PL", "PL", "PL"], rate: "2100" },
+  { role: "Media planner", currency: "RON", countries: ["RO", "RO", "RO"], rate: "2900" },
+  { role: "Media buyer", currency: "RON", countries: ["RO", "RO", "RO"], rate: "2400" },
+];
+
 export type SeedBenchmarkRecord = {
   id: string;
-  metric: "cpm";
+  metric: BenchmarkMetric;
   countryCode: CountryCode;
-  channel: Channel;
+  channel: Channel | null;
+  role: string | null;
   year: number;
   value: string;
-  currency: string;
+  currency: string | null;
   kind: "quoted" | "contracted";
   sourceLabel: string;
   recordedOn: string;
@@ -41,31 +70,107 @@ const PREVIOUS = [
   { factor: "1.00", kind: "contracted", daysAgo: 470 },
 ] as const;
 
+const NOUN: Record<BenchmarkMetric, string> = { cpm: "CPM", commission_pct: "commission level", fee_annual: "annual fee", day_rate: "day rate" };
+
+type Series = {
+  idPrefix: string;
+  metric: BenchmarkMetric;
+  /** One country for every point, or one per point (day rates spread over euro countries). */
+  countries: CountryCode[];
+  channel: Channel | null;
+  role: string | null;
+  currency: string | null;
+  reference: string;
+  decimals: number;
+};
+
+function points(series: Series, clock: SeedClock): SeedBenchmarkRecord[] {
+  return (
+    [
+      [clock.year, LATEST, "latest"],
+      [clock.year - 1, PREVIOUS, "previous"],
+    ] as const
+  ).flatMap(([year, rows, which]) =>
+    rows.map((row, i) => ({
+      id: seedUuid(`${series.idPrefix}:${which}:${i}`),
+      metric: series.metric,
+      countryCode: series.countries[i % series.countries.length],
+      channel: series.channel,
+      role: series.role,
+      year,
+      value: dec(series.reference).times(row.factor).toFixed(series.decimals),
+      currency: series.currency,
+      kind: row.kind,
+      sourceLabel: `Seed: fictional ${row.kind} ${NOUN[series.metric]}`,
+      recordedOn: clock.daysAgo(row.daysAgo),
+    })),
+  );
+}
+
 export function seedBenchmarkRecords(clock: SeedClock): SeedBenchmarkRecord[] {
-  const out: SeedBenchmarkRecord[] = [];
-  for (const [country, byChannel] of Object.entries(SEED_REFERENCE_CPMS) as [CountryCode, Record<Channel, string>][]) {
-    for (const channel of CHANNELS) {
-      const ref = dec(byChannel[channel]);
-      for (const [year, rows] of [
-        [clock.year, LATEST],
-        [clock.year - 1, PREVIOUS],
-      ] as const) {
-        rows.forEach((row, i) => {
-          out.push({
-            id: seedUuid(`benchmark:cpm:${country}:${channel}:${year === clock.year ? "latest" : "previous"}:${i}`),
-            metric: "cpm",
-            countryCode: country,
-            channel,
-            year,
-            value: ref.times(row.factor).toFixed(2),
-            currency: countryCurrency(country),
-            kind: row.kind,
-            sourceLabel: `Seed: fictional ${row.kind} CPM`,
-            recordedOn: clock.daysAgo(row.daysAgo),
-          });
-        });
-      }
-    }
-  }
-  return out;
+  const countries = Object.keys(SEED_REFERENCE_CPMS) as CountryCode[];
+  const series: Series[] = [
+    ...countries.flatMap((country) =>
+      CHANNELS.map((channel) => ({
+        idPrefix: `benchmark:cpm:${country}:${channel}`,
+        metric: "cpm" as const,
+        countries: [country],
+        channel,
+        role: null,
+        currency: countryCurrency(country),
+        reference: SEED_REFERENCE_CPMS[country][channel],
+        decimals: 2,
+      })),
+    ),
+    ...countries.map((country) => ({
+      idPrefix: `benchmark:commission:${country}`,
+      metric: "commission_pct" as const,
+      countries: [country],
+      channel: null,
+      role: null,
+      currency: null,
+      reference: SEED_COMMISSION_PCT[country],
+      decimals: 2,
+    })),
+    ...countries.map((country) => ({
+      idPrefix: `benchmark:fee:${country}`,
+      metric: "fee_annual" as const,
+      countries: [country],
+      channel: null,
+      role: null,
+      currency: countryCurrency(country),
+      reference: SEED_ANNUAL_FEES[country],
+      decimals: 0,
+    })),
+    ...SEED_DAY_RATES.map((r) => ({
+      idPrefix: `benchmark:day-rate:${r.currency}:${r.role}`,
+      metric: "day_rate" as const,
+      countries: r.countries,
+      channel: null,
+      role: r.role,
+      currency: r.currency,
+      reference: r.rate,
+      decimals: 0,
+    })),
+  ];
+  return [
+    ...series.flatMap((s) => points(s, clock)),
+    // Only two data points for this role: the app shows "insufficient data" instead of a median.
+    ...[
+      { value: "680", kind: "quoted", daysAgo: 60 },
+      { value: "720", kind: "contracted", daysAgo: 95 },
+    ].map((p, i) => ({
+      id: seedUuid(`benchmark:day-rate:EUR:Programmatic specialist:latest:${i}`),
+      metric: "day_rate" as const,
+      countryCode: "ME" as const,
+      channel: null,
+      role: "Programmatic specialist",
+      year: clock.year,
+      value: p.value,
+      currency: "EUR",
+      kind: p.kind as "quoted" | "contracted",
+      sourceLabel: `Seed: fictional ${p.kind} day rate`,
+      recordedOn: clock.daysAgo(p.daysAgo),
+    })),
+  ];
 }
