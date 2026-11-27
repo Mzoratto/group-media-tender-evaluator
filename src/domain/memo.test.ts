@@ -64,6 +64,7 @@ function inputs(overrides: Partial<MemoInputs> = {}): MemoInputs {
     ],
     openQuestions: [{ agencyName: "Tessaride Collective", text: "Payment terms: not stated" }],
     pendingSuggestions: 0,
+    criteria: { kind: "before_offers", fixedOn: "2026-11-13", firstReceivedOn: "2026-11-17" },
     approvers: ["Martin Krejčí", "Ana Popescu"],
     proposal: null,
     ...overrides,
@@ -154,6 +155,19 @@ describe("buildMemo", () => {
     const changed = buildMemo(inputs({ proposal: { ...proposal, reasons: `${proposal.reasons} Revised.` } }));
     expect(memoHash(changed)).not.toBe(memoHash(withProposal));
     expect(memoHash(withProposal)).not.toBe(memoHash(buildMemo(inputs())));
+  });
+
+  it("lists criteria changed after offers were received as an open point", () => {
+    const memo = buildMemo(inputs({ criteria: { kind: "changed_after_offers", fixedOn: "2026-11-24", firstReceivedOn: "2026-11-21" } }));
+    expect(memo.openPoints).toEqual(["Evaluation criteria were changed on 2026-11-24, after the first offer was received on 2026-11-21."]);
+  });
+
+  it("has no open points key otherwise, so existing memo hashes (and approvals) stay current", () => {
+    const before = buildMemo(inputs());
+    expect("openPoints" in before).toBe(false);
+    expect("openPoints" in buildMemo(inputs({ criteria: { kind: "no_offers", fixedOn: "2026-11-13" } }))).toBe(false);
+    expect("openPoints" in buildMemo(inputs({ criteria: null }))).toBe(false);
+    expect(memoHash(buildMemo(inputs({ criteria: null })))).toBe(memoHash(before));
   });
 });
 

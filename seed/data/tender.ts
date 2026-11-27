@@ -8,6 +8,14 @@ export function mainTenderTitle(seedYear: number): string {
   return `${seedYear + 1} group media buying for a multi-market brand campaign`;
 }
 
+/** D49: the stored, clearly fictional tender reference, `DEMO-<year>-<nn>`. */
+export function tenderReference(year: number, n: number): string {
+  return `DEMO-${year}-${String(n).padStart(2, "0")}`;
+}
+
+/** D50: the main tender's criteria were fixed before its first offer arrived (offers arrive 10 to 7 days ago). */
+export const MAIN_CRITERIA_FIXED_DAYS_AGO = 14;
+
 /** Annual net media budget per country in local currency, and its channel split (%). Fictional. */
 export const SEED_COUNTRY_PLANS: {
   code: CountryCode;

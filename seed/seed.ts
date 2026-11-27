@@ -11,8 +11,16 @@ import { CRITERIA, criterionId, seedScores } from "./data/scores";
 import { loadSeedSuggestions } from "./data/suggestions";
 import { seedBenchmarkRecords } from "./data/benchmarks";
 import { loadSeedOffers } from "./data/saved-offers";
-import { SAMPLE_COUNTRY_PLANS, SAMPLE_FX, SAMPLE_TENDER_ID, SAMPLE_TENDER_TERMS, SAMPLE_TENDER_TITLE } from "./data/sample-tender";
 import {
+  SAMPLE_COUNTRY_PLANS,
+  SAMPLE_CRITERIA_FIXED_DAYS_AGO,
+  SAMPLE_FX,
+  SAMPLE_TENDER_ID,
+  SAMPLE_TENDER_TERMS,
+  SAMPLE_TENDER_TITLE,
+} from "./data/sample-tender";
+import {
+  MAIN_CRITERIA_FIXED_DAYS_AGO,
   MAIN_TENDER_ID,
   mainTenderTitle,
   savingsBaselineLabel,
@@ -20,6 +28,7 @@ import {
   SEED_FX,
   SEED_FX_SOURCE,
   SEED_TENDER_TERMS,
+  tenderReference,
 } from "./data/tender";
 import { SEED_BUYER_ID, SEED_USERS } from "./data/users";
 
@@ -38,12 +47,15 @@ type Tx = Parameters<Parameters<NodePgDatabase<typeof schema>["transaction"]>[0]
 
 type TenderSeed = {
   id: string;
+  reference: string;
   title: string;
   terms: typeof SEED_TENDER_TERMS | typeof SAMPLE_TENDER_TERMS;
   isSample: boolean;
   baselineLabel: string | null;
   plans: { code: string; currency: Currency; budget: string; split: Record<Channel, string> }[];
   fx: { currency: Currency; ratePerEur: string }[];
+  /** D50: the day the tender's evaluation criteria were fixed. */
+  criteriaFixedOn: string;
 };
 
 /**
@@ -62,14 +74,26 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
   const tenderSeeds: TenderSeed[] = [
     {
       id: MAIN_TENDER_ID,
+      reference: tenderReference(clock.year + 1, 1),
       title: mainTenderTitle(clock.year),
       terms: SEED_TENDER_TERMS,
       isSample: false,
       baselineLabel: savingsBaselineLabel(clock.year),
       plans: SEED_COUNTRY_PLANS,
       fx: SEED_FX,
+      criteriaFixedOn: clock.daysAgo(MAIN_CRITERIA_FIXED_DAYS_AGO),
     },
-    { id: SAMPLE_TENDER_ID, title: SAMPLE_TENDER_TITLE, terms: SAMPLE_TENDER_TERMS, isSample: true, baselineLabel: null, plans: SAMPLE_COUNTRY_PLANS, fx: SAMPLE_FX },
+    {
+      id: SAMPLE_TENDER_ID,
+      reference: tenderReference(clock.year + 1, 0),
+      title: SAMPLE_TENDER_TITLE,
+      terms: SAMPLE_TENDER_TERMS,
+      isSample: true,
+      baselineLabel: null,
+      plans: SAMPLE_COUNTRY_PLANS,
+      fx: SAMPLE_FX,
+      criteriaFixedOn: clock.daysAgo(SAMPLE_CRITERIA_FIXED_DAYS_AGO),
+    },
   ];
 
   // Reference CPM snapshot (D3): latest-year median of seed CPM records dated before the tender's creation.
@@ -96,7 +120,15 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
   async function upsertTender(tx: Tx, tender: TenderSeed): Promise<void> {
     await tx
       .insert(t.tenders)
-      .values({ id: tender.id, title: tender.title, ...tender.terms, isSample: tender.isSample, savingsBaselineLabel: tender.baselineLabel, createdAt: now })
+      .values({
+        id: tender.id,
+        reference: tender.reference,
+        title: tender.title,
+        ...tender.terms,
+        isSample: tender.isSample,
+        savingsBaselineLabel: tender.baselineLabel,
+        createdAt: now,
+      })
       .onConflictDoUpdate({ target: t.tenders.id, set: excludedExcept(t.tenders, ["id"]) });
     await tx
       .insert(t.tenderCountries)
@@ -237,6 +269,7 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
               method: c.method,
               weight: c.weight,
               sort,
+              fixedOn: s.criteriaFixedOn,
             })),
           ),
         )

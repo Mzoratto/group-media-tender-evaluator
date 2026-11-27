@@ -8,6 +8,9 @@ import { SEED_COUNTRY_PLANS, SEED_FX, SEED_TENDER_TERMS } from "./tender";
 export const SAMPLE_TENDER_ID = seedUuid("tender:sample-planted");
 export const SAMPLE_TENDER_TITLE = "Sample: planted test cases";
 
+/** D50 planted case: criteria changed after the sample offer was received (6 days ago). */
+export const SAMPLE_CRITERIA_FIXED_DAYS_AGO = 3;
+
 const cz = SEED_COUNTRY_PLANS.find((p) => p.code === "CZ");
 if (!cz) throw new Error("CZ plan missing");
 
