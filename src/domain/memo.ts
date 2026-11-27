@@ -43,7 +43,15 @@ export type MemoInputs = {
   proposal: MemoProposal | null;
 };
 
-export type MemoProposal = { optionId: string; optionLabel: string; reasons: string; proposedByName: string; proposedAt: string };
+export type MemoProposal = {
+  optionId: string;
+  optionLabel: string;
+  reasons: string;
+  /** The four-eyes rule compares this with the approver. */
+  proposedById: string;
+  proposedByName: string;
+  proposedAt: string;
+};
 
 export type MemoOption = MemoInputs["options"][number] & { complete: boolean };
 
@@ -204,10 +212,19 @@ export function memoHash(memo: Memo): string {
   return createHash("sha256").update(canonicalJson(memo)).digest("hex");
 }
 
-/** Why the approval panel is locked (D23). Empty when the user may approve this option. */
-export function approvalBlockers(memo: Memo, user: { canApprove: boolean }, optionId: string): string[] {
+/**
+ * Why the approval panel is locked (D23). Empty when the user may approve this option. Four eyes (D38):
+ * whoever made the current procurement proposal cannot approve, whichever option is chosen.
+ */
+export function approvalBlockers(memo: Memo, user: { id: string; canApprove: boolean }, optionId: string): string[] {
   const blockers: string[] = [];
   if (!user.canApprove) blockers.push(`Only ${memo.approvers.join(" or ")} (approvers) can approve.`);
+  else if (memo.proposal?.proposedById === user.id) {
+    const others = memo.approvers.filter((name) => name !== memo.proposal?.proposedByName);
+    blockers.push(
+      `${memo.proposal.proposedByName} made the procurement proposal, so another approver must approve (four-eyes rule): ${others.join(" or ")}.`,
+    );
+  }
   const option = memo.options.find((o) => o.id === optionId);
   if (!option) blockers.push("Choose one of the listed options.");
   else if (!option.complete) blockers.push(`${option.label} has an incomplete total or score.`);

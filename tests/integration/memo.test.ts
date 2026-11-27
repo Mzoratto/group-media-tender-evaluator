@@ -123,6 +123,18 @@ describe("procurement proposal and tender status", () => {
     expect(await getTenderStatusLabel(MAIN_TENDER_ID, "evaluation")).toBe("Award approved: Best mix (4 agencies)");
   });
 
+  it("four eyes: whoever made the proposal cannot approve; another approver can", async () => {
+    await proposeOption({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", reasons: "Lowest cost; four agencies are manageable." }, martin);
+    await expect(
+      approveMemo({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", comment: "Approving my own proposal." }, martin),
+    ).rejects.toThrow("Martin Krejčí made the procurement proposal, so another approver must approve (four-eyes rule): Ana Popescu.");
+    await approveMemo({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", comment: "Checked the trade-off; agreed." }, ana);
+    const memo = await getMemo(MAIN_TENDER_ID);
+    expect(memo?.status.kind).toBe("approved");
+    if (memo?.status.kind !== "approved") return;
+    expect([memo.status.approval.snapshot.proposal?.proposedByName, memo.status.approval.approvedByName]).toEqual(["Martin Krejčí", "Ana Popescu"]);
+  });
+
   it("says 'In evaluation' without an approval", async () => {
     await clearApprovals();
     expect(await getTenderStatusLabel(MAIN_TENDER_ID, "evaluation")).toBe("In evaluation");

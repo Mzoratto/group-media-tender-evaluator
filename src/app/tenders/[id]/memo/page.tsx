@@ -31,15 +31,24 @@ function StatusBadge({ status }: { status: MemoStatus }) {
   return <span className="rounded-full bg-red-100 px-2.5 py-1 text-sm font-medium text-red-900">Approved version out of date</span>;
 }
 
-/** When the approver chose a different option from the procurement proposal, say so. */
-function proposalDiffers(approvedOptionId: string, proposal: MemoProposal | null | undefined): string {
-  return proposal && proposal.optionId !== approvedOptionId ? ` The procurement proposal was ${proposal.optionLabel}.` : "";
+/** Four eyes on paper: who proposed, who approved, and whether the approved option differs from the proposal. */
+function proposalNote(approval: { optionId: string; approvedByName: string }, proposal: MemoProposal | null | undefined): string {
+  if (!proposal) return "";
+  const differs = proposal.optionId !== approval.optionId ? ` The procurement proposal was ${proposal.optionLabel}.` : "";
+  return ` Proposed by ${proposal.proposedByName}, approved by ${approval.approvedByName}.${differs}`;
+}
+
+/** On paper the reasons stop at about two lines, so the memo stays on one A4 page; the app keeps the full text. */
+const PRINT_REASONS_CHARS = 280;
+function printedReasons(reasons: string): string {
+  const flat = reasons.replace(/\s+/g, " ").trim();
+  return flat.length > PRINT_REASONS_CHARS ? `${flat.slice(0, PRINT_REASONS_CHARS).trimEnd()}… (full reasons in the app)` : flat;
 }
 
 /** A person's proposal, kept visually apart from the computed evidence. */
 function ProposalSection({ proposal, children }: { proposal: MemoProposal | null; children: React.ReactNode }) {
   return (
-    <section aria-labelledby="proposal-heading" className="space-y-2 rounded-lg border-l-4 border-indigo-500 bg-indigo-50/60 p-4 print:p-1.5">
+    <section aria-labelledby="proposal-heading" className="space-y-2 rounded-lg border-l-4 border-indigo-500 bg-indigo-50/60 p-4 print:space-y-0.5 print:p-1.5">
       <h3 id="proposal-heading" className="text-base font-semibold print:text-[11px]">
         Procurement proposal
       </h3>
@@ -48,7 +57,8 @@ function ProposalSection({ proposal, children }: { proposal: MemoProposal | null
           <p>
             <span className="font-medium">{proposal.optionLabel}</span>, proposed by {proposal.proposedByName} on {dateFormat.format(new Date(proposal.proposedAt))}.
           </p>
-          <p className="whitespace-pre-line print:line-clamp-2">{proposal.reasons}</p>
+          <p className="whitespace-pre-line print:hidden">{proposal.reasons}</p>
+          <p className="hidden print:block">{printedReasons(proposal.reasons)}</p>
         </div>
       ) : (
         <p className="text-sm print:text-[10px]">No procurement proposal yet.</p>
@@ -106,7 +116,7 @@ function OptionsTable({ memo }: { memo: Memo }) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-1.5 break-inside-avoid">
+    <section className="space-y-1.5 break-inside-avoid print:space-y-0.5">
       <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500 print:text-[10px]">{title}</h3>
       {children}
     </section>
@@ -115,7 +125,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function MemoBody({ memo }: { memo: Memo }) {
   return (
-    <div className="space-y-5 print:space-y-2.5 print:text-[10px] print:leading-snug">
+    <div className="space-y-5 print:space-y-1.5 print:text-[10px] print:leading-snug">
       <OptionsTable memo={memo} />
       <p className="rounded-md bg-slate-50 p-3 text-sm font-medium print:p-1.5 print:text-[10px]">{memo.scoreSummary.text}</p>
 
@@ -125,10 +135,7 @@ function MemoBody({ memo }: { memo: Memo }) {
             <li key={l}>{l}</li>
           ))}
           {memo.tradeOff.agencies.map((l) => (
-            // The options table already shows the agency count; on paper these lines repeat it.
-            <li key={l} className="print:hidden">
-              {l}
-            </li>
+            <li key={l}>{l}</li>
           ))}
           {memo.tradeOff.criteria.map((c) => (
             <li key={c.name}>
@@ -194,7 +201,7 @@ export default async function MemoPage({ params }: PageProps<"/tenders/[id]/memo
   const blockers = approvalBlockers(memo, user, firstComplete);
 
   return (
-    <article className="space-y-6 print:space-y-3" aria-labelledby="memo-heading">
+    <article className="space-y-6 print:space-y-2" aria-labelledby="memo-heading">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 id="memo-heading" className="text-lg font-semibold print:text-sm">
@@ -242,7 +249,7 @@ export default async function MemoPage({ params }: PageProps<"/tenders/[id]/memo
       </h3>
       <MemoBody memo={memo} />
 
-      <section aria-labelledby="approval-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:border-0 print:p-0">
+      <section aria-labelledby="approval-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:space-y-0.5 print:border-0 print:p-0">
         <h3 id="approval-heading" className="text-base font-semibold print:text-[11px]">
           Approval
         </h3>
@@ -250,7 +257,7 @@ export default async function MemoPage({ params }: PageProps<"/tenders/[id]/memo
           <p className="text-sm print:text-[10px]">
             {status.kind === "approved" ? "Approved" : "Last approved"}: <span className="font-medium">{status.approval.optionLabel}</span>, by{" "}
             {status.approval.approvedByName} on {dateFormat.format(status.approval.approvedAt)}. Reason: {status.approval.comment}
-            {proposalDiffers(status.approval.optionId, status.approval.snapshot.proposal)}
+            {proposalNote(status.approval, status.approval.snapshot.proposal)}
           </p>
         )}
         {status.kind === "not_approved" && <p className="text-sm print:text-[10px]">Not approved.</p>}

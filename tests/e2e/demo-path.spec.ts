@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SEED_USERS } from "../../seed/data/users";
+import { expectPrintedMemo } from "./printed-memo";
 
 const martinId = SEED_USERS.find((u) => u.key === "martin")?.id ?? "";
 
@@ -240,7 +241,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await memo.getByLabel("Reason for the decision (required)").fill("Lowest cost; scores effectively equal; we take on coordinating four agencies.");
   await memo.getByRole("button", { name: "Approve as Martin Krejčí" }).click();
   await expect(memo.getByText(/^Approved: Best mix \(4 agencies\), by Martin Krejčí on /).first()).toBeVisible();
-  await expect(memo).toContainText("The procurement proposal was Tessaride Collective alone.");
+  await expect(memo).toContainText("Proposed by Petra Valentová, approved by Martin Krejčí. The procurement proposal was Tessaride Collective alone.");
 
   // The tender status follows the approval (one source of truth), on the tender list too.
   const memoUrl = page.url();
@@ -249,9 +250,9 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await page.goto(memoUrl);
   await expect(memo.getByText(/^Approved: Best mix/).first()).toBeVisible();
 
-  // Printed, the memo fits one A4 page (content area at 96 dpi with 12 mm margins: about 703 × 1032 px).
+  // Printed, the memo fits one A4 page (content area at 96 dpi with 12 mm margins: about 703 × 1032 px)
+  // and still carries the tender name, the date, the demo label and the agencies per option.
   await page.setViewportSize({ width: 703, height: 1000 });
   await page.emulateMedia({ media: "print" });
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(height).toBeLessThanOrEqual(1032);
+  await expectPrintedMemo(page);
 });
