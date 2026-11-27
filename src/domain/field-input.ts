@@ -6,6 +6,7 @@ import { FIELD_SCHEMAS, isFieldKey, parseFieldValue, type FieldValues } from "@/
 
 export type FieldFormKind =
   | "amount"
+  | "fee"
   | "days"
   | "yes_no"
   | "pricing_model"
@@ -17,7 +18,8 @@ export type FieldFormKind =
   | "lines";
 
 export function fieldFormKind(key: string): FieldFormKind {
-  if (key.startsWith("cpm.") || key === "fixed_fee_annual" || key === "retainer_monthly") return "amount";
+  if (key.startsWith("cpm.")) return "amount";
+  if (key === "fixed_fee_annual" || key === "retainer_monthly") return "fee";
   switch (key) {
     case "payment_days":
       return "days";
@@ -67,8 +69,26 @@ function parseValue(key: string, input: CorrectionInput, ctx: { currency: Curren
     case "amount": {
       const v = cleanNumber(input.amount);
       if (!NUMBER.test(v)) return fail("amount", `Enter an amount in ${ctx.currency} of 0 or more.`);
-      const amount = dec(v).toFixed(2);
-      return { ok: true, value: key.startsWith("cpm.") ? { amount, currency: ctx.currency } : { amount, currency: ctx.currency, tiers: null } };
+      return { ok: true, value: { amount: dec(v).toFixed(2), currency: ctx.currency } };
+    }
+    case "fee": {
+      const v = cleanNumber(input.amount);
+      if (!NUMBER.test(v)) return fail("amount", `Enter an amount in ${ctx.currency} of 0 or more.`);
+      // Volume tiers: "<fee> up to <media cost>" per line, last line "<fee> above". Empty = flat fee.
+      const tiers: { upToMedia: string | null; amount: string }[] = [];
+      for (const line of lines(input.tiers)) {
+        const m = /^([\d\s.,\u00a0]+?)\s+(?:up to\s+([\d\s.,\u00a0]+)|above)$/i.exec(line);
+        const fee = m ? cleanNumber(m[1]) : "";
+        const upTo = m?.[2] === undefined ? null : cleanNumber(m[2]);
+        if (!m || !NUMBER.test(fee) || (upTo !== null && !NUMBER.test(upTo))) {
+          return fail("tiers", `Cannot read "${line}". Write one tier per line: "480000 up to 20000000", last line "640000 above".`);
+        }
+        tiers.push({ upToMedia: upTo, amount: fee });
+      }
+      if (tiers.length > 0 && (tiers.at(-1)?.upToMedia !== null || tiers.slice(0, -1).some((t) => t.upToMedia === null))) {
+        return fail("tiers", 'Tiers need a last line "<fee> above" and only that line without a media amount.');
+      }
+      return { ok: true, value: { amount: dec(v).toFixed(2), currency: ctx.currency, tiers: tiers.length > 0 ? tiers : null } };
     }
     case "days": {
       const n = wholeNumber(input.days, 0, 365);
@@ -156,6 +176,13 @@ export function fieldFormDefaults(key: string, value: unknown): Record<string, s
   switch (fieldFormKind(key)) {
     case "amount":
       return { amount: (v as { amount: string }).amount };
+    case "fee": {
+      const f = v as FieldValues["fixed_fee_annual"];
+      return {
+        amount: f.amount,
+        tiers: (f.tiers ?? []).map((t) => (t.upToMedia === null ? `${t.amount} above` : `${t.amount} up to ${t.upToMedia}`)).join("\n"),
+      };
+    }
     case "days":
       return { days: String(v) };
     case "yes_no":

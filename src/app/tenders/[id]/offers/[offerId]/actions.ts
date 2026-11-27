@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import type { FormState } from "@/lib/form-state";
 import { nextFieldToReview } from "@/lib/review-order";
 
-type Target = { tenderId: string; offerId: string; fieldId: string; show: "open" | "all" };
+type Target = { tenderId: string; offerId: string; fieldId: string; show: "open" | "all" | "legal" };
 
 /** After a review step, open the next field that needs review (D23), or stay when none is left. */
 async function advance(t: Target, result: "confirmed" | "corrected"): Promise<never> {

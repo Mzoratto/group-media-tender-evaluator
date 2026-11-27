@@ -7,6 +7,7 @@ import { getOfferReview } from "@/db/queries/offers";
 import { getCostInputs } from "@/db/queries/tenders";
 import { auditLog, offerFields } from "@/db/schema";
 import { dec, offerCosts } from "@/domain/calc";
+import { fieldFormDefaults, parseCorrection } from "@/domain/field-input";
 import { resolveDatabaseUrls } from "@/db/target";
 import { seedDatabase } from "../../seed/seed";
 import { offerFieldId, offerId } from "../../seed/data/offers";
@@ -136,5 +137,32 @@ describe("correctOfferField", () => {
     );
     const rows = await auditFor(id, since);
     expect(rows.find((r) => r.field === "value")?.note).toBe("buyer_chose_tier_mode: Agency confirmed in the clarification round");
+  });
+
+  it("keeps a tiered fee's volume tiers when only the fee amount is corrected (form path)", async () => {
+    // Wrzosmark's fixed fee becomes a tiered fee, as a live upload could return it.
+    const id = offerFieldId(offerId("wrzosmark"), "PL", "fixed_fee_annual");
+    const tiered = {
+      amount: "600000",
+      currency: "PLN",
+      tiers: [
+        { upToMedia: "10000000", amount: "600000" },
+        { upToMedia: null, amount: "700000" },
+      ],
+    };
+    await db.update(offerFields).set({ value: tiered, extractedValue: tiered }).where(eq(offerFields.id, id));
+
+    const form = { ...fieldFormDefaults("fixed_fee_annual", tiered), amount: "610000", reason: "Base fee corrected after clarification" };
+    const parsed = parseCorrection("fixed_fee_annual", form, { currency: "PLN" });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+    await correctOfferField(id, parsed.value, actor);
+
+    expect((await field(id)).value).toEqual({ ...tiered, amount: "610000.00" });
+    // The cost calculation still applies the tier for Poland's 12.9m PLN media cost: 700,000 PLN.
+    const inputs = await getCostInputs(MAIN_TENDER_ID);
+    const o = inputs?.offers.find((x) => x.offerId === offerId("wrzosmark"));
+    if (!inputs || !o) throw new Error("missing");
+    const pl = offerCosts(inputs.plans, inputs.fx, o.input, dec("1")).byCountry.PL;
+    expect(pl.status === "complete" ? pl.remuneration?.toFixed(2) : pl.status).toBe("700000.00");
   });
 });

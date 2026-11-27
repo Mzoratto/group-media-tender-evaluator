@@ -5,6 +5,7 @@ import { RetryingPool } from "@/db/retrying-pool";
 import * as schema from "@/db/schema";
 import { CHANNELS, dec, latestYearSample, median, type Channel, type Currency } from "@/domain/calc";
 import { seedClock, seedUuid } from "./ids";
+import { seedChecklistItems } from "./data/checklists";
 import { seedBenchmarkRecords } from "./data/benchmarks";
 import { loadSeedOffers } from "./data/saved-offers";
 import { SAMPLE_COUNTRY_PLANS, SAMPLE_FX, SAMPLE_TENDER_ID, SAMPLE_TENDER_TERMS, SAMPLE_TENDER_TITLE } from "./data/sample-tender";
@@ -47,6 +48,7 @@ type TenderSeed = {
  * to their seed state and never touches rows it did not create.
  */
 export async function seedDatabase(directUrl: string, now = new Date()): Promise<SeedSummary> {
+  const checklist = seedChecklistItems(now);
   const clock = seedClock(now);
   const benchmarks = seedBenchmarkRecords(clock);
   const offers = await loadSeedOffers();
@@ -202,6 +204,11 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
           }),
         )
         .onConflictDoUpdate({ target: t.auditLog.id, set: excludedExcept(t.auditLog, ["id"]) });
+
+      await tx
+        .insert(t.checklistItems)
+        .values(checklist)
+        .onConflictDoUpdate({ target: t.checklistItems.id, set: excludedExcept(t.checklistItems, ["id"]) });
     });
   } finally {
     await pool.end();
@@ -215,5 +222,6 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
     agencies: offers.length,
     offerDocuments: offers.length,
     offerFields: offers.reduce((n, o) => n + o.fields.length, 0),
+    checklistItems: checklist.length,
   };
 }

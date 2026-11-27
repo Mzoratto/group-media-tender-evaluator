@@ -23,7 +23,7 @@ Legal and Compliance workflow:
 
 Seeded result: Ombrevale: retained rebate, auto-renewal. Tessaride: notice too long (120 > 90), payment terms not stated. Wrzosmark: unclear IP ownership, missing audit rights. Oltenvia: payment terms worse (30 < 60).
 
-**Open question Q1 (from slice 09, D28), waiting for the owner:** slice 09 adds an LLM step that also returns contract flags with quotes. Proposed: the rules above stay the source for these flags (recomputed from fields); LLM flags become pending suggestions shown beside them, and a flag only the LLM raised needs a person to confirm it. Build this slice so a flag records its origin (`rule` or `llm`) if the owner agrees.
+**Flag source (D29, decided after PR #4):** the rules above are the source of contract flags. LLM flag suggestions and disagreements arrive in slice 09 in their own table; this slice's `offer_flags` holds rule flags only.
 
 ## Dependencies
 
@@ -94,3 +94,14 @@ npm run dev   # walk: Offers flags → Compliance → checklists as Laura
 - Seeded flags match the table; each shows its quote or "not stated".
 - Checklists editable by the Legal user, every change audited, placeholders clearly labelled.
 - Tracker row 04 ticked; PR opened.
+
+## As built
+
+- **Flags are computed on read, not stored.** `computeFlags` (`src/domain/flags.ts`) runs on the offer's current field values and the tender's requested terms wherever flags are shown, so a correction changes them at once and nothing can go stale. There is no `offer_flags` table; Legal review status is stored in `review_items` against a stable key `"<flag type>:<country or group>"` (checklist items by id), so a status survives a flag disappearing and coming back.
+- Each flag has a kind: **term to negotiate** (stated in the offer, with its quote and location) or **open question for the agency** (the offer is silent: payment terms, rebate policy, audit rights or ownership not stated). Audit rights not stated is an open question; audit rights refused is a term.
+- Schema (`src/db/schema/compliance.ts`, migration `0004_compliance.sql`): `checklist_items` (country, topic, text 5–300, `is_placeholder` derived from the "Placeholder:" prefix, archived) and `review_items` (tender, offer, subject type and key, status, note ≤ 500, who, when).
+- Seed: 28 placeholder items (2 per country and topic), owned by Laura; no review items. Review items are visitor data the seed does not restore (D20); the test branch setup deletes them before each test run, and the demo reset (slice 13) will clear them.
+- Where flags show: offer cards on the comparison ("⚑ N contract flags"), next to the field they come from in the comparison matrix and in the review screen's list and detail, and on `/tenders/[id]/compliance` grouped by offer with the country checklists behind a disclosure. The review screen has a third filter, **Needs Legal review**, which is the default for a user with the Legal role when something is waiting.
+- Pills: orange "⚑" for terms to negotiate, slate for open questions, red for "Needs Legal review", green for "Reviewed by Legal"; always with text.
+- All UI wording for flags, checklists and Legal review lives in `src/domain/compliance-copy.ts`; a unit test rejects verdict words ("illegal", "compliant", "is legal", …) there and in the compliance pages, flag rules and checklist seed.
+- The audit log names the agency and the flag for Legal review rows, and the country and topic for checklist changes.

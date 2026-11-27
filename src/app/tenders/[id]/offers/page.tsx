@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-status";
+import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
+import { getReviewItems, offerFlags, type FlagView } from "@/db/queries/compliance";
 import { getOfferComparison, type OfferSummary, type ReviewField } from "@/db/queries/offers";
 import { getTenderHeader } from "@/db/queries/tenders";
 import { countryName, countryOrder } from "@/domain/countries";
@@ -14,13 +16,24 @@ type Row = { id: string; label: string; pick: (o: OfferSummary) => ReviewField |
 
 const REMUNERATION_KEYS = ["commission", "fixed_fee_annual", "retainer_monthly"];
 
-function FieldCell({ field, reviewHref }: { field: ReviewField | undefined; reviewHref: string }) {
+function FieldCell({ field, flags, reviewHref }: { field: ReviewField | undefined; flags: FlagView[]; reviewHref: string }) {
   if (!field) return <span className="text-slate-500">Not extracted</span>;
   // Only exceptions get a pill: a verified, confirmed value is the normal case.
   const needsAttention = field.reviewStatus !== "confirmed" || field.verification !== "verified";
+  const fieldFlags = flags.filter((f) => f.sourceFieldId === field.id);
   return (
     <div className="space-y-1.5">
       <p className={field.value === null ? "font-medium text-amber-900" : "font-medium"}>{describeFieldValue(field.fieldKey, field.value)}</p>
+      {fieldFlags.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {fieldFlags.map((f) => (
+            <span key={f.key} className="contents">
+              <FlagBadge flag={f} />
+              <LegalReviewPill review={f.review} />
+            </span>
+          ))}
+        </div>
+      )}
       {needsAttention && (
         <div className="flex flex-wrap gap-1">
           {field.verification !== "verified" && <VerificationPill verification={field.verification} />}
@@ -42,7 +55,19 @@ function FieldCell({ field, reviewHref }: { field: ReviewField | undefined; revi
   );
 }
 
-function Matrix({ caption, rows, offers, tenderId }: { caption: string; rows: Row[]; offers: OfferSummary[]; tenderId: string }) {
+function Matrix({
+  caption,
+  rows,
+  offers,
+  flags,
+  tenderId,
+}: {
+  caption: string;
+  rows: Row[];
+  offers: OfferSummary[];
+  flags: Map<string, FlagView[]>;
+  tenderId: string;
+}) {
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table className="w-full min-w-[720px] table-fixed text-sm">
@@ -67,7 +92,7 @@ function Matrix({ caption, rows, offers, tenderId }: { caption: string; rows: Ro
               </th>
               {offers.map((o) => (
                 <td key={o.offerId} className="px-3 py-3">
-                  <FieldCell field={row.pick(o)} reviewHref={`/tenders/${tenderId}/offers/${o.offerId}`} />
+                  <FieldCell field={row.pick(o)} flags={flags.get(o.offerId) ?? []} reviewHref={`/tenders/${tenderId}/offers/${o.offerId}`} />
                 </td>
               ))}
             </tr>
@@ -83,7 +108,8 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
   const { id } = await params;
   const tender = await getTenderHeader(id);
   if (!tender) notFound();
-  const offers = await getOfferComparison(id);
+  const [offers, reviews] = await Promise.all([getOfferComparison(id), getReviewItems(id)]);
+  const flags = new Map(offers.map((o) => [o.offerId, offerFlags(o, tender, reviews)]));
   const query = await searchParams;
 
   const countries = [...new Set(offers.flatMap((o) => o.countries))].sort((a, b) => countryOrder(a) - countryOrder(b));
@@ -137,6 +163,12 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
               <p className={o.needsReview > 0 ? "text-sm font-medium text-amber-900" : "text-sm font-medium text-emerald-800"}>
                 {o.needsReview > 0 ? `${o.needsReview} of ${o.fields.length} fields need review` : `All ${o.fields.length} fields reviewed`}
               </p>
+              {(flags.get(o.offerId)?.length ?? 0) > 0 && (
+                <Link href={`/tenders/${id}/compliance`} className="text-sm font-medium text-orange-900 underline">
+                  ⚑ {flags.get(o.offerId)?.length} contract {flags.get(o.offerId)?.length === 1 ? "flag" : "flags"}
+                  <span className="sr-only"> for {o.agencyName}</span>
+                </Link>
+              )}
               <Link
                 href={`/tenders/${id}/offers/${o.offerId}`}
                 className="mt-auto inline-block rounded-md bg-slate-900 px-3 py-1.5 text-center text-sm font-medium text-white hover:bg-slate-700"
@@ -153,7 +185,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
         <h2 id="terms-heading" className="text-lg font-semibold">
           Terms for the whole offer
         </h2>
-        <Matrix caption="Terms stated once per offer" rows={groupRows} offers={offers} tenderId={id} />
+        <Matrix caption="Terms stated once per offer" rows={groupRows} offers={offers} flags={flags} tenderId={id} />
       </section>
 
       <section aria-labelledby="country-heading" className="space-y-3">
@@ -184,7 +216,7 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
             .
           </p>
         )}
-        <Matrix caption={`Pricing in ${countryName(country)}`} rows={countryRows} offers={inCountry} tenderId={id} />
+        <Matrix caption={`Pricing in ${countryName(country)}`} rows={countryRows} offers={inCountry} flags={flags} tenderId={id} />
       </section>
     </div>
   );

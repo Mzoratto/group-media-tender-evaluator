@@ -39,4 +39,16 @@ describe("describeFieldValue", () => {
     expect(describeFieldValue("cpm.tv", { amount: "90.00", currency: "CZK" })).toBe("90.00 CZK");
     expect(describeFieldValue("proposed_team", ["Lead in Prague", "Buyer in Warsaw"])).toBe("Lead in Prague; Buyer in Warsaw");
   });
+  it("spells out a fee's volume tiers", () => {
+    expect(
+      describeFieldValue("fixed_fee_annual", {
+        amount: "500000",
+        currency: "PLN",
+        tiers: [
+          { upToMedia: "10000000", amount: "500000" },
+          { upToMedia: null, amount: "650000" },
+        ],
+      }),
+    ).toBe("500,000.00 PLN up to 10,000,000.00 PLN media cost, 650,000.00 PLN above per year (volume tiers)");
+  });
 });

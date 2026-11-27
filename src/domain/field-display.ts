@@ -29,8 +29,13 @@ export function describeFieldValue(key: string, value: unknown): string {
     case "retainer_monthly": {
       const v = parseFieldValue(key, value);
       const unit = key === "retainer_monthly" ? "per month" : "per year";
-      const tiers = v.tiers ? ` (${v.tiers.length} volume tiers)` : "";
-      return `${formatMoney(dec(v.amount), v.currency)} ${unit}${tiers}`;
+      if (!v.tiers) return `${formatMoney(dec(v.amount), v.currency)} ${unit}`;
+      const tiers = v.tiers.map((t) =>
+        t.upToMedia === null
+          ? `${formatMoney(dec(t.amount), v.currency)} above`
+          : `${formatMoney(dec(t.amount), v.currency)} up to ${formatMoney(dec(t.upToMedia), v.currency)} media cost`,
+      );
+      return `${tiers.join(", ")} ${unit} (volume tiers)`;
     }
     case "rebate_pass_back": {
       const v = parseFieldValue(key, value);

@@ -61,7 +61,7 @@ export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]
     .leftJoin(offerFields, and(eq(auditLog.entity, "offer_field"), sql`${offerFields.id}::text = ${auditLog.entityId}`))
     .leftJoin(
       offers,
-      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} end)`,
+      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} when ${auditLog.entity} = 'review_item' then left(${auditLog.entityId}, 36) end)`,
     )
     .leftJoin(agencies, eq(agencies.id, offers.agencyId))
     .where(where)

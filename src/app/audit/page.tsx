@@ -5,6 +5,8 @@ import { CHANNEL_LABELS, type Channel } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { AUDIT_ENTITY_LABELS, AUDIT_FIELD_LABELS } from "@/domain/labels";
 import { FIELD_LABELS } from "@/domain/offer-fields";
+import { FLAG_LABELS } from "@/domain/compliance-copy";
+import type { FlagType } from "@/domain/flags";
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
@@ -24,6 +26,12 @@ function subject(r: AuditRow): string {
     return `${label} · ${r.agencyName ?? "removed offer"} · ${FIELD_LABELS[r.fieldKey] ?? r.fieldKey}${country}`;
   }
   if (r.entity === "offer") return `${label} · ${r.agencyName ?? "removed offer"}`;
+  if (r.entity === "review_item") {
+    // entityId: "<offer id>:<flag | checklist_item>:<flag key or item id>"
+    const [, subjectType, flagType] = r.entityId.split(":");
+    const what = subjectType === "flag" ? (FLAG_LABELS[flagType as FlagType] ?? flagType) : "Checklist item";
+    return `${label} · ${r.agencyName ?? "removed offer"} · ${what}`;
+  }
   return label;
 }
 

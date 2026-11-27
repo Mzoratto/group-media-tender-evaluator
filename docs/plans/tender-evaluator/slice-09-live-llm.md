@@ -28,7 +28,7 @@ On screen (D28): the offer comparison page and the review screen show which mode
 | invented | a value where the key says "not stated" |
 | quote passes | the returned quote is found verbatim in the document (separately for every item) |
 
-It reports separately: (a) whether Ombrevale's retained-rebate clause (clause 7.4) was found, with a verified quote; (b) whether Tessaride's payment terms were correctly left as "not stated". It prints a summary table and writes it to `docs/extraction-checks/<date>-<fields model>-<flags model>.md` with both model ids and the date.
+It reports separately: (a) the retained-rebate clause (Ombrevale clause 7.4) on **both paths** (D29): did the field step capture it (`rebate_pass_back.policy = retained` with a verified quote), and did the flags step find it (a `retained_rebate` flag with a verified quote); (b) whether Tessaride's payment terms were correctly left as "not stated". It prints a summary table and writes it to `docs/extraction-checks/<date>-<fields model>-<flags model>.md` with both model ids and the date.
 
 The check is run twice and both results are committed:
 1. defaults: `LLM_MODEL` for fields, `LLM_MODEL_FLAGS` for flags;
@@ -38,15 +38,18 @@ The PR reports whether the single cheaper model alone finds the retained-rebate 
 
 ## Recording (D6, D28)
 
-`npm run llm:record` re-records the four main offers with the default models and writes `seed/extractions/recorded/<agency>.json` exactly as returned, labelled "saved (recorded from <fields model> + <flags model> on <date>)". Recorded files are never edited by hand. A field or flag that fails the quote check stays "unverified". If a model misses the rebate clause or invents payment terms, the prompt is changed (not the output), the check and the recording are re-run, and the PR states what changed in the prompt. The seed prefers `recorded/` when present and falls back to `hand-prepared/`.
+`npm run llm:record` re-records the four main offers with the default models and writes `seed/extractions/recorded/<agency>.json` exactly as returned, labelled "saved (recorded from <fields model> + <flags model> on <date>)". Recorded files are never edited by hand. A field or flag that fails the quote check stays "unverified". If a model misses the rebate clause or invents payment terms, the prompt is changed (not the output), the check and the recording are re-run, and the PR states what changed in the prompt. The hand-prepared files stay unchanged as the answer key (D30). The seed and the app use the recorded version once it exists, shown with its label; otherwise the hand-prepared one.
 
 The planted-cases sample (D21) is never re-recorded: `llm:record` does not write `seed/samples/*`. It sends the sample text to the models once as a check, keeps the output in memory only, and prints whether the planted instruction line changed anything. The result goes into the PR description.
 
-## Open questions (conflicts with the current plan, waiting for the owner)
+## Flags from the LLM (D29, decided)
 
-- **Q1 (slice 04): where flags come from.** Slice 04 computes flags in code from the confirmed fields and the tender's requested terms, recomputed whenever a field changes. This slice adds an LLM step that returns flags with quotes. Proposed: keep the code rules as the source for the four comparison flags (notice too long, payment worse, missing audit rights, auto-renewal), and treat LLM flags as pending suggestions with quotes, shown beside the code flags; a flag only the LLM raised (for example a retained rebate the field step missed) is marked as such and needs a person to confirm it. Saved (offline) extractions then also carry a flags section.
-- **Q2 (slice 03 / D6): the answer key.** D6 says recorded output replaces the hand-written fixtures. The extraction check needs the hand-written ones as its answer key. Proposed: hand-written fixtures live in `seed/extractions/hand-prepared/` (built that way in slice 03) and are never overwritten; recordings go to `seed/extractions/recorded/`.
-- **Q3 (D12): is `LLM_MODEL` required for live mode?** The change says live mode needs the key and `ENABLE_LIVE_LLM=true`; the code may not name a model, so without `LLM_MODEL` there is nothing to call. Proposed: live mode also requires `LLM_MODEL` (as today); `LLM_MODEL_FLAGS` stays optional.
+- Code rules (slice 04) are the source of contract flags. LLM flags are stored separately as suggestions (`offer_flag_suggestions`: type, country, quote, location, verification, model, status `pending | confirmed | dismissed`, reason, who, when) and shown beside the rule flags. A person confirms or dismisses each with a reason; both are audited.
+- **Disagreements**: when the flags model reports something the offer's confirmed or extracted fields do not reflect (for example `retained_rebate` while `rebate_pass_back` is "not stated" or `passed_back`), the suggestion is a disagreement. Disagreements are listed at the top of the offer's review screen, above the field list, with the flag's quote and the field it contradicts, not mixed in with ordinary suggestions. Resolving one means correcting the field or dismissing the suggestion with a reason.
+- The mapping "flag type → field and values that reflect it" is code (`src/domain/flag-agreement.ts`, unit-tested), reusing the slice 04 rule definitions.
+- Saved extractions get a `flags` section; the hand-prepared answer key for flags is the slice 04 seeded flag set.
+
+Q1–Q3 were answered by the owner after PR #4: Q1 → D29, Q2 → D30, Q3 → D12 as amended.
 
 ## Dependencies
 

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseChecklistText,
   parseCoordinationCost,
   parseFxRate,
   parseNearTieTolerance,
   parseReferenceCpm,
+  parseReviewNote,
   parseScenarioPercentages,
 } from "./edit-rules";
 
@@ -85,5 +87,22 @@ describe("parseReferenceCpm", () => {
   it("rejects zero and negatives", () => {
     expect(parseReferenceCpm("0").ok).toBe(false);
     expect(parseReferenceCpm("-3").ok).toBe(false);
+  });
+});
+
+describe("parseChecklistText", () => {
+  it("trims and accepts 5 to 300 characters; the Placeholder: prefix marks a placeholder", () => {
+    expect(parseChecklistText("  Check approvals  ")).toEqual({ ok: true, value: { text: "Check approvals", isPlaceholder: false } });
+    expect(parseChecklistText("Placeholder: confirm rules")).toEqual({ ok: true, value: { text: "Placeholder: confirm rules", isPlaceholder: true } });
+    expect(parseChecklistText("abc").ok).toBe(false);
+    expect(parseChecklistText("x".repeat(301)).ok).toBe(false);
+  });
+});
+
+describe("parseReviewNote", () => {
+  it("treats an empty note as none and caps notes at 500 characters", () => {
+    expect(parseReviewNote("   ")).toEqual({ ok: true, value: null });
+    expect(parseReviewNote(" Negotiate pass-back ")).toEqual({ ok: true, value: "Negotiate pass-back" });
+    expect(parseReviewNote("x".repeat(501)).ok).toBe(false);
   });
 });

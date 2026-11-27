@@ -63,3 +63,17 @@ export function parseReferenceCpm(input: string): Parsed<string> {
   if (!value || !value.greaterThan(0)) return { ok: false, error: "Enter a CPM greater than 0 with up to 4 decimals." };
   return { ok: true, value: value.toFixed(4) };
 }
+
+/** Checklist item text (slice 04): 5–300 characters; "Placeholder:" at the start marks a placeholder. */
+export function parseChecklistText(input: string): Parsed<{ text: string; isPlaceholder: boolean }> {
+  const text = input.trim();
+  if (text.length < 5 || text.length > 300) return { ok: false, error: "Write 5 to 300 characters." };
+  return { ok: true, value: { text, isPlaceholder: text.startsWith("Placeholder:") } };
+}
+
+/** Optional note on a Legal review status; empty means none. */
+export function parseReviewNote(input: string): Parsed<string | null> {
+  const note = input.trim();
+  if (note.length > 500) return { ok: false, error: "Keep the note under 500 characters." };
+  return { ok: true, value: note === "" ? null : note };
+}
