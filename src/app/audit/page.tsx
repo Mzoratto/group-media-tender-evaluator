@@ -63,19 +63,19 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Who changed which value, the old and new value, and when. Names come from the role switcher in the header.
+      <div className="space-y-2">
+        <h1 className="text-3xl font-black tracking-tight">Audit log</h1>
+        <p className="text-sm text-muted">
+          Who changed which value, the old and new value, and when. Names come from the user menu at the bottom of the sidebar.
         </p>
       </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
+      <form method="get" className="card flex flex-wrap items-end gap-3 p-4 text-sm">
         <div className="w-full space-y-1 sm:w-auto">
-          <label htmlFor="audit-tender" className="block text-xs font-medium text-slate-700">
+          <label htmlFor="audit-tender" className="label-caps block text-muted">
             Tender
           </label>
-          <select id="audit-tender" name="tender" defaultValue={tenderId ?? ""} className="w-full max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 sm:w-auto">
+          <select id="audit-tender" name="tender" defaultValue={tenderId ?? ""} className="field sm:w-auto">
             <option value="">All tenders</option>
             {tenders.map((t) => (
               <option key={t.id} value={t.id}>
@@ -85,10 +85,10 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
           </select>
         </div>
         <div className="space-y-1">
-          <label htmlFor="audit-entity" className="block text-xs font-medium text-slate-700">
+          <label htmlFor="audit-entity" className="label-caps block text-muted">
             What changed
           </label>
-          <select id="audit-entity" name="entity" defaultValue={entity ?? ""} className="rounded-md border border-slate-300 bg-white px-2 py-1">
+          <select id="audit-entity" name="entity" defaultValue={entity ?? ""} className="field sm:w-auto">
             <option value="">Everything</option>
             {Object.entries(AUDIT_ENTITY_LABELS).map(([key, label]) => (
               <option key={key} value={key}>
@@ -97,34 +97,31 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
             ))}
           </select>
         </div>
-        <button type="submit" className="rounded-md border border-slate-300 bg-white px-3 py-1 hover:bg-slate-100">
+        <button type="submit" className="btn btn-primary">
           Filter
         </button>
       </form>
 
       {result.rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
-          No changes recorded yet.
-        </p>
+        <p className="card border-dashed p-6 text-sm text-muted">No changes recorded yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div className="card overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm" aria-label="Recorded changes">
-            <thead className="bg-slate-50 text-left text-slate-600">
+            <thead className="bg-subtle text-left">
               <tr>
-                <th scope="col" className="px-4 py-2 font-medium">When (Prague time)</th>
-                <th scope="col" className="px-4 py-2 font-medium">Who</th>
-                <th scope="col" className="px-4 py-2 font-medium">Tender</th>
-                <th scope="col" className="px-4 py-2 font-medium">What</th>
-                <th scope="col" className="px-4 py-2 font-medium">Old value</th>
-                <th scope="col" className="px-4 py-2 font-medium">New value</th>
+                <th scope="col" className="label-caps px-4 py-3 text-muted">When (Prague time)</th>
+                <th scope="col" className="label-caps px-4 py-3 text-muted">Who</th>
+                <th scope="col" className="label-caps px-4 py-3 text-muted">Tender</th>
+                <th scope="col" className="label-caps px-4 py-3 text-muted">What</th>
+                <th scope="col" className="label-caps px-4 py-3 text-muted">Old value → new value</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 align-top">
+            <tbody className="divide-y divide-line align-top">
               {result.rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="px-4 py-2 whitespace-nowrap tabular-nums">{timeFormat.format(r.at)}</td>
-                  <td className="px-4 py-2">{r.userName}</td>
-                  <td className="px-4 py-2">
+                  <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{timeFormat.format(r.at)}</td>
+                  <td className="px-4 py-3.5 font-bold">{r.userName}</td>
+                  <td className="px-4 py-3.5">
                     {r.tenderId && r.tenderTitle ? (
                       <Link href={`/tenders/${r.tenderId}`} className="underline">
                         {r.tenderTitle}
@@ -133,13 +130,17 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
                       "—"
                     )}
                   </td>
-                  <td className="px-4 py-2">
-                    <span className="block text-xs text-slate-500">{subject(r)}</span>
+                  <td className="px-4 py-3.5">
+                    <span className="block text-xs text-muted">{subject(r)}</span>
                     {AUDIT_FIELD_LABELS[r.field] ?? r.field}
-                    {r.note && <span className="block text-xs text-slate-500">{r.note}</span>}
+                    {r.note && <span className="block text-xs text-muted">{r.note}</span>}
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs">{showValue(r.oldValue)}</td>
-                  <td className="px-4 py-2 font-mono text-xs">{showValue(r.newValue)}</td>
+                  <td className="px-4 py-3.5">
+                    <span className="relative inline-block max-w-md rounded-control bg-carbon px-2.5 py-1.5 font-mono text-xs break-words text-on-carbon-muted">
+                      {showValue(r.oldValue)} <span aria-hidden>→</span>
+                      <span className="sr-only">changed to</span> <span className="font-bold text-accent">{showValue(r.newValue)}</span>
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -150,15 +151,15 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
       {result.pages > 1 && (
         <nav aria-label="Pages" className="flex items-center gap-3 text-sm">
           {result.page > 1 && (
-            <Link href={pageHref(result.page - 1)} className="underline">
+            <Link href={pageHref(result.page - 1)} className="btn btn-secondary">
               Newer
             </Link>
           )}
-          <span className="text-slate-600">
+          <span className="text-muted">
             Page {result.page} of {result.pages} · {result.total} changes
           </span>
           {result.page < result.pages && (
-            <Link href={pageHref(result.page + 1)} className="underline">
+            <Link href={pageHref(result.page + 1)} className="btn btn-secondary">
               Older
             </Link>
           )}

@@ -2,13 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { offerFieldId, offerId } from "../../seed/data/offers";
 import { MAIN_TENDER_ID } from "../../seed/data/tender";
 import { onTestDatabase, resetTestDatabase } from "../support/test-db";
+import { chooseUser } from "./act-as";
 
 // Slice 07b, D40–D43: the country view. Starts from the seeded state.
 test.beforeAll(resetTestDatabase);
 
 const base = `/tenders/${MAIN_TENDER_ID}`;
-const OTHER_COUNTRIES = ["Czech Republic", "Slovakia", "Romania", "Croatia", "Montenegro", "Lithuania"];
-const OTHER_LOCAL_CURRENCIES = ["CZK", "RON"]; // SK, HR, ME and LT use EUR, which a Polish view shows beside PLN.
+const COUNTRY_NAMES = ["Czech Republic", "Slovakia", "Poland", "Romania", "Croatia", "Montenegro", "Lithuania"];
+// SK, HR, ME and LT use EUR, which every view shows beside the local currency; these three are country-specific.
+const LOCAL_CURRENCIES = ["CZK", "PLN", "RON"];
 /** Tender tabs and the path each opens, so a click is checked to have landed (not just that `country` is still there). */
 const TABS: [string, string][] = [
   ["Offers", "/offers"],
@@ -23,18 +25,18 @@ const TABS: [string, string][] = [
 const switcher = (page: Page) => page.getByRole("navigation", { name: "Country view" });
 const active = (page: Page) => switcher(page).locator('[aria-current="true"]');
 
-/** The main content without group-level blocks (D41) and without the switch, which lists every country. */
+/** The main content without the unfiltered, labelled blocks (D41, D45: group level, whole offer, whole tender) and without the switch. */
 async function filteredText(page: Page): Promise<string> {
   return page.evaluate(() => {
     const main = document.querySelector("main")?.cloneNode(true) as HTMLElement;
-    main.querySelectorAll('[data-scope="group"], nav[aria-label="Country view"]').forEach((el) => el.remove());
+    main.querySelectorAll("[data-scope], nav[aria-label=\"Country view\"]").forEach((el) => el.remove());
     return main.innerText;
   });
 }
 
 /** Switch user; the switch returns to the same page without `?country=` (D42). */
 async function actAs(page: Page, label: string): Promise<void> {
-  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.getByLabel("Acting as").selectOption({ label })]);
+  await chooseUser(page, label);
   await page.waitForURL((url) => !url.searchParams.has("country"));
   await page.reload();
 }
@@ -78,28 +80,72 @@ async function settled(page: Page): Promise<void> {
   await expect(page.getByText(/waking it can take a few seconds/)).toHaveCount(0, { timeout: 15_000 });
 }
 
-test("in the Polish view no tab shows another country's figures outside group-level blocks", async ({ page }) => {
-  test.setTimeout(90_000);
-  const pages = ["", "/offers", "/costs", "/scenarios", "/scoring", "/compliance", "/memo", `/offers/${offerId("ombrevale")}`];
-  // Control: the same check finds other countries in the all-countries view, so it can fail.
-  await page.goto(`${base}/costs?country=all`);
-  await settled(page);
-  expect(await filteredText(page)).toContain("Czech Republic");
-  for (const path of pages) {
-    await page.goto(`${base}${path}?country=PL`);
-    await expect(active(page)).toHaveAccessibleName("Poland");
+for (const view of [
+  { code: "PL", name: "Poland", currency: "PLN", offer: "ombrevale" },
+  { code: "RO", name: "Romania", currency: "RON", offer: "oltenvia" },
+]) {
+  test(`in the ${view.name} view no tab shows another country's figures outside labelled blocks`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const others = [...COUNTRY_NAMES.filter((n) => n !== view.name), ...LOCAL_CURRENCIES.filter((c) => c !== view.currency)];
+    const pages = ["", "/offers", "/costs", "/scenarios", "/scoring", "/compliance", "/memo", `/offers/${offerId(view.offer)}`];
+    // Control: the same check finds other countries in the all-countries view, so it can fail.
+    await page.goto(`${base}/costs?country=all`);
     await settled(page);
-    const text = await filteredText(page);
-    // The memo is group level as a whole; every other page shows Poland itself.
-    if (path !== "/memo") expect(text, `${path || "/"} shows nothing of Poland`).toMatch(/Poland|PLN/);
-    for (const other of [...OTHER_COUNTRIES, ...OTHER_LOCAL_CURRENCIES]) {
-      expect(text, `${path || "/"} shows ${other}`).not.toContain(other);
+    expect(await filteredText(page)).toContain("Czech Republic");
+    for (const path of pages) {
+      await page.goto(`${base}${path}?country=${view.code}`);
+      await expect(active(page)).toHaveAccessibleName(view.name);
+      await settled(page);
+      const text = await filteredText(page);
+      // The memo is group level as a whole; every other page shows the country itself.
+      if (path !== "/memo") expect(text, `${path || "/"} shows nothing of ${view.name}`).toMatch(new RegExp(`${view.name}|${view.currency}`));
+      for (const other of others) expect(text, `${path || "/"} shows ${other}`).not.toContain(other);
+      // Whatever is not filtered says what it belongs to.
+      for (const [scope, label] of [
+        ["group", "Group level"],
+        ["offer", "Whole offer"],
+        ["tender", "Whole tender"],
+      ]) {
+        if ((await page.locator(`[data-scope="${scope}"]`).count()) > 0) await expect(page.getByText(label).first()).toBeVisible();
+      }
     }
-    // Whatever is group level says so.
-    if ((await page.locator('[data-scope="group"]').count()) > 0) {
-      await expect(page.getByText(/Group level/).first()).toBeVisible();
-    }
+  });
+}
+
+test("the first screen shows the four offers comparable at a glance, without a click", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${base}?country=all`);
+  await settled(page);
+  const cards = page.getByRole("region", { name: "Offers received" }).getByRole("article");
+  await expect(cards).toHaveCount(4);
+  for (const [agency, pricing] of [
+    ["Ombrevale Media Network", "Commission 4.50% first tier (marginal bands) in all 7 countries"],
+    ["Tessaride Collective", "Retainer, set per country in local currency (7 countries)"],
+    ["Wrzosmark Media", "Fixed fee 600,000.00 PLN a year"],
+    ["Oltenvia Media", "Fixed fee 480,000.00 RON a year"],
+  ]) {
+    const card = cards.filter({ has: page.getByRole("heading", { name: agency }) });
+    await expect(card).toContainText(pricing);
+    await expect(card.getByText(pricing)).toBeInViewport();
   }
+
+  // The offers tab: collapsed countries still show one line per offer; expand and collapse all.
+  await page.goto(`${base}/offers?country=all`);
+  await settled(page);
+  const czech = page.locator("details").filter({ has: page.locator("summary", { hasText: "Pricing in Czech Republic" }) });
+  await expect(czech).not.toHaveAttribute("open");
+  const czechOffers = czech.getByRole("list", { name: "Offers in Czech Republic" });
+  // Open fields and flags here include the offer's whole-offer ones, which apply in every country it covers.
+  await expect(czechOffers).toContainText("Ombrevale Media Network · Commission 4.50% first tier (marginal bands) · 2 open fields · 2 flags");
+  await expect(czechOffers).toContainText("Tessaride Collective · Retainer 230,000.00 CZK a month · 3 open fields · 2 flags");
+  const sections = page.locator("#pricing-by-country > details");
+  // The buttons work once the page is interactive; retry the click until it takes effect.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Expand all" }).click();
+    for (const section of await sections.all()) await expect(section).toHaveAttribute("open", "", { timeout: 500 });
+  }).toPass();
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  for (const section of await sections.all()) await expect(section).not.toHaveAttribute("open");
 });
 
 test("totals in the Polish view equal Poland's row in the all-countries view", async ({ page }) => {
@@ -145,7 +191,7 @@ test("a local user opens tenders in their country; switching user drops the choi
   await actAs(page, "Zofia Brzezińska · Marketing Manager Poland");
   await expect(page).not.toHaveURL(/country=/);
   await expect(active(page)).toHaveAccessibleName("Poland");
-  await expect(page.getByRole("link", { name: "Home country: PL" })).toBeVisible();
+  await expect(page.locator("#sidebar")).toContainText("Home country: Poland");
 
   await page.goto(`${base}/costs?country=all`);
   await expect(active(page)).toHaveAccessibleName("All countries");

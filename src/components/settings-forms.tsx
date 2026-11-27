@@ -6,10 +6,8 @@ import { IDLE, type FormState } from "@/lib/form-state";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-const inputClass =
-  "w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm tabular-nums aria-[invalid=true]:border-red-600";
-const buttonClass =
-  "rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60";
+const inputClass = "field tabular-nums";
+const buttonClass = "btn btn-primary";
 
 function Field({
   id,
@@ -30,7 +28,7 @@ function Field({
 }) {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-xs font-medium text-slate-700">
+      <label htmlFor={id} className="block text-xs font-medium text-ink">
         {label}
       </label>
       <input
@@ -44,7 +42,7 @@ function Field({
         className={inputClass}
       />
       {error && (
-        <p id={`${id}-error`} className="text-xs text-red-700">
+        <p id={`${id}-error`} className="text-xs text-danger">
           {error}
         </p>
       )}
@@ -54,7 +52,7 @@ function Field({
 
 function Status({ state, auditHref }: { state: FormState; auditHref: string }) {
   return (
-    <p role="status" aria-live="polite" className="min-h-4 text-xs text-slate-600">
+    <p role="status" aria-live="polite" className="min-h-4 text-xs text-muted">
       {state.status === "saved" && (
         <>
           {state.message}{" "}
@@ -64,7 +62,7 @@ function Status({ state, auditHref }: { state: FormState; auditHref: string }) {
         </>
       )}
       {state.status === "unchanged" && state.message}
-      {state.status === "error" && state.message && <span className="text-red-700">{state.message}</span>}
+      {state.status === "error" && state.message && <span className="text-danger">{state.message}</span>}
     </p>
   );
 }
@@ -159,7 +157,7 @@ export function NearTieToleranceForm({ action, value, auditHref }: { action: Act
         error={state.errors?.tolerance}
         inputMode="decimal"
       />
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         Below this difference, two options are shown as effectively equal. The difference is a % of the cheapest single network for award
         options, and of the cheapest offer in a country for per-country gaps.
       </p>
@@ -183,7 +181,7 @@ export function ScoreToleranceForm({ action, value, auditHref }: { action: Actio
         error={state.errors?.tolerance}
         inputMode="decimal"
       />
-      <p className="text-xs text-slate-500">Below this difference, options are shown as effectively equal on score.</p>
+      <p className="text-xs text-muted">Below this difference, options are shown as effectively equal on score.</p>
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Saving…" : "Save score tolerance"}
       </button>
@@ -220,7 +218,7 @@ export function CpmOverrideForm({
             name="intent"
             value="clear"
             disabled={pending}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
+            className="btn btn-secondary"
           >
             Use benchmark median
           </button>

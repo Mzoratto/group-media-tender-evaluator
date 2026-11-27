@@ -1,5 +1,5 @@
 // Public surface of the pure maths module: no database, no LLM, no Next.js.
-export { compareToMedian, latestYearSample, median, type MedianComparison, type YearSample } from "./benchmark";
+export { compareToMedian, latestYearSample, median, quartiles, type MedianComparison, type Quartiles, type YearSample } from "./benchmark";
 export {
   CHANNEL_LABELS,
   commissionAmount,

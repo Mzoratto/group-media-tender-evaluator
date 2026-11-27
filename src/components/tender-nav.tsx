@@ -20,7 +20,7 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
     { href: `${base}/memo`, label: "Memo" },
   ];
   return (
-    <nav aria-label="Tender" className="flex gap-1 overflow-x-auto border-b border-slate-200 print:hidden">
+    <nav aria-label="Tender" className="card flex gap-1 overflow-x-auto p-1 print:hidden">
       {items.map((item) => {
         const active = item.href === base ? pathname === base : pathname.startsWith(item.href);
         return (
@@ -28,8 +28,8 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
             key={item.href}
             href={withCountry(item.href, country)}
             aria-current={active ? "page" : undefined}
-            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${
-              active ? "border-slate-900 text-slate-900" : "border-transparent text-slate-600 hover:text-slate-900"
+            className={`shrink-0 whitespace-nowrap rounded-control px-3 py-2 text-xs font-bold ${
+              active ? "bg-carbon text-on-carbon" : "text-muted hover:bg-subtle hover:text-ink"
             }`}
           >
             {item.label}

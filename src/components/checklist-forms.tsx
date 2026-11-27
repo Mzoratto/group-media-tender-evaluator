@@ -5,15 +5,14 @@ import { IDLE, type FormState } from "@/lib/form-state";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-const input = "w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm aria-[invalid=true]:border-red-600 disabled:bg-slate-50";
-const button =
-  "rounded-md px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2";
+const input = "field disabled:bg-subtle";
+const button = "btn focus-visible:outline-2 focus-visible:outline-offset-2";
 
 function Status({ state }: { state: FormState }) {
   return (
     <p role="status" aria-live="polite" className="text-xs">
-      {state.status === "error" && <span className="text-red-700">{state.errors?.text ?? state.message}</span>}
-      {(state.status === "saved" || state.status === "unchanged") && <span className="text-slate-600">{state.message}</span>}
+      {state.status === "error" && <span className="text-danger">{state.errors?.text ?? state.message}</span>}
+      {(state.status === "saved" || state.status === "unchanged") && <span className="text-muted">{state.message}</span>}
     </p>
   );
 }
@@ -23,7 +22,7 @@ export function AddChecklistItemForm({ action, enabled, topicLabel }: { action: 
   const id = useId();
   return (
     <form action={formAction} className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium text-slate-700">
+      <label htmlFor={id} className="label-caps block text-muted">
         Add an item to {topicLabel}
       </label>
       <textarea
@@ -35,7 +34,7 @@ export function AddChecklistItemForm({ action, enabled, topicLabel }: { action: 
         aria-invalid={state.errors?.text ? true : undefined}
         className={input}
       />
-      <button type="submit" disabled={!enabled || pending} className={`${button} bg-slate-900 text-white hover:bg-slate-700`}>
+      <button type="submit" disabled={!enabled || pending} className={`${button} btn-primary`}>
         Add item
       </button>
       <Status state={state} />
@@ -62,12 +61,12 @@ export function ChecklistItemControls({
   const id = useId();
   return (
     <div className="space-y-1.5">
-      <p className={`text-sm ${archived ? "text-slate-500 line-through" : ""}`}>{text}</p>
+      <p className={`text-sm ${archived ? "text-muted line-through" : ""}`}>{text}</p>
       {enabled && (
         <div className="flex flex-wrap items-start gap-3">
           {!archived && (
             <details className="min-w-0 flex-1" open={state.status === "error"}>
-              <summary className="cursor-pointer text-xs font-medium text-slate-700 underline">Edit</summary>
+              <summary className="cursor-pointer text-xs font-bold text-ink underline">Edit</summary>
               <form action={formAction} className="mt-1.5 space-y-1.5">
                 <label htmlFor={id} className="sr-only">
                   Checklist item text
@@ -80,14 +79,14 @@ export function ChecklistItemControls({
                   aria-invalid={state.errors?.text ? true : undefined}
                   className={input}
                 />
-                <button type="submit" disabled={pending} className={`${button} bg-white text-slate-900 ring-1 ring-slate-300 hover:bg-slate-50`}>
+                <button type="submit" disabled={pending} className={`${button} btn-secondary`}>
                   Save
                 </button>
               </form>
             </details>
           )}
           <form action={archiveFormAction}>
-            <button type="submit" disabled={archiving} className="text-xs font-medium text-slate-700 underline disabled:opacity-60">
+            <button type="submit" disabled={archiving} className="text-xs font-bold text-ink underline disabled:opacity-60">
               {archived ? "Restore" : "Archive"}
             </button>
           </form>

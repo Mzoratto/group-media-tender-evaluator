@@ -27,10 +27,10 @@ export function NetworkBadge({
     const other = offerId === comparison.bestId ? comparison.nextId : comparison.bestId;
     return (
       <div className="mt-1 space-y-0.5">
-        <div className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">
+        <div className="pill pill-sentence pill-ask">
           {effectivelyEqualText(comparison.diffPct, BASE_NETWORK)}
         </div>
-        <div className="text-xs text-slate-600">
+        <div className="text-xs text-muted">
           with {labelOf(other)}: {formatMoney(comparison.diffEur, "EUR")} difference
         </div>
       </div>
@@ -39,10 +39,10 @@ export function NetworkBadge({
   if (offerId !== comparison.bestId) return null;
   return (
     <div className="mt-1 space-y-0.5">
-      <div className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
+      <div className="pill pill-ok">
         Cheapest group-wide network
       </div>
-      <div className="text-xs text-slate-600">
+      <div className="text-xs text-muted">
         {labelOf(comparison.nextId)} is {gapText(comparison.diffEur, comparison.diffPct)} above {BASE_NETWORK}
       </div>
     </div>
@@ -63,13 +63,13 @@ export function MixVsNetwork({
   const pct = saving.savingPct.abs();
   if (saving.savingEur.isZero() || pct.lessThan(tolerancePct)) {
     return (
-      <div className="mt-1 text-xs font-medium text-slate-800">
+      <div className="mt-1 text-xs font-medium text-ink">
         {effectivelyEqualText(pct, BASE_NETWORK)} ({againstLabel}): {formatMoney(saving.savingEur.abs(), "EUR")} difference
       </div>
     );
   }
   return (
-    <div className={`mt-1 text-xs font-medium ${saving.savingEur.isNegative() ? "text-amber-800" : "text-emerald-800"}`}>
+    <div className={`mt-1 text-xs font-medium ${saving.savingEur.isNegative() ? "text-warn-fg" : "text-ok-fg"}`}>
       {gapText(saving.savingEur.abs(), pct)} {saving.savingEur.isNegative() ? "above" : "below"} {BASE_NETWORK} ({againstLabel})
     </div>
   );
@@ -95,7 +95,7 @@ export function RunnerUpNote({
   if (!gap || gap.kind === "only") return null;
   if (gap.kind === "near_tie") {
     return (
-      <span className="block font-medium text-slate-800">
+      <span className="block font-medium text-ink">
         {effectivelyEqualText(gap.diffPct, BASE_COUNTRY)} with {runnerUp.agencyName}
       </span>
     );
@@ -131,16 +131,16 @@ export function ScoreBadge({
     const others = comparison.withinTolerance.filter((x) => x !== id).map(labelOf);
     return (
       <div className="mt-1 space-y-0.5">
-        <div className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">{effectivelyEqualOnScoreText(diff)}</div>
-        <div className="text-xs text-slate-600">with {others.join(" and ")}</div>
+        <div className="pill pill-sentence pill-ask">{effectivelyEqualOnScoreText(diff)}</div>
+        <div className="text-xs text-muted">with {others.join(" and ")}</div>
       </div>
     );
   }
   if (id !== comparison.bestId) return null;
   return (
     <div className="mt-1 space-y-0.5">
-      <div className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">Highest score</div>
-      <div className="text-xs text-slate-600">
+      <div className="pill pill-ok">Highest score</div>
+      <div className="text-xs text-muted">
         {formatScore(comparison.diffPoints)} points above {labelOf(comparison.nextId)}
       </div>
     </div>

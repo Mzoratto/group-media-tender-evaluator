@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { MixVsNetwork, NetworkBadge, networkComparison } from "@/components/award-badges";
 import { CostCell } from "@/components/cost-cell";
-import { CountryNote, GroupLevel } from "@/components/group-level";
+import { CountryNote, ScopeBlock } from "@/components/scope";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CpmOverrideForm, FxRateForm } from "@/components/settings-forms";
 import { getCostInputs } from "@/db/queries/tenders";
@@ -15,7 +15,9 @@ import {
   formatMoney,
   formatPct,
   formatRate,
+  fxFor,
   referencePlan,
+  toEur,
 } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { COST_NOTE_LABELS } from "@/domain/labels";
@@ -24,11 +26,11 @@ import { getCountryView } from "@/lib/tender-country-view";
 import { updateFxRate, updateReferenceCpm } from "./actions";
 
 const CHANNEL_COLOURS = {
-  tv: "bg-indigo-500",
-  online_video: "bg-sky-500",
-  display: "bg-amber-500",
-  paid_social: "bg-emerald-500",
-  ooh: "bg-rose-500",
+  tv: "bg-carbon",
+  online_video: "bg-accent",
+  display: "bg-ok-fg",
+  paid_social: "bg-warn-fg",
+  ooh: "bg-on-carbon-muted",
 } as const;
 
 export default async function CostsPage({ params, searchParams }: PageProps<"/tenders/[id]/costs">) {
@@ -41,7 +43,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
   const resolved = resolveScenario(query.scenario, tender);
   const auditHref = `/audit?tender=${tender.id}`;
   const inView = view.country;
-  // Country view (D41): one country's row and plan; totals across countries stay, labelled "Group level".
+  // Country view (D41, D45): one country's row and plan; group totals stay ("Group level"), FX settings are the tender's ("Whole tender").
   const countries = inView ? [inView] : inputs.countries;
 
   const offersForScenario = scenarioOffers(inputs, resolved.factor);
@@ -66,26 +68,61 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
     <div className="space-y-8">
       <CountryNote note={view.note} />
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Cost normalisation</h2>
-        <p className="max-w-3xl text-sm text-slate-600">
+        <h2 className="text-lg font-black tracking-tight">Cost normalisation</h2>
+        <p className="max-w-3xl text-sm text-muted">
           Every agency is priced on the same reference media plan per country: impressions = budget × channel split /
           reference CPM × 1000, then media cost = impressions × the agency&apos;s quoted CPM / 1000. Total = media cost +
           remuneration − rebates contractually passed back. Retained or undisclosed rebates are never subtracted. A
           missing CPM or fee makes the country incomplete; nothing is filled in.
         </p>
         <ScenarioSwitch basePath={`/tenders/${tender.id}/costs`} resolved={resolved} countryParam={view.param} />
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted">
           Scenarios scale the reference impressions. Fixed fees and retainers stay constant unless the offer states tiers.
         </p>
       </div>
 
-      <GroupLevel active={inView !== null}>
+      <section aria-labelledby="scope-heading" className="space-y-3">
+        <h2 id="scope-heading" className="text-lg font-black tracking-tight">
+          Countries in scope
+        </h2>
+        <div className="card overflow-x-auto">
+          <table className="w-full text-sm" aria-label="Annual net media budget by country">
+            <thead className="bg-subtle text-left text-muted">
+              <tr>
+                <th scope="col" className="label-caps px-4 py-3.5">Country</th>
+                <th scope="col" className="label-caps px-4 py-3.5 text-right">Budget (local currency)</th>
+                <th scope="col" className="label-caps px-4 py-3.5 text-right">Budget (EUR)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {countries.map((code) => {
+                const plan = inputs.plans[code];
+                const eur = toEur(plan.budget, fxFor(inputs.fx, plan.currency));
+                return (
+                  <tr key={code}>
+                    <th scope="row" className="px-4 py-3.5 text-left font-medium">
+                      {countryName(code)}
+                    </th>
+                    <td className="px-4 py-3.5 text-right tabular-nums">{formatMoney(plan.budget, plan.currency)}</td>
+                    <td className="px-4 py-3.5 text-right tabular-nums">
+                      <div>{formatMoney(eur.eur, "EUR")}</div>
+                      <div className="text-xs text-muted">{eur.formula}</div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <ScopeBlock scope="group" active={inView !== null}>
       <section aria-labelledby="group-totals-heading" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id="group-totals-heading" className="text-base font-semibold">
+          <h3 id="group-totals-heading" className="text-base font-extrabold">
             Group totals
           </h3>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-muted">
             {resolved.name} · annual cost of each offer across the countries it covers, in EUR · near-tie tolerance{" "}
             {formatPct(tender.nearTieTolerancePct, 2)}
           </p>
@@ -97,19 +134,19 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
             return (
               <li
                 key={offer.offerId}
-                className={`rounded-lg border bg-white p-4 ${cheapest ? "border-emerald-500 ring-1 ring-emerald-500" : "border-slate-200"}`}
+                className={`rounded-card border bg-card p-4 ${cheapest ? "border-ok-fg ring-1 ring-ok-fg" : "border-line"}`}
               >
                 <div className="text-sm font-medium">{offer.agencyName}</div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-muted">
                   {allCountries
                     ? `All ${inputs.countries.length} countries`
                     : `${offer.input.countries.map(countryName).join(", ")} only`}
                 </div>
-                <div className="mt-2 text-lg font-semibold tabular-nums">
+                <div className="mt-2 text-lg font-extrabold tabular-nums">
                   {c.group.totalEur ? (
                     formatMoney(c.group.totalEur, "EUR")
                   ) : (
-                    <span className="text-amber-800">
+                    <span className="text-warn-fg">
                       Incomplete ({c.group.completeCount}/{c.group.countryCount} countries)
                     </span>
                   )}
@@ -119,44 +156,42 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
             );
           })}
           {bestMix && (
-            <li className="rounded-lg border border-indigo-500 bg-white p-4 ring-1 ring-indigo-500">
+            <li className="rounded-card border border-ask-fg bg-card p-4 ring-1 ring-ask-fg">
               <div className="text-sm font-medium">{bestMix.label}</div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted">
                 {bestMix.perCountry.map((c) => `${c.countryCode} ${c.agencyName?.split(" ")[0] ?? "none"}`).join(" · ")}
               </div>
-              <div className="mt-2 text-lg font-semibold tabular-nums">
-                {bestMix.totalEur ? formatMoney(bestMix.totalEur, "EUR") : <span className="text-amber-800">Incomplete</span>}
+              <div className="mt-2 text-lg font-extrabold tabular-nums">
+                {bestMix.totalEur ? formatMoney(bestMix.totalEur, "EUR") : <span className="text-warn-fg">Incomplete</span>}
               </div>
               <MixVsNetwork saving={saving} againstLabel={savingAgainst?.label} tolerancePct={tender.nearTieTolerancePct} />
             </li>
           )}
         </ul>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted">
           Local agencies cover one country, so compare them country by country in the table below.
         </p>
       </section>
-      </GroupLevel>
+      </ScopeBlock>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="card overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm" aria-label="Annual cost by country">
-          <thead className="bg-slate-50 text-left align-bottom text-slate-600">
+          <thead className="bg-subtle text-left align-bottom text-muted">
             <tr>
-              <th scope="col" className="sticky left-0 bg-slate-50 px-4 py-2 font-medium">
+              <th scope="col" className="label-caps sticky left-0 bg-subtle px-4 py-3.5">
                 Country · budget (local currency)
               </th>
               {shownCosts.map(({ offer: o, notes }) => (
-                <th key={o.offerId} scope="col" className="px-4 py-2 font-medium">
-                  <span className="block text-slate-900">{o.agencyName}</span>
-                  <span className="block text-xs">Total (EUR)</span>
+                <th key={o.offerId} scope="col" className="label-caps px-4 py-3.5">
+                  <span className="block text-sm normal-case tracking-normal text-ink">{o.agencyName}</span>
+                  <span className="block">Total (EUR)</span>
                   {[...notes.entries()].map(([kind, count]) => {
                     const meta = COST_NOTE_LABELS[kind];
                     const share = count < o.input.countries.length ? ` (${count} of ${o.input.countries.length} countries)` : "";
                     return (
                       <span
                         key={kind}
-                        className={`mt-1 block w-fit rounded-full px-2 py-0.5 text-xs font-medium ${
-                          meta?.flag ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"
-                        }`}
+                        className={`pill mt-1 flex w-fit ${meta?.flag ? "pill-warn" : "pill-ask"}`}
                       >
                         {meta?.label ?? kind}
                         {meta?.flag ? " (flagged)" : ""}
@@ -168,19 +203,19 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 align-top">
+          <tbody className="divide-y divide-line align-top">
             {countries.map((code) => {
               const plan = inputs.plans[code];
               return (
                 <tr key={code}>
-                  <th scope="row" className="sticky left-0 bg-white px-4 py-3 text-left font-medium">
+                  <th scope="row" className="sticky left-0 bg-card px-4 py-3.5 text-left font-medium">
                     {countryName(code)}
-                    <span className="block text-xs font-normal text-slate-500 tabular-nums">
+                    <span className="block text-xs font-normal text-muted tabular-nums">
                       {formatMoney(plan.budget, plan.currency)}
                     </span>
                   </th>
                   {shownCosts.map(({ offer, costs: c }) => (
-                    <td key={offer.offerId} className="px-4 py-3">
+                    <td key={offer.offerId} className="px-4 py-3.5">
                       <CostCell cost={c.byCountry[code]} />
                     </td>
                   ))}
@@ -188,40 +223,40 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
               );
             })}
           </tbody>
-          <tfoot className="border-t-2 border-slate-200 bg-slate-50 align-top" data-scope={inView ? "group" : undefined}>
+          <tfoot className="border-t-2 border-line bg-subtle align-top" data-scope={inView ? "group" : undefined}>
             <tr>
-              <th scope="row" className="sticky left-0 bg-slate-50 px-4 py-3 text-left font-semibold">
+              <th scope="row" className="sticky left-0 bg-subtle px-4 py-3.5 text-left font-extrabold">
                 Group total (EUR)
-                {inView && <span className="block text-xs font-normal uppercase tracking-wide text-slate-500">Group level · all its countries</span>}
+                {inView && <span className="label-caps block text-muted">Group level · all its countries</span>}
               </th>
               {shownCosts.map(({ offer, costs: c }) => (
-                <td key={offer.offerId} className="px-4 py-3">
+                <td key={offer.offerId} className="px-4 py-3.5">
                   {c.group.totalEur ? (
-                    <div className="font-semibold tabular-nums">
+                    <div className="font-extrabold tabular-nums">
                       {formatMoney(c.group.totalEur, "EUR")}
                       {c.group.countryCount < inputs.countries.length && (
-                        <span className="block text-xs font-normal text-slate-500">
+                        <span className="block text-xs font-normal text-muted">
                           {c.group.countryCount} of {inputs.countries.length} countries
                         </span>
                       )}
                     </div>
                   ) : (
                     <div>
-                      <div className="font-semibold text-amber-800">
+                      <div className="font-extrabold text-warn-fg">
                         Incomplete ({c.group.completeCount}/{c.group.countryCount} countries)
                       </div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-muted">
                         Partial sum of complete countries: {formatMoney(c.group.partialEur, "EUR")}
                       </div>
                     </div>
                   )}
                   {c.group.groupLines.map((line) => (
-                    <div key={line.key} className="text-xs text-slate-500">
+                    <div key={line.key} className="text-xs text-muted">
                       incl. {line.label}: {formatMoney(line.amount, "EUR")} ({line.formula})
                     </div>
                   ))}
                   {c.excludedFromMix && (
-                    <div className="text-xs text-amber-800">Fee quoted at group level only: excluded from the per-country mix.</div>
+                    <div className="text-xs text-warn-fg">Fee quoted at group level only: excluded from the per-country mix.</div>
                   )}
                 </td>
               ))}
@@ -230,19 +265,19 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
         </table>
       </div>
 
-      <GroupLevel active={inView !== null}>
+      <ScopeBlock scope="tender" active={inView !== null}>
       <section aria-labelledby="fx-heading" className="space-y-3">
-        <h2 id="fx-heading" className="text-lg font-semibold">
+        <h2 id="fx-heading" className="text-lg font-black tracking-tight">
           Exchange rates for this tender
         </h2>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           Entered by the buyer. EUR amount = local amount / rate. Changes are saved under the name in the header and
           recorded in the audit log.
         </p>
-        <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
+        <div className="card space-y-4 p-4">
           {inputs.fxRows.map((r) =>
             r.currency === "EUR" ? (
-              <p key={r.currency} className="text-sm text-slate-600">
+              <p key={r.currency} className="text-sm text-muted">
                 EUR: rate {formatRate(r.ratePerEur)} (the reporting currency, not editable).
               </p>
             ) : (
@@ -259,18 +294,18 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
           )}
         </div>
       </section>
-      </GroupLevel>
+      </ScopeBlock>
 
       <section aria-labelledby="plan-heading" className="space-y-3">
-        <h2 id="plan-heading" className="text-lg font-semibold">
+        <h2 id="plan-heading" className="text-lg font-black tracking-tight">
           Reference media plan ({resolved.labels[resolved.scenario].toLowerCase()})
         </h2>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           Reference CPM = the latest-year group benchmark median for the country and channel, taken when the tender was
           created. The buyer can override a value; overrides are recorded in the audit log.
         </p>
-        <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Channel colours">
+        <div className="card space-y-2 p-4">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Channel colours">
             {CHANNELS.map((ch) => (
               <li key={ch} className="inline-flex items-center gap-1.5">
                 <span aria-hidden className={`size-2.5 rounded-full ${CHANNEL_COLOURS[ch]}`} />
@@ -303,32 +338,32 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
             const plan = inputs.plans[code];
             const rows = referencePlan(plan, resolved.factor);
             return (
-              <details key={code} open={i === 0} className="rounded-lg border border-slate-200 bg-white">
-                <summary className="cursor-pointer px-4 py-2 font-medium">
+              <details key={code} open={i === 0} className="card">
+                <summary className="cursor-pointer px-4 py-3 font-medium">
                   {countryName(code)} · {formatMoney(plan.budget, plan.currency)} budget
                 </summary>
-                <div className="overflow-x-auto border-t border-slate-100">
+                <div className="overflow-x-auto border-t border-line">
                   <table className="w-full min-w-[720px] text-sm" aria-label={`Reference plan ${countryName(code)}`}>
-                    <thead className="text-left text-slate-600">
+                    <thead className="bg-subtle text-left text-muted">
                       <tr>
-                        <th scope="col" className="px-4 py-2 font-medium">Channel</th>
-                        <th scope="col" className="px-4 py-2 text-right font-medium">Split</th>
-                        <th scope="col" className="px-4 py-2 text-right font-medium">Budget share ({plan.currency})</th>
-                        <th scope="col" className="px-4 py-2 text-right font-medium">Reference CPM ({plan.currency})</th>
-                        <th scope="col" className="px-4 py-2 text-right font-medium">Reference impressions</th>
+                        <th scope="col" className="label-caps px-4 py-3.5">Channel</th>
+                        <th scope="col" className="label-caps px-4 py-3.5 text-right">Split</th>
+                        <th scope="col" className="label-caps px-4 py-3.5 text-right">Budget share ({plan.currency})</th>
+                        <th scope="col" className="label-caps px-4 py-3.5 text-right">Reference CPM ({plan.currency})</th>
+                        <th scope="col" className="label-caps px-4 py-3.5 text-right">Reference impressions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-line">
                       {rows.map((row) => {
                         const meta = inputs.refMeta[code][row.channel];
                         return (
                           <tr key={row.channel}>
-                            <th scope="row" className="px-4 py-2 text-left font-normal">{CHANNEL_LABELS[row.channel]}</th>
-                            <td className="px-4 py-2 text-right tabular-nums">{formatPct(row.splitPct)}</td>
-                            <td className="px-4 py-2 text-right tabular-nums">{formatMoney(row.budgetShare, plan.currency)}</td>
-                            <td className="px-4 py-2 text-right tabular-nums">
+                            <th scope="row" className="px-4 py-3.5 text-left font-normal">{CHANNEL_LABELS[row.channel]}</th>
+                            <td className="px-4 py-3.5 text-right tabular-nums">{formatPct(row.splitPct)}</td>
+                            <td className="px-4 py-3.5 text-right tabular-nums">{formatMoney(row.budgetShare, plan.currency)}</td>
+                            <td className="px-4 py-3.5 text-right tabular-nums">
                               {row.refCpm ? formatMoney(row.refCpm, plan.currency) : "None"}
-                              <span className="block text-xs text-slate-500">
+                              <span className="block text-xs text-muted">
                                 {meta.overridden
                                   ? "Buyer override"
                                   : meta.sourceYear
@@ -336,7 +371,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                                     : "Insufficient benchmark data"}
                               </span>
                               <details className="text-xs">
-                                <summary className="cursor-pointer text-slate-600 hover:text-slate-900">Override</summary>
+                                <summary className="cursor-pointer text-muted hover:text-ink">Override</summary>
                                 <CpmOverrideForm
                                   key={row.channel}
                                   action={updateReferenceCpm.bind(null, tender.id, code, row.channel)}
@@ -347,9 +382,9 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                                 />
                               </details>
                             </td>
-                            <td className="px-4 py-2 text-right tabular-nums">
+                            <td className="px-4 py-3.5 text-right tabular-nums">
                               {row.impressions ? formatCount(row.impressions) : "—"}
-                              <span className="block text-xs text-slate-500">{row.formula}</span>
+                              <span className="block text-xs text-muted">{row.formula}</span>
                             </td>
                           </tr>
                         );

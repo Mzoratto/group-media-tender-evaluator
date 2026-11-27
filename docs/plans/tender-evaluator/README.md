@@ -183,6 +183,8 @@ Criteria (sum 100): Price 40 (commercial, formula); Commercial terms 10 (commerc
 | 06 | [Recommendation memo with named approval](slice-06-memo.md) | 05 | 6 |
 | 07 | [Price-benchmarking database](slice-07-benchmarks.md) | 03 | |
 | 07b | [Country view](slice-07b-country-view.md) | 06, 07 | |
+| DS1 | [Design tokens and shell](design-01-tokens-shell.md) | 07b | |
+| DS2 | [Evaluation workspace](design-02-workspace.md) (offer drawer read-only) | DS1 | |
 | 08 | [Tender setup and draft brief](slice-08-tender-setup.md) | 02, 05 | |
 | 09 | [Live extraction and live suggestions](slice-09-live-llm.md) | 03, 05, 08 | |
 | 10 | [Contract tracker](slice-10-contract-tracker.md) | 02 | |
@@ -190,6 +192,10 @@ Criteria (sum 100): Price 40 (commercial, formula); Commercial terms 10 (commerc
 | 12 | [E-auction log](slice-12-e-auction.md) | 02 | |
 | 13 | [Demo reset](slice-13-demo-reset.md) (mechanism awaiting owner OK) | 01–12 | |
 | 14 | [Project README and final demo run](slice-14-readme.md) | all | |
+| DS3 | Blind mode and score locking (D53, D54) | 08 | |
+| DS4 | Negotiation rounds and the full clarifications log | DS3 | |
+
+Order of work after PR #10 (owner): DS1, DS2, then slice 09, then slice 08, then DS3, then DS4; one PR at a time, each stopped for review.
 
 Slices 01–09 and 07b are the MVP. After slice 09 is merged: run the demo path with no API key and report before slice 10.
 
@@ -243,6 +249,16 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D42 | Users have an optional home country; the six group users have none. Two local users: marketing managers for Poland and Romania, who can score quality criteria and send items to Legal but cannot make the procurement proposal or approve. Switching user drops `country` from the URL. Changing a home country is audited | owner, after PR #8 |
 | D43 | Offers tab in "All countries": one pricing section per country, collapsible, expanded by default when the country has a flag or a field still to review | owner, after PR #8 |
 | D44 | For the country view the maths module may return local-currency amounts beside EUR; no calculation changes and the pinned totals stay unchanged | owner, after PR #8 |
+| D45 | Scope labels in a country view (refines D41). "Group level" only for what exists at group level: group totals, award scenarios, the memo, fees quoted for the whole group. "Whole offer" for an offer's own terms, flags, document, hand scores and overall score, shown with that offer in every country it covers. "Whole tender" for the tender's own terms and settings (contract terms, FX rates, scenario settings) | owner, after PR #10 |
+| D46 | Offers tab in "All countries": a collapsed country shows one line per offer covering it: pricing model with its headline figure (commission rate, or first-tier rate and tier mode; annual fee or monthly retainer with currency) and its open fields and flags there, whole-offer ones included. "Expand all" and "Collapse all". The overview's offer cards carry the same headline, so the four offers are comparable on the first screen without a click | owner, after PR #10 |
+| D47 | Design language: one set of tokens (carbon #0F1115, page #F4F5F7, white cards with a #E2E5EA border and 16 px radius, sub-surface #F7F8FA, muted text #646B7A, one accent #FF6A1A used only as a background under carbon text or as text on carbon; status pills warning, ok, ask, dark, always with words), Inter self-hosted (no request to Google), headings 800–900, small labels 10–11 px uppercase, tabular numbers, 12 px control radius. Focus outline carbon on light surfaces and accent on carbon (accent on white is 2.87:1); input borders darker than card borders (3:1). Every page shows "DEMO · FICTIONAL DATA" | owner, design brief after PR #10 |
+| D48 | Navigation: a carbon sidebar (phone: top bar with a menu button) with Active tenders, Agencies, Rate benchmarks, Audit log and Checklists; the demo label, the offline/live mode badge and the acting user at the bottom; profile and home country in the user menu. The tender overview becomes the evaluation workspace at `/tenders/[id]`; `/tenders` opens the first active non-sample tender; the budget table moves to Costs; the other tender tabs stay | owner, design brief after PR #10 |
+| D49 | Tenders carry a stored, clearly fictional reference (format `DEMO-<year>-<nn>`), seeded, later set by the slice 08 form | owner, after PR #10 |
+| D50 | Criteria carry the date they were fixed. The summary card says "fixed before offers were opened" only when that date precedes every offer received; if criteria changed after an offer was received it shows a warning pill "Criteria changed after offers were received" and the memo lists it among the open points | owner, after PR #10 |
+| D51 | The workspace says "Offers received" until an exclusion feature (named person and reason) exists; nothing is excluded or disqualified automatically | owner, after PR #10 |
+| D52 | Rate benchmarks show lower quartile, median and upper quartile from five records up, the median only from three to four, "Insufficient data" below three. Quartiles by linear interpolation between closest ranks (as Excel QUARTILE.INC, R type 7), stated in the code and on the page | owner, after PR #10 |
+| D53 | Blind mode (DS3) is set per tender by procurement and audited. While on, users who score quality criteria see "Bidder A" to "Bidder D" (fixed order) on every tender page, the audit log included, with no link to offer documents; procurement and Legal see names with a banner saying scorers are blinded and that single-country bidders may be identifiable | owner, after PR #10 |
+| D54 | Score locking (DS3): procurement locks quality scores (audited; blocks score changes); unlocking needs a reason and is audited; a procurement proposal can only be saved while scores are locked; blind mode names return on locking | owner, after PR #10 |
 
 ## Verification commands (every slice)
 
@@ -268,6 +284,8 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | 06 | Recommendation memo with named approval | ☑ | #7 |
 | 07 | Price-benchmarking database | ☑ | #8 |
 | 07b | Country view | ☑ | #10 |
+| DS1 | Design tokens and shell | ☑ | #11 |
+| DS2 | Evaluation workspace | ☐ | |
 | 08 | Tender setup and draft brief | ☐ | |
 | 09 | Live extraction and live suggestions | ☐ | |
 | 10 | Contract tracker | ☐ | |

@@ -26,8 +26,8 @@ export function CountrySwitch({ countries, homeCountry }: { countries: string[];
           href={href(o.param)}
           aria-current={o.active ? "true" : undefined}
           aria-label={o.long}
-          className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${
-            o.active ? "bg-slate-900 font-medium text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
+          className={`rounded-control px-3 py-1.5 text-xs font-bold ${
+            o.active ? "bg-carbon text-on-carbon" : "border border-input-line bg-card text-ink hover:bg-subtle"
           }`}
         >
           <span className="sm:hidden">{o.short}</span>

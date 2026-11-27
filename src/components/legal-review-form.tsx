@@ -5,8 +5,7 @@ import { IDLE, type FormState } from "@/lib/form-state";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-const button =
-  "rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2";
+const button = "btn btn-secondary";
 
 /** "Needs Legal review" for anyone; "Reviewed by Legal" for the Legal role only (stated, not hidden). */
 export function LegalReviewForm({
@@ -34,10 +33,10 @@ export function LegalReviewForm({
         placeholder="Note (optional)"
         defaultValue={state.values?.note ?? ""}
         aria-invalid={state.errors?.note ? true : undefined}
-        className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+        className="field"
       />
       <div className="flex flex-wrap gap-1.5">
-        <button type="submit" name="status" value="needs_legal_review" disabled={pending} className={`${button} bg-white text-red-800 ring-red-300 hover:bg-red-50`}>
+        <button type="submit" name="status" value="needs_legal_review" disabled={pending} className={button}>
           Needs Legal review
         </button>
         <button
@@ -46,19 +45,19 @@ export function LegalReviewForm({
           value="reviewed_by_legal"
           disabled={pending || !canMarkReviewed}
           aria-describedby={canMarkReviewed ? undefined : `${id}-why`}
-          className={`${button} bg-white text-emerald-800 ring-emerald-300 hover:bg-emerald-50`}
+          className={button}
         >
           Reviewed by Legal
         </button>
       </div>
       {!canMarkReviewed && (
-        <p id={`${id}-why`} className={explainVisibly ? "text-xs text-slate-500" : "sr-only"}>
+        <p id={`${id}-why`} className={explainVisibly ? "text-xs text-muted" : "sr-only"}>
           Only the Legal role can mark this reviewed (demo role switcher, not access control).
         </p>
       )}
       <p role="status" aria-live="polite" className="text-xs">
-        {state.status === "error" && <span className="text-red-700">{state.errors?.note ?? state.message}</span>}
-        {state.status === "saved" && <span className="text-slate-600">{state.message}</span>}
+        {state.status === "error" && <span className="text-danger">{state.errors?.note ?? state.message}</span>}
+        {state.status === "saved" && <span className="text-muted">{state.message}</span>}
       </p>
     </form>
   );

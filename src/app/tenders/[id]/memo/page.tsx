@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { GroupLevel } from "@/components/group-level";
+import { ScopeBlock } from "@/components/scope";
 import { MemoApprovalForm, PrintButton, ProposalForm } from "@/components/memo-approval";
 import { getMemo, type MemoStatus } from "@/db/queries/memo";
 import { dec, formatMoney, formatScore } from "@/domain/calc";
@@ -21,16 +21,16 @@ const LEGAL: Record<string, string> = {
 };
 
 function StatusBadge({ status }: { status: MemoStatus }) {
-  if (status.kind === "not_approved") return <span className="rounded-full bg-amber-100 px-2.5 py-1 text-sm font-medium text-amber-950">Not approved</span>;
+  if (status.kind === "not_approved") return <span className="pill pill-warn">Not approved</span>;
   const a = status.approval;
   if (status.kind === "approved") {
     return (
-      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-sm font-medium text-emerald-900">
+      <span className="pill pill-ok">
         Approved: {a.optionLabel}, by {a.approvedByName} on {dateFormat.format(a.approvedAt)}
       </span>
     );
   }
-  return <span className="rounded-full bg-red-100 px-2.5 py-1 text-sm font-medium text-red-900">Approved version out of date</span>;
+  return <span className="pill pill-warn">Approved version out of date</span>;
 }
 
 /** Four eyes on paper: who proposed, who approved, and whether the approved option differs from the proposal. */
@@ -50,8 +50,8 @@ function printedReasons(reasons: string): string {
 /** A person's proposal, kept visually apart from the computed evidence. */
 function ProposalSection({ proposal, children }: { proposal: MemoProposal | null; children: React.ReactNode }) {
   return (
-    <section aria-labelledby="proposal-heading" className="space-y-2 rounded-lg border-l-4 border-indigo-500 bg-indigo-50/60 p-4 print:space-y-0.5 print:p-1.5">
-      <h3 id="proposal-heading" className="text-base font-semibold print:text-[11px]">
+    <section aria-labelledby="proposal-heading" className="space-y-2 rounded-card bg-ask-bg p-4 text-ask-fg print:space-y-0.5 print:p-1.5">
+      <h3 id="proposal-heading" className="text-base font-extrabold print:text-[11px]">
         Procurement proposal
       </h3>
       {proposal ? (
@@ -79,7 +79,7 @@ function PrintLimited<T>({ items, render }: { items: T[]; render: (item: T, i: n
           {render(item, i)}
         </li>
       ))}
-      {items.length > PRINT_LIMIT && <li className="hidden text-slate-500 print:list-item">+{items.length - PRINT_LIMIT} more (see app)</li>}
+      {items.length > PRINT_LIMIT && <li className="hidden text-muted print:list-item">+{items.length - PRINT_LIMIT} more (see app)</li>}
     </>
   );
 }
@@ -89,22 +89,22 @@ function OptionsTable({ memo }: { memo: Memo }) {
     <div className="relative overflow-x-auto">
       <table className="w-full min-w-[560px] text-sm print:min-w-0 print:text-[10px]">
       <caption className="sr-only">Award options, expected scenario with the low–high range</caption>
-      <thead className="text-left text-slate-600">
-        <tr className="border-b border-slate-200">
-          <th scope="col" className="py-1.5 pr-3 font-medium">Option</th>
-          <th scope="col" className="py-1.5 pr-3 font-medium">Agencies</th>
-          <th scope="col" className="py-1.5 pr-3 text-right font-medium">Annual cost (expected)</th>
-          <th scope="col" className="py-1.5 pr-3 text-right font-medium">Low – high</th>
-          <th scope="col" className="py-1.5 text-right font-medium">Score</th>
+      <thead className="text-left text-muted">
+        <tr className="border-b border-line">
+          <th scope="col" className="label-caps py-1.5 pr-3 print:text-[10px]">Option</th>
+          <th scope="col" className="label-caps py-1.5 pr-3 print:text-[10px]">Agencies</th>
+          <th scope="col" className="label-caps py-1.5 pr-3 text-right print:text-[10px]">Annual cost (expected)</th>
+          <th scope="col" className="label-caps py-1.5 pr-3 text-right print:text-[10px]">Low – high</th>
+          <th scope="col" className="label-caps py-1.5 text-right print:text-[10px]">Score</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100">
+      <tbody className="divide-y divide-line">
         {memo.options.map((o) => (
           <tr key={o.id}>
             <th scope="row" className="py-1.5 pr-3 text-left font-medium">{o.label}</th>
             <td className="py-1.5 pr-3">{o.agencies.length}</td>
             <td className="py-1.5 pr-3 text-right tabular-nums">{money(o.totalEur)}</td>
-            <td className="py-1.5 pr-3 text-right tabular-nums text-slate-600">
+            <td className="py-1.5 pr-3 text-right tabular-nums text-muted">
               {money(o.lowEur)} – {money(o.highEur)}
             </td>
             <td className="py-1.5 text-right tabular-nums">{o.score ? formatScore(dec(o.score)) : "incomplete"}</td>
@@ -119,7 +119,7 @@ function OptionsTable({ memo }: { memo: Memo }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-1.5 break-inside-avoid print:space-y-0.5">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500 print:text-[10px]">{title}</h3>
+      <h3 className="label-caps text-muted print:text-[10px]">{title}</h3>
       {children}
     </section>
   );
@@ -129,7 +129,7 @@ function MemoBody({ memo }: { memo: Memo }) {
   return (
     <div className="space-y-5 print:space-y-1.5 print:text-[10px] print:leading-snug">
       <OptionsTable memo={memo} />
-      <p className="rounded-md bg-slate-50 p-3 text-sm font-medium print:p-1.5 print:text-[10px]">{memo.scoreSummary.text}</p>
+      <p className="rounded-card bg-subtle p-3 text-sm font-bold print:p-1.5 print:text-[10px]">{memo.scoreSummary.text}</p>
 
       <Section title="Trade-off">
         <ul className="list-disc space-y-0.5 pl-5 text-sm print:text-[10px]">
@@ -204,14 +204,14 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
 
   // The memo covers the whole tender (its hash and approval do too): never filtered by country (D41).
   return (
-    <GroupLevel active={view.country !== null}>
+    <ScopeBlock scope="group" active={view.country !== null}>
     <article className="space-y-6 print:space-y-2" aria-labelledby="memo-heading">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 id="memo-heading" className="text-lg font-semibold print:text-sm">
+          <h2 id="memo-heading" className="text-lg font-black tracking-tight print:text-sm">
             Decision memo
           </h2>
-          <p className="text-sm text-slate-600 print:text-[10px]">
+          <p className="text-sm text-muted print:text-[10px]">
             {memo.title} · {dateFormat.format(new Date())} ·{" "}
             <span className="print:hidden">
               The evidence below is computed from the app&apos;s data and recommends nothing; the procurement proposal is a person&apos;s.{" "}
@@ -226,7 +226,7 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
       </header>
 
       {status.kind === "out_of_date" && (
-        <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900 print:p-1.5 print:text-[10px]">
+        <p role="alert" className="rounded-card bg-warn-bg p-3 text-sm text-warn-fg print:p-1.5 print:text-[10px]">
           Inputs changed after approval. The approved version is kept below; this version needs a new approval.
         </p>
       )}
@@ -244,17 +244,17 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
             </div>
           </details>
         ) : (
-          <p className="text-xs text-slate-600 print:hidden">The procurement role enters the proposal (demo role switcher, not access control).</p>
+          <p className="text-xs print:hidden">The procurement role enters the proposal (demo role switcher, not access control).</p>
         )}
       </ProposalSection>
 
-      <h3 className="border-t border-slate-200 pt-4 text-sm font-semibold uppercase tracking-wide text-slate-500 print:pt-1 print:text-[10px]">
+      <h3 className="label-caps border-t border-line pt-4 text-muted print:pt-1 print:text-[10px]">
         Computed evidence
       </h3>
       <MemoBody memo={memo} />
 
-      <section aria-labelledby="approval-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:space-y-0.5 print:border-0 print:p-0">
-        <h3 id="approval-heading" className="text-base font-semibold print:text-[11px]">
+      <section aria-labelledby="approval-heading" className="card space-y-3 p-5 print:space-y-0.5 print:border-0 print:p-0">
+        <h3 id="approval-heading" className="text-base font-extrabold print:text-[11px]">
           Approval
         </h3>
         {status.kind !== "not_approved" && (
@@ -276,7 +276,7 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
       </section>
 
       {status.kind === "out_of_date" && (
-        <details className="rounded-lg border border-slate-200 bg-white p-4 print:hidden">
+        <details className="card p-5 print:hidden">
           <summary className="cursor-pointer text-sm font-medium">
             Approved version ({status.approval.optionLabel}, {dateFormat.format(status.approval.approvedAt)})
           </summary>
@@ -286,6 +286,6 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
         </details>
       )}
     </article>
-    </GroupLevel>
+    </ScopeBlock>
   );
 }
