@@ -1,6 +1,6 @@
-import { and, count, desc, eq, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, tenders } from "@/db/schema";
+import { agencies, auditLog, offerFields, offers, tenders } from "@/db/schema";
 
 export const AUDIT_PAGE_SIZE = 50;
 
@@ -16,6 +16,10 @@ export type AuditRow = {
   oldValue: unknown;
   newValue: unknown;
   note: string | null;
+  /** For offer and offer-field rows: whose offer and which field, so the row reads without ids. */
+  agencyName: string | null;
+  fieldKey: string | null;
+  fieldCountry: string | null;
 };
 
 export type AuditFilter = { tenderId?: string; entity?: string; page?: number };
@@ -48,9 +52,18 @@ export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]
       oldValue: auditLog.oldValue,
       newValue: auditLog.newValue,
       note: auditLog.note,
+      agencyName: agencies.name,
+      fieldKey: offerFields.fieldKey,
+      fieldCountry: offerFields.countryCode,
     })
     .from(auditLog)
     .leftJoin(tenders, eq(tenders.id, auditLog.tenderId))
+    .leftJoin(offerFields, and(eq(auditLog.entity, "offer_field"), sql`${offerFields.id}::text = ${auditLog.entityId}`))
+    .leftJoin(
+      offers,
+      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} end)`,
+    )
+    .leftJoin(agencies, eq(agencies.id, offers.agencyId))
     .where(where)
     .orderBy(desc(auditLog.at), desc(auditLog.id))
     .limit(AUDIT_PAGE_SIZE)

@@ -91,6 +91,24 @@ export async function setFxRate(
   });
 }
 
+/** D24: the tender's near-tie tolerance (%). */
+export async function setNearTieTolerance(tenderId: string, value: string, actor: Actor): Promise<MutationResult> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ old: tenders.nearTieTolerancePct })
+      .from(tenders)
+      .where(eq(tenders.id, tenderId))
+      .for("update");
+    if (!row) throw new Error("Tender not found");
+    if (sameNumber(row.old, value)) return { changed: false };
+    await tx.update(tenders).set({ nearTieTolerancePct: value }).where(eq(tenders.id, tenderId));
+    await recordChanges(tx, actor, [
+      { tenderId, entity: "tender", entityId: tenderId, field: "near_tie_tolerance_pct", oldValue: row.old, newValue: value },
+    ]);
+    return { changed: true };
+  });
+}
+
 /** `value` null clears the override and restores the benchmark median. */
 export async function setReferenceCpmOverride(
   tenderId: string,

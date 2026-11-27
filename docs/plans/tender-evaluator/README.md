@@ -22,7 +22,7 @@ A reviewer gives it about three minutes. The demo path below must work perfectly
 - VAT, indexation, live FX feeds, valuing payment terms in money.
 - Live bidding engine (the e-auction is a log).
 - Storing uploaded files. Only the extracted text and its SHA-256 are kept.
-- Deployment. The app stays deployable (no local file writes at runtime, pooled DB connections), but no slice deploys it.
+- Deployment. The app stays deployable (no local file writes at runtime, pooled DB connections), but no slice deploys it. Slice 13 (demo reset) assumes a Vercel deployment for its scheduled reset; that assumption waits for the owner's OK. Migrations and the seed reach `production` only by the owner or with the owner's explicit OK (D26).
 - CI of any kind. No GitHub Actions, no PR review workflows. Reviews run on the owner's local PR-Agent runner.
 
 ## Architecture
@@ -35,7 +35,7 @@ flowchart LR
   UI --> EXTRACT[src/extract: PDF/DOCX/XLSX to text]
   UI --> LLM[src/llm: provider interface]
   LLM -->|live mode only| ANTHROPIC[Anthropic API]
-  LLM -->|offline mode| FIX[seed/extractions/*.json]
+  LLM -->|offline mode| FIX[seed/extractions/hand-prepared/*.json]
   Q --> AUDIT[src/db/audit.ts]
 ```
 
@@ -48,7 +48,7 @@ flowchart LR
 | Audit | `src/db/audit.ts` | Every user-made change writes an `audit_log` row in the same transaction. |
 | Text extraction | `src/extract/` | `unpdf` (PDF, per page), `mammoth` (DOCX, per paragraph), `exceljs` (XLSX, per cell). |
 | LLM | `src/llm/` | One `LlmProvider` interface, typed zod schemas, Anthropic implementation, fixture implementation for offline mode. |
-| Seed | `seed/` | `seed/data/*.ts` (spec), `seed/offers/` (document generator and generated files), `seed/extractions/` (saved extraction JSON), `seed/run.ts` (idempotent). |
+| Seed | `seed/` | `seed/data/*.ts` (spec, incl. `offer-documents.ts`: document text and answer key), `seed/offers/` (document generator `npm run offers:generate` and generated files), `seed/extractions/hand-prepared/` (saved extraction JSON; slice 09 adds `recorded/`), `seed/samples/` (planted test cases), `seed/run.ts` (idempotent). |
 | Tests | `src/**/*.test.ts` (unit), `tests/integration/` (test branch), `tests/e2e/demo-path.spec.ts` (Playwright) | |
 
 ### Conventions
@@ -74,7 +74,8 @@ flowchart LR
 | `TEST_DATABASE_URL_UNPOOLED` | test migrations | done | Direct, branch `test`. In `.env.example` and `.env.local` since the plan PR. |
 | `ENABLE_LIVE_LLM` | app | 1 (badge), 9 (calls) | `true` enables uploads and live score suggestions. Default off. |
 | `ANTHROPIC_API_KEY` | `src/llm/anthropic.ts` | 1 (badge), 9 | Never logged, never sent to the client. |
-| `LLM_MODEL` | `src/llm/anthropic.ts` | 1 (badge), 9 | Model id, e.g. a current Claude Sonnet id. |
+| `LLM_MODEL` | `src/llm/anthropic.ts` | 1 (badge), 9 | Model id for field extraction and score suggestions; `.env.example` suggests `claude-haiku-5-5` (D28). |
+| `LLM_MODEL_FLAGS` | `src/llm/anthropic.ts` | 9 | Model id for the contract-flags step; `.env.example` suggests `claude-sonnet-5-5`. Unset: the flags step uses `LLM_MODEL`. |
 
 Live mode = `ENABLE_LIVE_LLM === "true"` and `ANTHROPIC_API_KEY` and `LLM_MODEL` set. Anything else is offline mode, and the badge says which variable is missing (names only).
 
@@ -186,7 +187,8 @@ Criteria (sum 100): Price 40 (commercial, formula); Commercial terms 10 (commerc
 | 10 | [Contract tracker](slice-10-contract-tracker.md) | 02 | |
 | 11 | [Dashboard, report and exports](slice-11-dashboard-exports.md) | 06, 10 | |
 | 12 | [E-auction log](slice-12-e-auction.md) | 02 | |
-| 13 | [Project README and final demo run](slice-13-readme.md) | all | |
+| 13 | [Demo reset](slice-13-demo-reset.md) (mechanism awaiting owner OK) | 01–12 | |
+| 14 | [Project README and final demo run](slice-14-readme.md) | all | |
 
 Slices 01–09 are the MVP. After slice 09 is merged: run the demo path with no API key and report before slice 10.
 
@@ -201,7 +203,7 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D3 | Reference CPM = per-tender snapshot of the latest-year benchmark median, only records dated before the tender; buyer override is audited | answer 3 |
 | D4 | Hand-scored criteria scored once per agency, applied to all its countries | answer 4 |
 | D5 | Only "Price" is formula-scored. Hand-scored commercial criteria need a comment, and show the related flags (payment terms, notice period, audit rights) beside the score field | answer 5 |
-| D6 | Slices 3–8 use hand-written fixtures labelled "saved (hand-prepared)". Slice 9 re-records with the real model, commits output exactly as returned, labelled "saved (recorded from <model id> on <date>)". Recorded extractions are never hand-edited; failed quote checks stay "unverified". If the model misses the retained rebate or invents payment terms, the prompt is changed and re-recorded, and the change is reported | answer 6 |
+| D6 | Slices 3–8 use hand-written fixtures labelled "saved (hand-prepared)". Slice 9 records with the real models, commits output exactly as returned, labelled "saved (recorded from <model ids> on <date>)". Recorded extractions are never hand-edited; failed quote checks stay "unverified". If a model misses the retained rebate or invents payment terms, the prompt is changed and re-recorded, and the change is reported. Whether recordings replace the hand-written files or sit beside them is open question Q2 in slice 09 | answer 6, owner after PR #3 |
 | D7 | Tier modes `marginal` and `whole_volume`, no default. Tiers without a stated mode → `not_stated` → country total incomplete until the buyer chooses; choice audited; memo lists it as an open question. Ombrevale states its mode | answer 7 |
 | D8 | Seed: cost fields confirmed by Petra Valentová with seeded audit rows; "not stated" fields, any unverified fields and a few non-cost fields left pending | answer 8 |
 | D9 | Draft brief from a fixed template, no LLM | answer 9 |
@@ -219,6 +221,11 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D21 | Planted test cases (paraphrased quote → "unverified"; instruction line in offer text → no effect) live only in the separate "Sample: planted test cases" tender and its hand-written fixture, labelled as planted and never re-recorded. The four main offers contain no planted cases. Both are described in the project README (slice 13) | owner, item 3 |
 | D22 | `tenders.is_sample` marks the "Sample: planted test cases" tender. Sample tenders never count in the dashboard, reports, savings figures or the benchmark database, and their offers never feed the benchmark. Exclusions are built into slices 07 and 11; new tenders are never samples (slice 08) | owner, after PR #1 |
 | D23 | Design patterns adopted from the PitchCraft prototype review: list-and-detail field review with source quote and auto-advance (slice 03), one-colour-per-meaning status pills (03, 04), editing clears an approval (03, 06), a locked approval panel that lists its blockers (06), step-by-step progress for live extraction (09); in slice 01, a group-totals strip, notes shown once per offer, and channel-split bars. Not adopted: confidence-based bulk approval, modelled ROAS/reach figures, typed-in signatures, a second design system, runtime Google Fonts, floating dock and command palette | owner, after PR #2 review |
+| D24 | Near-ties: wherever the app names a cheapest network or a best option it also shows the difference to the next one in EUR and %. Each tender has an editable, audited near-tie tolerance (default 1%). Below it the app says "effectively equal (difference x%)" instead of naming a winner. The best mix still uses the cheapest offer per country (cost only), but marks countries where the runner-up is within the tolerance. Built in slice 03 | owner, after PR #3 |
+| D25 | Demo reset: a slice before the README restores the seeded state (including clearing audit rows and visitor edits). Proposed mechanism in slice 13: an owner command plus a secret-protected Vercel Cron route that answers 404 to everyone else. Waiting for the owner's OK | owner, after PR #3 |
+| D26 | Migrations and the seed have only been applied to `dev` and `test`. `production` gets them once, by the owner or with the owner's explicit OK | owner, after PR #3 |
+| D27 | Cold starts: the database pool retries transient connection failures (timeouts, refused or unreachable hosts) with a short backoff, and pages show a loading state while the database wakes. Built in slice 03 | owner, after PR #3 |
+| D28 | Live extraction is two LLM calls on the same extracted text: fields (`LLM_MODEL`) and contract flags (`LLM_MODEL_FLAGS`, falling back to `LLM_MODEL`); no model id in code; both return verbatim quotes checked by `verifyQuote`. An extraction check (`npm run llm:check`) compares live output with the hand-written answer key, is run with the default models and with one model for both steps, and both results are committed under `docs/`. The comparison page shows which model produced fields and flags. Open questions Q1–Q3 in slice 09 | owner, during slice 03 |
 
 ## Verification commands (every slice)
 
@@ -238,7 +245,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 |---|---|---|---|
 | 01 | Seeded tender and cost normalisation | ☑ | #2 |
 | 02 | Award scenarios, role switcher and audit log | ☑ | #3 |
-| 03 | Offer comparison on seeded documents | ☐ | |
+| 03 | Offer comparison on seeded documents | ☑ | #4 |
 | 04 | Contract and compliance flags | ☐ | |
 | 05 | Scoring and evaluation | ☐ | |
 | 06 | Recommendation memo with named approval | ☐ | |
@@ -248,4 +255,5 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | 10 | Contract tracker | ☐ | |
 | 11 | Dashboard, report and exports | ☐ | |
 | 12 | E-auction log | ☐ | |
-| 13 | Project README and final demo run | ☐ | |
+| 13 | Demo reset | ☐ | |
+| 14 | Project README and final demo run | ☐ | |

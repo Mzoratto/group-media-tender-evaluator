@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Pool } from "pg";
+import { RetryingPool } from "../../src/db/retrying-pool";
 import { resolveDatabaseUrls } from "../../src/db/target";
 import { seedDatabase } from "../../seed/seed";
 
@@ -10,7 +10,7 @@ import { seedDatabase } from "../../seed/seed";
  */
 export async function prepareTestDatabase(): Promise<void> {
   const urls = resolveDatabaseUrls("test");
-  const pool = new Pool({ connectionString: urls.direct, max: 1 });
+  const pool = new RetryingPool({ connectionString: urls.direct, max: 1 });
   try {
     await migrate(drizzle({ client: pool }), { migrationsFolder: "drizzle" });
   } finally {

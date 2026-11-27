@@ -19,6 +19,42 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   }
   await expect(offers.getByRole("article")).toHaveCount(4);
 
+  // Step 2: offer comparison on the seeded documents, every value with its quote; review one field.
+  await page.getByRole("link", { name: "Offers", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Offers and extraction review" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("2 of 52 fields need review");
+  const terms = page.getByRole("table", { name: "Terms stated once per offer" });
+  const rebates = terms.getByRole("row", { name: /^Rebates/ });
+  await expect(rebates.getByRole("cell").first()).toContainText("Retained by the agency");
+  await expect(rebates.getByRole("cell").first()).toContainText("7.4 Volume-related incentives received from media owners are retained by the Agency");
+  await expect(rebates.getByRole("cell").first()).toContainText("p. 4");
+  const payment = terms.getByRole("row", { name: /^Payment terms/ });
+  await expect(payment.getByRole("cell").nth(1)).toContainText("not stated");
+  await expect(payment.getByRole("cell").nth(1)).toContainText("Not stated in the offer");
+
+  await page.getByRole("link", { name: "Review fields of Ombrevale Media Network" }).click();
+  await expect(page.getByRole("heading", { name: "Proposed team", level: 2 })).toBeVisible();
+  await expect(page.locator("mark")).toContainText("Proposed team: a group account director in Prague");
+  await page.getByRole("button", { name: "Confirm as extracted" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Confirmed: Proposed team" })).toContainText("Next: Assumptions.");
+  await expect(page.getByText("1 of 52 fields need review")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Assumptions", level: 2 })).toBeVisible();
+
+  await page.goto("/audit");
+  await expect(page.getByRole("row", { name: /Offer field · Ombrevale Media Network · Proposed team/ }).first()).toContainText("confirmed");
+
+  // The planted sample: a paraphrased quote is "not found" and cannot be confirmed as extracted.
+  await page.goto("/tenders");
+  await page.getByRole("link", { name: "Sample: planted test cases" }).click();
+  await page.getByRole("link", { name: "Offers", exact: true }).click();
+  await page.getByRole("link", { name: /Review fields of Sample agency/ }).click();
+  await page.getByRole("navigation", { name: "Fields" }).getByRole("link", { name: /Proposed team/ }).click();
+  await expect(page.getByText("Quote not found in document").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm as extracted" })).toBeDisabled();
+
+  await page.goto("/tenders");
+  await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
+
   // Step 3: cost normalisation with formula, rate and scenario switch.
   await page.getByRole("link", { name: "Costs", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Cost normalisation" })).toBeVisible();
@@ -30,12 +66,14 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(totals.getByText(/Retained rebates: not subtracted/)).toHaveCount(1);
   await expect(totals.getByRole("columnheader", { name: /Ombrevale.*Retained rebates/ })).toBeVisible();
 
-  // Summary strip above the table: group totals, and which single network is cheapest in this scenario.
+  // Summary strip above the table. At the seeded 1% near-tie tolerance the two networks (0.52% apart)
+  // are effectively equal, so no single network is named cheapest (D24).
   const summary = page.getByRole("region", { name: "Group totals" });
   await expect(summary).toContainText("Expected scenario");
   await expect(summary.getByRole("listitem").filter({ hasText: /^Tessaride Collective/ })).toContainText(
-    "Cheapest group-wide network",
+    "Effectively equal (difference 0.52%)",
   );
+  await expect(summary).not.toContainText("Cheapest group-wide network");
 
   // The best-mix card sits in the same strip, with its saving against the cheapest network.
   await expect(summary.getByRole("listitem").filter({ hasText: /^Best mix/ })).toContainText(
@@ -52,10 +90,13 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(page).toHaveURL(/scenario=low/);
   await expect(page.getByRole("link", { name: /Low/ })).toHaveAttribute("aria-current", "page");
   await expect(groupRow).not.toHaveText(expectedTotal ?? "");
-  // With −20% volume the commission network becomes the cheaper single network.
+  // Low scenario: the networks are 0.08% apart, the D24 test case.
   await expect(summary).toContainText("Low scenario");
   await expect(summary.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText(
-    "Cheapest group-wide network",
+    "Effectively equal (difference 0.08%)",
+  );
+  await expect(summary.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText(
+    "6,465.03 EUR (0.08%)",
   );
 
   await page.getByRole("link", { name: /High/ }).click();
@@ -96,9 +137,19 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
     "10,325,891.68 EUR",
   );
 
+  // Lowering the tolerance to 0.5% names Tessaride as the cheaper network in the expected scenario.
+  await page.getByLabel("Near-tie tolerance (%)").fill("0.5");
+  await page.getByRole("button", { name: "Save tolerance" }).click();
+  const tessarideCard = scenarioCards.getByRole("listitem").filter({ hasText: /^Tessaride Collective alone/ });
+  await expect(tessarideCard).toContainText("Cheapest group-wide network");
+  await expect(tessarideCard).toContainText("53,568.71 EUR (0.52%) below Ombrevale Media Network alone");
+
   await page.getByRole("link", { name: "Audit log", exact: true }).click();
   const auditRow = page.getByRole("row").filter({ hasText: "Coordination cost per additional agency (EUR)" }).first();
   await expect(auditRow).toContainText("Martin Krejčí");
   await expect(auditRow).toContainText("0.00");
   await expect(auditRow).toContainText("10000.00");
+  const toleranceRow = page.getByRole("row").filter({ hasText: "Near-tie tolerance (%)" }).first();
+  await expect(toleranceRow).toContainText("1.00");
+  await expect(toleranceRow).toContainText("0.50");
 });

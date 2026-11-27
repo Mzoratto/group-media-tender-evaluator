@@ -8,13 +8,14 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
   const base = `/tenders/${tenderId}`;
   const items = [
     { href: base, label: "Overview" },
+    { href: `${base}/offers`, label: "Offers" },
     { href: `${base}/costs`, label: "Costs" },
     { href: `${base}/scenarios`, label: "Scenarios" },
   ];
   return (
     <nav aria-label="Tender" className="flex gap-1 border-b border-slate-200">
       {items.map((item) => {
-        const active = pathname === item.href;
+        const active = item.href === base ? pathname === base : pathname.startsWith(item.href);
         return (
           <Link
             key={item.href}

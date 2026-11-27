@@ -22,6 +22,7 @@ const TABLES = [
   "benchmark_records",
   "agencies",
   "offers",
+  "offer_documents",
   "offer_fields",
 ];
 
@@ -39,7 +40,9 @@ describe("seed", () => {
     const before = await rowCounts();
     await seedDatabase(urls.direct);
     expect(await rowCounts()).toEqual(before);
-    expect(before.offer_fields).toBe(104);
+    // 52 + 52 + 16 + 16 fields on the four main offers, 12 on the planted-cases sample; one document each.
+    expect(before.offer_fields).toBe(148);
+    expect(before.offer_documents).toBe(5);
   });
 });
 

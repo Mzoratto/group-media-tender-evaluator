@@ -1,13 +1,13 @@
 import { getTableColumns, sql, type SQL } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { Pool } from "pg";
-import { CHANNELS, dec, latestYearSample, median } from "@/domain/calc";
-import { isFieldKey, parseFieldValue } from "@/domain/offer-fields";
+import { RetryingPool } from "@/db/retrying-pool";
 import * as schema from "@/db/schema";
-import { seedClock } from "./ids";
+import { CHANNELS, dec, latestYearSample, median, type Channel, type Currency } from "@/domain/calc";
+import { seedClock, seedUuid } from "./ids";
 import { seedBenchmarkRecords } from "./data/benchmarks";
-import { agencyId, offerId, SEED_AGENCIES, seedOfferFields } from "./data/offers";
+import { loadSeedOffers } from "./data/saved-offers";
+import { SAMPLE_COUNTRY_PLANS, SAMPLE_FX, SAMPLE_TENDER_ID, SAMPLE_TENDER_TERMS, SAMPLE_TENDER_TITLE } from "./data/sample-tender";
 import {
   MAIN_TENDER_ID,
   mainTenderTitle,
@@ -30,42 +30,101 @@ function excludedExcept(table: PgTable, keys: string[]): Record<string, SQL> {
   );
 }
 
+type Tx = Parameters<Parameters<NodePgDatabase<typeof schema>["transaction"]>[0]>[0];
+
+type TenderSeed = {
+  id: string;
+  title: string;
+  terms: typeof SEED_TENDER_TERMS | typeof SAMPLE_TENDER_TERMS;
+  isSample: boolean;
+  baselineLabel: string | null;
+  plans: { code: string; currency: Currency; budget: string; split: Record<Channel, string> }[];
+  fx: { currency: Currency; ratePerEur: string }[];
+};
+
 /**
  * Idempotent seed (D20): upserts rows by fixed ids, re-anchors dates to `now`, restores seeded rows
  * to their seed state and never touches rows it did not create.
  */
 export async function seedDatabase(directUrl: string, now = new Date()): Promise<SeedSummary> {
   const clock = seedClock(now);
-  const pool = new Pool({ connectionString: directUrl, max: 1 });
-  const db = drizzle({ client: pool, schema });
+  const benchmarks = seedBenchmarkRecords(clock);
+  const offers = await loadSeedOffers();
   const t = schema;
 
-  const benchmarks = seedBenchmarkRecords(clock);
-  const fields = seedOfferFields().map((f) => {
-    if (!isFieldKey(f.fieldKey)) throw new Error(`Unknown seed field key ${f.fieldKey}`);
-    parseFieldValue(f.fieldKey, f.value);
-    return f;
-  });
+  const tenderSeeds: TenderSeed[] = [
+    {
+      id: MAIN_TENDER_ID,
+      title: mainTenderTitle(clock.year),
+      terms: SEED_TENDER_TERMS,
+      isSample: false,
+      baselineLabel: savingsBaselineLabel(clock.year),
+      plans: SEED_COUNTRY_PLANS,
+      fx: SEED_FX,
+    },
+    { id: SAMPLE_TENDER_ID, title: SAMPLE_TENDER_TITLE, terms: SAMPLE_TENDER_TERMS, isSample: true, baselineLabel: null, plans: SAMPLE_COUNTRY_PLANS, fx: SAMPLE_FX },
+  ];
 
   // Reference CPM snapshot (D3): latest-year median of records dated before the tender's creation.
   const before = benchmarks.filter((r) => r.recordedOn < clock.today);
-  const referenceCpms = SEED_COUNTRY_PLANS.flatMap((plan) =>
-    CHANNELS.map((channel) => {
-      const sample = latestYearSample(
-        before.filter((r) => r.countryCode === plan.code && r.channel === channel).map((r) => ({ year: r.year, value: dec(r.value) })),
-      );
-      return {
-        tenderId: MAIN_TENDER_ID,
-        countryCode: plan.code,
-        channel,
-        cpmLocal: sample ? median(sample.values).toFixed(4) : null,
-        sourceYear: sample?.year ?? null,
-        sampleSize: sample?.values.length ?? 0,
-        overrideCpmLocal: null,
-      };
-    }),
-  );
+  const referenceCpms = (tender: TenderSeed) =>
+    tender.plans.flatMap((plan) =>
+      CHANNELS.map((channel) => {
+        const sample = latestYearSample(
+          before.filter((r) => r.countryCode === plan.code && r.channel === channel).map((r) => ({ year: r.year, value: dec(r.value) })),
+        );
+        return {
+          tenderId: tender.id,
+          countryCode: plan.code,
+          channel,
+          cpmLocal: sample ? median(sample.values).toFixed(4) : null,
+          sourceYear: sample?.year ?? null,
+          sampleSize: sample?.values.length ?? 0,
+          overrideCpmLocal: null,
+        };
+      }),
+    );
 
+  async function upsertTender(tx: Tx, tender: TenderSeed): Promise<void> {
+    await tx
+      .insert(t.tenders)
+      .values({ id: tender.id, title: tender.title, ...tender.terms, isSample: tender.isSample, savingsBaselineLabel: tender.baselineLabel, createdAt: now })
+      .onConflictDoUpdate({ target: t.tenders.id, set: excludedExcept(t.tenders, ["id"]) });
+    await tx
+      .insert(t.tenderCountries)
+      .values(tender.plans.map((p) => ({ tenderId: tender.id, countryCode: p.code, currency: p.currency, annualBudgetLocal: p.budget })))
+      .onConflictDoUpdate({
+        target: [t.tenderCountries.tenderId, t.tenderCountries.countryCode],
+        set: excludedExcept(t.tenderCountries, ["tenderId", "countryCode"]),
+      });
+    await tx
+      .insert(t.tenderChannelSplits)
+      .values(tender.plans.flatMap((p) => CHANNELS.map((channel) => ({ tenderId: tender.id, countryCode: p.code, channel, pct: p.split[channel] }))))
+      .onConflictDoUpdate({
+        target: [t.tenderChannelSplits.tenderId, t.tenderChannelSplits.countryCode, t.tenderChannelSplits.channel],
+        set: excludedExcept(t.tenderChannelSplits, ["tenderId", "countryCode", "channel"]),
+      });
+    await tx
+      .insert(t.tenderFxRates)
+      .values(tender.fx.map((fx) => ({ tenderId: tender.id, ...fx, rateDate: clock.today, sourceLabel: SEED_FX_SOURCE })))
+      .onConflictDoUpdate({
+        target: [t.tenderFxRates.tenderId, t.tenderFxRates.currency],
+        set: excludedExcept(t.tenderFxRates, ["tenderId", "currency"]),
+      });
+    await tx
+      .insert(t.tenderReferenceCpms)
+      .values(referenceCpms(tender))
+      .onConflictDoUpdate({
+        target: [t.tenderReferenceCpms.tenderId, t.tenderReferenceCpms.countryCode, t.tenderReferenceCpms.channel],
+        set: excludedExcept(t.tenderReferenceCpms, ["tenderId", "countryCode", "channel"]),
+      });
+  }
+
+  const buyer = SEED_USERS.find((u) => u.id === SEED_BUYER_ID);
+  if (!buyer) throw new Error("Seed buyer missing");
+
+  const pool = new RetryingPool({ connectionString: directUrl, max: 1 });
+  const db = drizzle({ client: pool, schema });
   try {
     await db.transaction(async (tx) => {
       await tx
@@ -73,45 +132,7 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
         .values(SEED_USERS.map(({ id, name, title, role, canApprove, isDefault }) => ({ id, name, title, role, canApprove, isDefault })))
         .onConflictDoUpdate({ target: t.users.id, set: excludedExcept(t.users, ["id"]) });
 
-      await tx
-        .insert(t.tenders)
-        .values({
-          id: MAIN_TENDER_ID,
-          title: mainTenderTitle(clock.year),
-          ...SEED_TENDER_TERMS,
-          isSample: false,
-          savingsBaselineLabel: savingsBaselineLabel(clock.year),
-          createdAt: now,
-        })
-        .onConflictDoUpdate({ target: t.tenders.id, set: excludedExcept(t.tenders, ["id"]) });
-
-      await tx
-        .insert(t.tenderCountries)
-        .values(SEED_COUNTRY_PLANS.map((p) => ({ tenderId: MAIN_TENDER_ID, countryCode: p.code, currency: p.currency, annualBudgetLocal: p.budget })))
-        .onConflictDoUpdate({
-          target: [t.tenderCountries.tenderId, t.tenderCountries.countryCode],
-          set: excludedExcept(t.tenderCountries, ["tenderId", "countryCode"]),
-        });
-
-      await tx
-        .insert(t.tenderChannelSplits)
-        .values(
-          SEED_COUNTRY_PLANS.flatMap((p) =>
-            CHANNELS.map((channel) => ({ tenderId: MAIN_TENDER_ID, countryCode: p.code, channel, pct: p.split[channel] })),
-          ),
-        )
-        .onConflictDoUpdate({
-          target: [t.tenderChannelSplits.tenderId, t.tenderChannelSplits.countryCode, t.tenderChannelSplits.channel],
-          set: excludedExcept(t.tenderChannelSplits, ["tenderId", "countryCode", "channel"]),
-        });
-
-      await tx
-        .insert(t.tenderFxRates)
-        .values(SEED_FX.map((fx) => ({ tenderId: MAIN_TENDER_ID, ...fx, rateDate: clock.today, sourceLabel: SEED_FX_SOURCE })))
-        .onConflictDoUpdate({
-          target: [t.tenderFxRates.tenderId, t.tenderFxRates.currency],
-          set: excludedExcept(t.tenderFxRates, ["tenderId", "currency"]),
-        });
+      for (const tender of tenderSeeds) await upsertTender(tx, tender);
 
       await tx
         .insert(t.benchmarkRecords)
@@ -119,44 +140,68 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
         .onConflictDoUpdate({ target: t.benchmarkRecords.id, set: excludedExcept(t.benchmarkRecords, ["id"]) });
 
       await tx
-        .insert(t.tenderReferenceCpms)
-        .values(referenceCpms)
-        .onConflictDoUpdate({
-          target: [t.tenderReferenceCpms.tenderId, t.tenderReferenceCpms.countryCode, t.tenderReferenceCpms.channel],
-          set: excludedExcept(t.tenderReferenceCpms, ["tenderId", "countryCode", "channel"]),
-        });
-
-      await tx
         .insert(t.agencies)
-        .values(SEED_AGENCIES.map((a) => ({ id: agencyId(a.key), name: a.name, scope: a.scope, homeCountry: a.homeCountry })))
+        .values(offers.map((o) => o.agency))
         .onConflictDoUpdate({ target: t.agencies.id, set: excludedExcept(t.agencies, ["id"]) });
 
       await tx
         .insert(t.offers)
         .values(
-          SEED_AGENCIES.map((a) => ({
-            id: offerId(a.key),
-            tenderId: MAIN_TENDER_ID,
-            agencyId: agencyId(a.key),
-            countries: a.countries,
-            receivedOn: clock.daysAgo(a.receivedDaysAgo),
-            extractionLabel: "saved (hand-prepared)",
+          offers.map((o) => ({
+            id: o.offer.id,
+            tenderId: o.tenderId,
+            agencyId: o.agency.id,
+            countries: o.offer.countries,
+            receivedOn: clock.daysAgo(o.offer.receivedDaysAgo),
+            extractionLabel: o.offer.extractionLabel,
           })),
         )
         .onConflictDoUpdate({ target: t.offers.id, set: excludedExcept(t.offers, ["id"]) });
 
-      // D8: cost fields are confirmed by the buyer.
+      await tx
+        .insert(t.offerDocuments)
+        .values(offers.map((o) => ({ ...o.document, offerId: o.offer.id })))
+        .onConflictDoUpdate({ target: t.offerDocuments.id, set: excludedExcept(t.offerDocuments, ["id"]) });
+
+      // D8: the buyer confirmed cost fields and verified terms the day after each offer arrived.
+      const reviewedAt = (o: (typeof offers)[number]) => new Date(now.getTime() - (o.offer.receivedDaysAgo - 1) * 86_400_000);
       await tx
         .insert(t.offerFields)
         .values(
-          fields.map((f) => ({
-            ...f,
-            reviewStatus: "confirmed",
-            reviewedBy: SEED_BUYER_ID,
-            reviewedAt: now,
-          })),
+          offers.flatMap((o) =>
+            o.fields.map((f) => ({
+              ...f,
+              offerId: o.offer.id,
+              reviewedBy: f.reviewStatus === "confirmed" ? SEED_BUYER_ID : null,
+              reviewedAt: f.reviewStatus === "confirmed" ? reviewedAt(o) : null,
+              correctionReason: null,
+            })),
+          ),
         )
         .onConflictDoUpdate({ target: t.offerFields.id, set: excludedExcept(t.offerFields, ["id"]) });
+
+      // One audit summary row per offer stands in for the individual seeded confirmations.
+      await tx
+        .insert(t.auditLog)
+        .values(
+          offers.map((o) => {
+            const confirmed = o.fields.filter((f) => f.reviewStatus === "confirmed").length;
+            return {
+              id: seedUuid(`audit:seed-review:${o.offer.id}`),
+              at: reviewedAt(o),
+              userId: buyer.id,
+              userName: buyer.name,
+              tenderId: o.tenderId,
+              entity: "offer",
+              entityId: o.offer.id,
+              field: "fields_confirmed",
+              oldValue: null,
+              newValue: confirmed,
+              note: `Seed: ${confirmed} of ${o.fields.length} fields confirmed against the offer document (${o.agency.name})`,
+            };
+          }),
+        )
+        .onConflictDoUpdate({ target: t.auditLog.id, set: excludedExcept(t.auditLog, ["id"]) });
     });
   } finally {
     await pool.end();
@@ -164,10 +209,11 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
 
   return {
     users: SEED_USERS.length,
-    tenders: 1,
-    countries: SEED_COUNTRY_PLANS.length,
+    tenders: tenderSeeds.length,
+    countries: tenderSeeds.reduce((n, s) => n + s.plans.length, 0),
     benchmarkRecords: benchmarks.length,
-    agencies: SEED_AGENCIES.length,
-    offerFields: fields.length,
+    agencies: offers.length,
+    offerDocuments: offers.length,
+    offerFields: offers.reduce((n, o) => n + o.fields.length, 0),
   };
 }

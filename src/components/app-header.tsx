@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { Suspense } from "react";
 import { RoleSwitcher } from "@/components/role-switcher";
-import { listUsers } from "@/db/queries/users";
+import { listUsers, type AppUser } from "@/db/queries/users";
 import { getCurrentUser } from "@/lib/current-user";
 import { getLlmMode } from "@/lib/mode";
 
@@ -28,8 +30,31 @@ function ModeBadge() {
   );
 }
 
-export async function AppHeader() {
-  const [current, users] = await Promise.all([getCurrentUser(), listUsers()]);
+/**
+ * The only part of the header that needs the database. It streams in (so pages can show their loading
+ * state while a cold database wakes) and degrades to a note instead of taking the whole page down.
+ */
+async function ActingAs() {
+  let data: { current: AppUser; users: AppUser[] } | null = null;
+  try {
+    const [current, users] = await Promise.all([getCurrentUser(), listUsers()]);
+    data = { current, users };
+  } catch (error) {
+    // Next signals dynamic rendering by throwing; those must pass through untouched.
+    unstable_rethrow(error);
+    console.error("role switcher: could not load users", error);
+  }
+  if (!data) {
+    return (
+      <span role="status" className="text-xs text-amber-800">
+        Users unavailable: the database cannot be reached.
+      </span>
+    );
+  }
+  return <RoleSwitcher key={data.current.id} users={data.users} currentId={data.current.id} />;
+}
+
+export function AppHeader() {
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
@@ -47,7 +72,9 @@ export async function AppHeader() {
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
           <DemoLabel />
           <ModeBadge />
-          <RoleSwitcher key={current.id} users={users} currentId={current.id} />
+          <Suspense fallback={<span className="h-6 w-56 animate-pulse rounded-md bg-slate-100" aria-hidden />}>
+            <ActingAs />
+          </Suspense>
         </div>
       </div>
     </header>

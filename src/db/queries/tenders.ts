@@ -14,7 +14,7 @@ import {
   type FxTable,
   type OfferCostInput,
 } from "@/domain/calc";
-import { COUNTRY_CODES } from "@/domain/countries";
+import { countryOrder } from "@/domain/countries";
 import { buildCountryTerms, buildGroupFees } from "@/domain/offer-terms";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,11 +23,6 @@ function asCurrency(value: string): Currency {
   if (!(CURRENCIES as readonly string[]).includes(value)) throw new Error(`Unsupported currency ${value}`);
   return value as Currency;
 }
-
-const countryOrder = (code: string): number => {
-  const i = (COUNTRY_CODES as readonly string[]).indexOf(code);
-  return i === -1 ? COUNTRY_CODES.length : i;
-};
 
 export type TenderSummary = {
   id: string;
@@ -76,6 +71,7 @@ export type TenderHeader = {
   scenarioLowPct: Decimal;
   scenarioHighPct: Decimal;
   coordinationCostEur: Decimal;
+  nearTieTolerancePct: Decimal;
 };
 
 export type OfferCostRow = {
@@ -120,6 +116,7 @@ export const getTenderHeader = cache(async (tenderId: string): Promise<TenderHea
     scenarioLowPct: dec(t.scenarioLowPct),
     scenarioHighPct: dec(t.scenarioHighPct),
     coordinationCostEur: dec(t.coordinationCostEur),
+    nearTieTolerancePct: dec(t.nearTieTolerancePct),
   };
 });
 

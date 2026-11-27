@@ -92,9 +92,14 @@ export default async function TenderOverviewPage({ params }: PageProps<"/tenders
             })}
           </div>
         )}
-        <Link href={`/tenders/${tender.id}/costs`} className="inline-block text-sm font-medium underline">
-          See the cost normalisation by country →
-        </Link>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <Link href={`/tenders/${tender.id}/offers`} className="inline-block text-sm font-medium underline">
+            Compare the offers and review the extracted fields →
+          </Link>
+          <Link href={`/tenders/${tender.id}/costs`} className="inline-block text-sm font-medium underline">
+            See the cost normalisation by country →
+          </Link>
+        </div>
       </section>
 
       <section aria-labelledby="scope-heading" className="space-y-3">

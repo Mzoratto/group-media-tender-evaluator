@@ -14,6 +14,12 @@ export type CountryCode = (typeof COUNTRIES)[number]["code"];
 
 export const COUNTRY_CODES = COUNTRIES.map((c) => c.code) as readonly CountryCode[];
 
+/** Display order: the plan order above; unknown codes last. */
+export function countryOrder(code: string): number {
+  const i = (COUNTRY_CODES as readonly string[]).indexOf(code);
+  return i === -1 ? COUNTRY_CODES.length : i;
+}
+
 export function countryName(code: string): string {
   return COUNTRIES.find((c) => c.code === code)?.name ?? code;
 }

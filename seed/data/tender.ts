@@ -46,6 +46,7 @@ export const SEED_TENDER_TERMS = {
   scenarioLowPct: "-20",
   scenarioHighPct: "20",
   coordinationCostEur: "0",
+  nearTieTolerancePct: "1.00",
 } as const;
 
 export function savingsBaselineLabel(seedYear: number): string {

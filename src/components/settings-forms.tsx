@@ -147,6 +147,27 @@ export function FxRateForm({
   );
 }
 
+export function NearTieToleranceForm({ action, value, auditHref }: { action: Action; value: string; auditHref: string }) {
+  const [state, formAction, pending] = useActionState(action, IDLE);
+  return (
+    <form action={formAction} className="space-y-2">
+      <Field
+        id="near-tie-tolerance"
+        name="tolerance"
+        label="Near-tie tolerance (%)"
+        defaultValue={state.values?.tolerance ?? value}
+        error={state.errors?.tolerance}
+        inputMode="decimal"
+      />
+      <p className="text-xs text-slate-500">Below this difference, two options are shown as effectively equal.</p>
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Save tolerance"}
+      </button>
+      <Status state={state} auditHref={auditHref} />
+    </form>
+  );
+}
+
 export function CpmOverrideForm({
   action,
   label,

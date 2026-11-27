@@ -26,6 +26,21 @@ export const FIELD_SCHEMAS = {
     passBackPct: decimalString.nullable(),
   }),
   cpm: z.object({ amount: decimalString, currency }),
+  payment_days: z.number().int().min(0).max(365),
+  termination: z.object({
+    noticeDays: z.number().int().min(0).max(730).nullable(),
+    autoRenewal: z.boolean(),
+    autoRenewalTermMonths: z.number().int().min(1).max(60).nullable(),
+  }),
+  audit_rights: z.boolean(),
+  ip_ownership: z.object({
+    creative: z.enum(["client", "agency", "shared", "unclear"]),
+    data: z.enum(["client", "agency", "shared", "unclear"]),
+  }),
+  rate_card: z.array(z.object({ role: z.string().min(1), dayRate: decimalString, currency })).min(1),
+  proposed_team: z.array(z.string().min(1)).min(1),
+  assumptions: z.array(z.string().min(1)).min(1),
+  exclusions: z.array(z.string().min(1)).min(1),
 } as const;
 
 export type FieldValues = { [K in keyof typeof FIELD_SCHEMAS]: z.infer<(typeof FIELD_SCHEMAS)[K]> };
@@ -43,7 +58,35 @@ export const FIELD_LABELS: Record<string, string> = {
   "cpm.display": "CPM: display",
   "cpm.paid_social": "CPM: paid social",
   "cpm.ooh": "CPM: out-of-home",
+  payment_days: "Payment terms",
+  termination: "Term and termination",
+  audit_rights: "Audit rights",
+  ip_ownership: "Ownership of creative work and data",
+  rate_card: "Rate card (day rates)",
+  proposed_team: "Proposed team",
+  assumptions: "Assumptions",
+  exclusions: "Exclusions",
 };
+
+/** Display order on the comparison page: group-level terms first, then per-country pricing. */
+export const GROUP_FIELD_ORDER: readonly string[] = [
+  "pricing_model",
+  "rebate_pass_back",
+  "payment_days",
+  "termination",
+  "audit_rights",
+  "ip_ownership",
+  "rate_card",
+  "proposed_team",
+  "assumptions",
+  "exclusions",
+];
+export const COUNTRY_FIELD_ORDER: readonly string[] = [
+  "commission",
+  "fixed_fee_annual",
+  "retainer_monthly",
+  ...CHANNELS.map((c) => `cpm.${c}`),
+];
 
 export function isFieldKey(key: string): key is FieldKey {
   if (key.startsWith("cpm.")) return (CHANNELS as readonly string[]).includes(key.slice(4));

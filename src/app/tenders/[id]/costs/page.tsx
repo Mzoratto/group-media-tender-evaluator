@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { MixVsNetwork, NetworkBadge, networkComparison } from "@/components/award-badges";
 import { CostCell } from "@/components/cost-cell";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CpmOverrideForm, FxRateForm } from "@/components/settings-forms";
@@ -9,7 +10,6 @@ import {
   bestMixSaving,
   CHANNEL_LABELS,
   CHANNELS,
-  cheapestFullCoverage,
   formatCount,
   formatMoney,
   formatPct,
@@ -49,14 +49,12 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
     }
     return { offer, costs: c, notes };
   });
-  const cheapestId = cheapestFullCoverage(
-    costs.map(({ offer, costs: c }) => ({ offerId: offer.offerId, countries: offer.input.countries, totalEur: c.group.totalEur })),
-    inputs.countries,
-  );
   const results = awardScenarios(offersForScenario, inputs.countries, tender.coordinationCostEur);
+  const networks = networkComparison(results, tender.nearTieTolerancePct);
   const bestMix = results.find((r) => r.kind === "best_mix");
   const saving = bestMixSaving(results);
   const savingAgainst = results.find((r) => r.offerId === saving?.cheapestNetworkOfferId);
+  const agencyOf = (offerId: string): string => inputs.offers.find((o) => o.offerId === offerId)?.agencyName ?? offerId;
 
   return (
     <div className="space-y-8">
@@ -80,12 +78,13 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
             Group totals
           </h3>
           <p className="text-xs text-slate-600">
-            {resolved.name} · annual cost of each offer across the countries it covers, in EUR
+            {resolved.name} · annual cost of each offer across the countries it covers, in EUR · near-tie tolerance{" "}
+            {formatPct(tender.nearTieTolerancePct, 2)}
           </p>
         </div>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {costs.map(({ offer, costs: c }) => {
-            const cheapest = offer.offerId === cheapestId;
+            const cheapest = networks?.kind === "clear" && offer.offerId === networks.bestId;
             const allCountries = offer.input.countries.length === inputs.countries.length;
             return (
               <li
@@ -107,11 +106,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                     </span>
                   )}
                 </div>
-                {cheapest && (
-                  <div className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
-                    Cheapest group-wide network
-                  </div>
-                )}
+                <NetworkBadge offerId={offer.offerId} comparison={networks} labelOf={agencyOf} />
               </li>
             );
           })}
@@ -124,12 +119,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
               <div className="mt-2 text-lg font-semibold tabular-nums">
                 {bestMix.totalEur ? formatMoney(bestMix.totalEur, "EUR") : <span className="text-amber-800">Incomplete</span>}
               </div>
-              {saving && savingAgainst && (
-                <div className={`text-xs font-medium ${saving.savingEur.isNegative() ? "text-amber-800" : "text-emerald-800"}`}>
-                  {formatMoney(saving.savingEur.abs(), "EUR")} ({formatPct(saving.savingPct.abs(), 2)}){" "}
-                  {saving.savingEur.isNegative() ? "above" : "below"} {savingAgainst.label}
-                </div>
-              )}
+              <MixVsNetwork saving={saving} againstLabel={savingAgainst?.label} tolerancePct={tender.nearTieTolerancePct} />
             </li>
           )}
         </ul>

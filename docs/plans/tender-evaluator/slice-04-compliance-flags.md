@@ -9,7 +9,7 @@ Flag rules (computed from confirmed or pending fields; recomputed whenever a fie
 | Flag | Raised when |
 |---|---|
 | `retained_rebate` | `rebate_pass_back.policy` is `retained` |
-| `undisclosed_rebate` | policy `undisclosed`, or `rebate_policy` not stated |
+| `undisclosed_rebate` | policy `undisclosed`, or `rebate_pass_back` not stated (slice 03 dropped the separate `rebate_policy` field) |
 | `missing_audit_rights` | tender requires audit rights and `audit_rights` is false or not stated |
 | `auto_renewal` | `termination.autoRenewal` is true |
 | `notice_too_long` | `termination.noticeDays` > tender `max_notice_days` |
@@ -22,6 +22,8 @@ Legal and Compliance workflow:
 - Per tender and offer, each flag and each applicable checklist item can be marked "Needs Legal review" or "Reviewed by Legal" with a note. The app never states whether something is legal.
 
 Seeded result: Ombrevale: retained rebate, auto-renewal. Tessaride: notice too long (120 > 90), payment terms not stated. Wrzosmark: unclear IP ownership, missing audit rights. Oltenvia: payment terms worse (30 < 60).
+
+**Open question Q1 (from slice 09, D28), waiting for the owner:** slice 09 adds an LLM step that also returns contract flags with quotes. Proposed: the rules above stay the source for these flags (recomputed from fields); LLM flags become pending suggestions shown beside them, and a flag only the LLM raised needs a person to confirm it. Build this slice so a flag records its origin (`rule` or `llm`) if the owner agrees.
 
 ## Dependencies
 
