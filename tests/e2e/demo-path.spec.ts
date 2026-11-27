@@ -28,6 +28,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(rebates.getByRole("cell").first()).toContainText("Retained by the agency");
   await expect(rebates.getByRole("cell").first()).toContainText("7.4 Volume-related incentives received from media owners are retained by the Agency");
   await expect(rebates.getByRole("cell").first()).toContainText("p. 4");
+  await expect(rebates.getByRole("cell").first()).toContainText("Retained rebates");
   const payment = terms.getByRole("row", { name: /^Payment terms/ });
   await expect(payment.getByRole("cell").nth(1)).toContainText("not stated");
   await expect(payment.getByRole("cell").nth(1)).toContainText("Not stated in the offer");
@@ -42,6 +43,26 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
 
   await page.goto("/audit");
   await expect(page.getByRole("row", { name: /Offer field · Ombrevale Media Network · Proposed team/ }).first()).toContainText("confirmed");
+
+  // Contract flags with their quotes: Petra sends the retained rebate to Legal, Laura marks it reviewed.
+  await page.goto("/tenders");
+  await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
+  await page.getByRole("link", { name: "Compliance", exact: true }).click();
+  const rebateFlag = page.getByRole("region", { name: "Ombrevale Media Network" }).getByRole("listitem").filter({ hasText: "Retained rebates" });
+  await expect(rebateFlag).toContainText("7.4 Volume-related incentives received from media owners are retained by the Agency");
+  await expect(rebateFlag.getByRole("button", { name: "Reviewed by Legal" })).toBeDisabled();
+  await rebateFlag.getByRole("textbox").fill("Clause 7.4 keeps all rebates");
+  await rebateFlag.getByRole("button", { name: "Needs Legal review", exact: true }).click();
+  await expect(rebateFlag).toContainText("Needs Legal review · Petra Valentová");
+  await expect(page.getByRole("region", { name: "Tessaride Collective" })).toContainText("Notice period longer than requested");
+
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByLabel("Acting as").selectOption({ label: "Laura Kazlauskienė · Legal & Compliance Counsel" }),
+  ]);
+  await page.reload();
+  await rebateFlag.getByRole("button", { name: "Reviewed by Legal" }).click();
+  await expect(rebateFlag).toContainText("Reviewed by Legal · Laura Kazlauskienė");
 
   // The planted sample: a paraphrased quote is "not found" and cannot be confirmed as extracted.
   await page.goto("/tenders");

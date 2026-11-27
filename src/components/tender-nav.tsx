@@ -11,9 +11,10 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
     { href: `${base}/offers`, label: "Offers" },
     { href: `${base}/costs`, label: "Costs" },
     { href: `${base}/scenarios`, label: "Scenarios" },
+    { href: `${base}/compliance`, label: "Compliance" },
   ];
   return (
-    <nav aria-label="Tender" className="flex gap-1 border-b border-slate-200">
+    <nav aria-label="Tender" className="flex gap-1 overflow-x-auto border-b border-slate-200">
       {items.map((item) => {
         const active = item.href === base ? pathname === base : pathname.startsWith(item.href);
         return (
@@ -21,7 +22,7 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${
               active ? "border-slate-900 text-slate-900" : "border-transparent text-slate-600 hover:text-slate-900"
             }`}
           >

@@ -2,8 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-status";
+import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
+import { LegalReviewForm } from "@/components/legal-review-form";
 import { ConfirmForm, CorrectionForm } from "@/components/review-forms";
+import { getReviewItems, offerFlags } from "@/db/queries/compliance";
 import { getOfferReview, type ReviewField } from "@/db/queries/offers";
+import { getTenderHeader } from "@/db/queries/tenders";
+import { getCurrentUser } from "@/lib/current-user";
+import { updateReviewStatus } from "../../compliance/actions";
 import { countryCurrency, countryName } from "@/domain/countries";
 import { describeFieldValue } from "@/domain/field-display";
 import { fieldFormDefaults, fieldFormKind } from "@/domain/field-input";
@@ -70,13 +76,26 @@ function DocumentPanel({ fileName, blocks, field }: { fileName: string; blocks: 
 export default async function OfferReviewPage({ params, searchParams }: PageProps<"/tenders/[id]/offers/[offerId]">) {
   await connection();
   const { id, offerId } = await params;
-  const review = await getOfferReview(id, offerId);
-  if (!review) notFound();
+  const [review, tender, reviews, user] = await Promise.all([getOfferReview(id, offerId), getTenderHeader(id), getReviewItems(id), getCurrentUser()]);
+  if (!review || !tender) notFound();
   const query = await searchParams;
   const str = (k: string): string => (typeof query[k] === "string" ? (query[k] as string) : "");
 
-  const show = str("show") === "all" || review.needsReview === 0 ? "all" : "open";
-  const listed = show === "open" ? review.fields.filter((f) => f.reviewStatus === "pending") : review.fields;
+  const flags = offerFlags(review, tender, reviews);
+  const flagsOf = (f: ReviewField) => flags.filter((x) => x.sourceFieldId === f.id);
+  const forLegal = review.fields.filter((f) => flagsOf(f).some((x) => x.review?.status === "needs_legal_review"));
+  const isLegal = user.role === "legal";
+  // Laura (role legal) starts on what waits for Legal; everyone else on what needs review.
+  const requestedShow = str("show");
+  const show: "open" | "all" | "legal" =
+    requestedShow === "all" || requestedShow === "legal" || requestedShow === "open"
+      ? requestedShow
+      : isLegal && forLegal.length > 0
+        ? "legal"
+        : review.needsReview === 0
+          ? "all"
+          : "open";
+  const listed = show === "open" ? review.fields.filter((f) => f.reviewStatus === "pending") : show === "legal" ? forLegal : review.fields;
   const selected = review.fields.find((f) => f.id === str("field")) ?? listed[0] ?? review.fields[0];
   const done = review.fields.find((f) => f.id === str("done"));
   const result = str("result");
@@ -113,15 +132,15 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_minmax(0,1fr)]">
         <nav aria-label="Fields" className="space-y-2">
-          <div className="flex gap-1 text-sm" role="group" aria-label="Which fields to list">
-            {(["open", "all"] as const).map((s) => (
+          <div className="flex flex-wrap gap-1 text-sm" role="group" aria-label="Which fields to list">
+            {(["open", "legal", "all"] as const).map((s) => (
               <Link
                 key={s}
                 href={`${base}?show=${s}${selected ? `&field=${selected.id}` : ""}`}
                 aria-current={show === s ? "page" : undefined}
                 className={`rounded-md px-2.5 py-1 ring-1 ring-inset ${show === s ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-300"}`}
               >
-                {s === "open" ? `Needs review (${review.needsReview})` : `All fields (${review.fields.length})`}
+                {s === "open" ? `Needs review (${review.needsReview})` : s === "legal" ? `Needs Legal review (${forLegal.length})` : `All fields (${review.fields.length})`}
               </Link>
             ))}
           </div>
@@ -138,6 +157,9 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
                   <span className="mt-1 flex flex-wrap gap-1">
                     <ReviewPill field={f} />
                     {f.verification !== "verified" && <VerificationPill verification={f.verification} />}
+                    {flagsOf(f).map((x) => (
+                      <FlagBadge key={x.key} flag={x} />
+                    ))}
                   </span>
                 </Link>
               </li>
@@ -155,6 +177,21 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
               <VerificationPill verification={selected.verification} />
               <ReviewPill field={selected} />
             </div>
+            {flagsOf(selected).map((flag) => (
+              <div key={flag.key} className="space-y-2 rounded-md border border-orange-200 bg-orange-50/50 p-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <FlagBadge flag={flag} />
+                  <LegalReviewPill review={flag.review} />
+                </div>
+                <p className="text-sm">{flag.detail}</p>
+                {flag.review?.note && <p className="text-xs text-slate-600">Note: {flag.review.note}</p>}
+                <LegalReviewForm
+                  label={`${review.agencyName}: ${flag.detail}`}
+                  canMarkReviewed={isLegal}
+                  action={updateReviewStatus.bind(null, { tenderId: id, offerId, subjectType: "flag", subjectKey: flag.key })}
+                />
+              </div>
+            ))}
             <SourceQuote quote={selected.sourceQuote} location={selected.sourceLocation} />
             {selected.sourceLocation && (
               <a href={`#${anchor(selected.sourceLocation)}`} className="text-xs font-medium underline">

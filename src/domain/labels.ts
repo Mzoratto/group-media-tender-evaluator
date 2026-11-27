@@ -59,6 +59,9 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   value: "Value",
   review_status: "Review status",
   fields_confirmed: "Fields confirmed",
+  status: "Status",
+  text: "Text",
+  archived: "Archived",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -67,4 +70,6 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   tender_reference_cpm: "Reference CPM",
   offer: "Offer review",
   offer_field: "Offer field",
+  review_item: "Legal review",
+  checklist_item: "Checklist item",
 };

@@ -65,6 +65,9 @@ export function AppHeader() {
           <Link href="/tenders" className="hover:text-slate-900">
             Tenders
           </Link>
+          <Link href="/compliance/checklists" className="hover:text-slate-900">
+            Checklists
+          </Link>
           <Link href="/audit" className="hover:text-slate-900">
             Audit log
           </Link>
