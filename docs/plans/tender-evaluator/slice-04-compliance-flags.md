@@ -23,7 +23,7 @@ Legal and Compliance workflow:
 
 Seeded result: Ombrevale: retained rebate, auto-renewal. Tessaride: notice too long (120 > 90), payment terms not stated. Wrzosmark: unclear IP ownership, missing audit rights. Oltenvia: payment terms worse (30 < 60).
 
-**Open question Q1 (from slice 09, D28), waiting for the owner:** slice 09 adds an LLM step that also returns contract flags with quotes. Proposed: the rules above stay the source for these flags (recomputed from fields); LLM flags become pending suggestions shown beside them, and a flag only the LLM raised needs a person to confirm it. Build this slice so a flag records its origin (`rule` or `llm`) if the owner agrees.
+**Flag source (D29, decided after PR #4):** the rules above are the source of contract flags. LLM flag suggestions and disagreements arrive in slice 09 in their own table; this slice's `offer_flags` holds rule flags only.
 
 ## Dependencies
 
