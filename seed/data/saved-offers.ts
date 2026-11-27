@@ -1,27 +1,41 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { isFieldKey, parseFieldValue } from "@/domain/offer-fields";
-import { verifyQuote, type ExtractedDocument } from "@/domain/quote-check";
+import { FLAG_TYPES, type FlagType } from "@/domain/flags";
+import { sameValue } from "@/domain/extraction-compare";
+import type { ExtractedDocument } from "@/domain/quote-check";
 import { extractText } from "@/extract";
-import { readSavedExtraction } from "../extractions/format";
+import { checkFields, checkFlags, decodeReturnedFields, type CheckedFlag } from "@/llm/extraction";
+import { readSavedExtraction, type SavedExtraction } from "../extractions/format";
 import { seedUuid } from "../ids";
 import { agencyId, offerFieldId, offerId, SEED_AGENCIES } from "./offers";
 import { offerDocumentSpecs } from "./offer-documents";
 import { SAMPLE_AGENCY, SAMPLE_TENDER_ID } from "./sample-tender";
 import { MAIN_TENDER_ID } from "./tender";
 
-// Reads every seeded offer's document and saved extraction from disk, runs the same text extraction and
-// quote check the app uses, and returns ready-to-insert rows. Review status follows D8.
+// Reads every seeded offer's document and saved extraction from disk, runs the same text extraction and checks
+// the app uses for live extraction (catalogue, quote check), and returns ready-to-insert rows.
+// Main offers use seed/extractions/recorded/<agency>.json when it exists (slice 09), else the hand-prepared file.
 
 const SEED_DIR = path.join(process.cwd(), "seed");
 
 /** D8: cost fields and the other verified terms are confirmed by the buyer; these still need a look. */
 const LEFT_PENDING = new Set(["proposed_team", "assumptions"]);
 
+export type SeedFlagSuggestion = CheckedFlag & { id: string };
+
 export type LoadedOffer = {
   tenderId: string;
   agency: { id: string; name: string; scope: "group" | "local"; homeCountry: string | null };
-  offer: { id: string; countries: string[]; receivedDaysAgo: number; extractionLabel: string };
+  offer: {
+    id: string;
+    countries: string[];
+    receivedDaysAgo: number;
+    extractionLabel: string;
+    fieldsModel: string | null;
+    flagsModel: string | null;
+    flagsLabel: string | null;
+  };
   document: { id: string; fileName: string; format: ExtractedDocument["format"]; sha256: string; textBlocks: ExtractedDocument["blocks"] };
   fields: {
     id: string;
@@ -34,7 +48,10 @@ export type LoadedOffer = {
     verification: "verified" | "unverified" | "not_stated";
     reviewStatus: "pending" | "confirmed";
   }[];
+  flagSuggestions: SeedFlagSuggestion[];
 };
+
+type Source = { file: string; kind: "hand-prepared" | "recorded" | "sample" };
 
 async function load(args: {
   tenderId: string;
@@ -43,36 +60,57 @@ async function load(args: {
   countries: string[];
   receivedDaysAgo: number;
   documentPath: string;
-  extractionPath: string;
+  source: Source;
+  /** For recordings: the hand-prepared answer key, to decide what the buyer has already confirmed. */
+  answerKey: SavedExtraction | null;
 }): Promise<LoadedOffer> {
   const bytes = new Uint8Array(await readFile(args.documentPath));
   const doc = await extractText({ name: path.basename(args.documentPath), bytes });
-  const saved = await readSavedExtraction(args.extractionPath);
+  const saved = await readSavedExtraction(args.source.file);
 
-  const fields = saved.fields.map((f) => {
-    if (!isFieldKey(f.key)) throw new Error(`${saved.source}: unknown field key ${f.key}`);
-    const value = f.value ?? null;
-    if (value !== null) parseFieldValue(f.key, value);
-    const verification =
-      value === null ? "not_stated" : f.quote !== null && verifyQuote(doc, f.quote, f.location).status === "verified" ? "verified" : "unverified";
-    const confirmed = verification === "verified" && !LEFT_PENDING.has(f.key);
+  const decoded = decodeReturnedFields(saved.fields);
+  const checked = checkFields(doc, args.countries, decoded.fields);
+  const dropped = [...decoded.dropped, ...checked.dropped];
+  // Hand-written files must fit the catalogue exactly; a recording keeps what the model returned and the seed
+  // leaves out what does not fit (the extraction check lists it).
+  if (args.source.kind !== "recorded" && dropped.length > 0) throw new Error(`${saved.source}: ${dropped.join("; ")}`);
+
+  const keyValue = (key: string, country: string | null): unknown =>
+    args.answerKey?.fields.find((f) => f.key === key && f.countryCode === country)?.value ?? null;
+  const fields = checked.fields.map((f) => {
+    // D8 stands for the buyer's review: for a recording, only what the buyer would have confirmed unchanged
+    // (verified and equal to the answer key) is confirmed; the rest waits for a person.
+    const agreesWithKey = args.source.kind !== "recorded" || (f.value !== null && sameValue(f.value, keyValue(f.key, f.countryCode)));
+    const confirmed = f.verification === "verified" && !LEFT_PENDING.has(f.key) && agreesWithKey;
     return {
       id: offerFieldId(args.offerId, f.countryCode, f.key),
       countryCode: f.countryCode,
       fieldKey: f.key,
-      value,
-      extractedValue: value,
+      value: f.value,
+      extractedValue: f.value,
       sourceQuote: f.quote,
       sourceLocation: f.location,
-      verification,
+      verification: f.verification,
       reviewStatus: confirmed ? "confirmed" : "pending",
     } as const;
   });
 
+  const flags = (saved.flags ?? []).filter((f): f is typeof f & { type: FlagType } => (FLAG_TYPES as readonly string[]).includes(f.type));
+  const checkedFlags = checkFlags(doc, args.countries, flags);
+  const flagSuggestions = checkedFlags.kept.map((f, i) => ({ ...f, id: seedUuid(`flag-suggestion:${args.offerId}:${i}:${f.type}:${f.countryCode ?? "group"}`) }));
+
   return {
     tenderId: args.tenderId,
     agency: args.agency,
-    offer: { id: args.offerId, countries: args.countries, receivedDaysAgo: args.receivedDaysAgo, extractionLabel: saved.label },
+    offer: {
+      id: args.offerId,
+      countries: args.countries,
+      receivedDaysAgo: args.receivedDaysAgo,
+      extractionLabel: saved.label,
+      fieldsModel: saved.fieldsModel ?? null,
+      flagsModel: saved.flags ? (saved.flagsModel ?? null) : null,
+      flagsLabel: saved.flags ? (saved.flagsLabel ?? saved.label) : null,
+    },
     document: {
       id: seedUuid(`document:${args.offerId}`),
       fileName: path.basename(args.documentPath),
@@ -81,14 +119,23 @@ async function load(args: {
       textBlocks: doc.blocks,
     },
     fields,
+    flagSuggestions,
   };
+}
+
+/** The recorded extraction of a main offer if one has been committed, else the hand-prepared answer key. */
+export function extractionSource(agencyKey: string): Source {
+  const recorded = path.join(SEED_DIR, "extractions", "recorded", `${agencyKey}.json`);
+  if (existsSync(recorded)) return { file: recorded, kind: "recorded" };
+  return { file: path.join(SEED_DIR, "extractions", "hand-prepared", `${agencyKey}.json`), kind: "hand-prepared" };
 }
 
 export async function loadSeedOffers(): Promise<LoadedOffer[]> {
   const specs = offerDocumentSpecs();
-  const main = SEED_AGENCIES.map((a) => {
+  const main = SEED_AGENCIES.map(async (a) => {
     const spec = specs.find((s) => s.agencyKey === a.key);
     if (!spec) throw new Error(`No offer document for ${a.key}`);
+    const source = extractionSource(a.key);
     return load({
       tenderId: MAIN_TENDER_ID,
       agency: { id: agencyId(a.key), name: a.name, scope: a.scope, homeCountry: a.homeCountry },
@@ -96,7 +143,8 @@ export async function loadSeedOffers(): Promise<LoadedOffer[]> {
       countries: a.countries,
       receivedDaysAgo: a.receivedDaysAgo,
       documentPath: path.join(SEED_DIR, "offers", "files", spec.fileName),
-      extractionPath: path.join(SEED_DIR, "extractions", "hand-prepared", `${a.key}.json`),
+      source,
+      answerKey: source.kind === "recorded" ? await readSavedExtraction(path.join(SEED_DIR, "extractions", "hand-prepared", `${a.key}.json`)) : null,
     });
   });
   const sample = load({
@@ -106,7 +154,8 @@ export async function loadSeedOffers(): Promise<LoadedOffer[]> {
     countries: SAMPLE_AGENCY.countries,
     receivedDaysAgo: SAMPLE_AGENCY.receivedDaysAgo,
     documentPath: path.join(SEED_DIR, "samples", "planted-cases.txt"),
-    extractionPath: path.join(SEED_DIR, "samples", "planted-cases.extraction.json"),
+    source: { file: path.join(SEED_DIR, "samples", "planted-cases.extraction.json"), kind: "sample" },
+    answerKey: null,
   });
   return Promise.all([...main, sample]);
 }

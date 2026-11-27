@@ -30,6 +30,11 @@ export type OfferSummary = {
   countries: string[];
   receivedOn: string;
   extractionLabel: string;
+  /**
+   * D28: who produced the fields and the flag suggestions. Models are null for hand-prepared data; flagsLabel is
+   * null when the offer has no flag suggestions (its flags come from the code rules only).
+   */
+  provenance: { fieldsModel: string | null; flagsModel: string | null; flagsLabel: string | null };
   needsReview: number;
   fields: ReviewField[];
 };
@@ -88,11 +93,27 @@ const offerColumns = {
   countries: offers.countries,
   receivedOn: offers.receivedOn,
   extractionLabel: offers.extractionLabel,
+  fieldsModel: offers.fieldsModel,
+  flagsModel: offers.flagsModel,
+  flagsLabel: offers.flagsLabel,
   agencyName: agencies.name,
   agencyScope: agencies.scope,
 };
 
-function summary(o: { offerId: string; countries: string[]; receivedOn: string; extractionLabel: string; agencyName: string; agencyScope: string }, fields: ReviewField[]): OfferSummary {
+function summary(
+  o: {
+    offerId: string;
+    countries: string[];
+    receivedOn: string;
+    extractionLabel: string;
+    fieldsModel: string | null;
+    flagsModel: string | null;
+    flagsLabel: string | null;
+    agencyName: string;
+    agencyScope: string;
+  },
+  fields: ReviewField[],
+): OfferSummary {
   return {
     offerId: o.offerId,
     agencyName: o.agencyName,
@@ -100,6 +121,7 @@ function summary(o: { offerId: string; countries: string[]; receivedOn: string; 
     countries: [...o.countries].sort((a, b) => countryOrder(a) - countryOrder(b)),
     receivedOn: o.receivedOn,
     extractionLabel: o.extractionLabel,
+    provenance: { fieldsModel: o.fieldsModel, flagsModel: o.flagsModel, flagsLabel: o.flagsLabel },
     needsReview: fields.filter((f) => f.reviewStatus === "pending").length,
     fields,
   };

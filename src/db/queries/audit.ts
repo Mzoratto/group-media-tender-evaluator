@@ -63,7 +63,7 @@ export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]
     .leftJoin(offerFields, and(eq(auditLog.entity, "offer_field"), sql`${offerFields.id}::text = ${auditLog.entityId}`))
     .leftJoin(
       offers,
-      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} when ${auditLog.entity} in ('review_item', 'score', 'score_suggestion') then left(${auditLog.entityId}, 36) end)`,
+      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} when ${auditLog.entity} in ('review_item', 'score', 'score_suggestion', 'flag_suggestion') then left(${auditLog.entityId}, 36) end)`,
     )
     .leftJoin(agencies, eq(agencies.id, offers.agencyId))
     // Scores: "<offer>:<criterion>:<scorer>"; suggestions: "<offer>:<suggestion>".
