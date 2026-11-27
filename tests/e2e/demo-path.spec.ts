@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { SEED_USERS } from "../../seed/data/users";
+
+const martinId = SEED_USERS.find((u) => u.key === "martin")?.id ?? "";
 
 // The three-minute demo path. Each slice extends this walk; it must pass with no API key.
 
@@ -30,8 +33,13 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   // Summary strip above the table: group totals, and which single network is cheapest in this scenario.
   const summary = page.getByRole("region", { name: "Group totals" });
   await expect(summary).toContainText("Expected scenario");
-  await expect(summary.getByRole("listitem").filter({ hasText: "Tessaride Collective" })).toContainText(
+  await expect(summary.getByRole("listitem").filter({ hasText: /^Tessaride Collective/ })).toContainText(
     "Cheapest group-wide network",
+  );
+
+  // The best-mix card sits in the same strip, with its saving against the cheapest network.
+  await expect(summary.getByRole("listitem").filter({ hasText: /^Best mix/ })).toContainText(
+    "518,662.86 EUR (5.02%) below Tessaride Collective alone",
   );
 
   // Channel split drawn per country.
@@ -46,11 +54,51 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(groupRow).not.toHaveText(expectedTotal ?? "");
   // With −20% volume the commission network becomes the cheaper single network.
   await expect(summary).toContainText("Low scenario");
-  await expect(summary.getByRole("listitem").filter({ hasText: "Ombrevale Media Network" })).toContainText(
+  await expect(summary.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText(
     "Cheapest group-wide network",
   );
 
   await page.getByRole("link", { name: /High/ }).click();
   await expect(page).toHaveURL(/scenario=high/);
   await expect(page.getByText("Demo with fictional data").first()).toBeVisible();
+
+  // Step 4: award scenarios. Each group-wide network alone versus the best mix.
+  await page.getByRole("link", { name: "Scenarios", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Award scenarios" })).toBeVisible();
+  await page.getByRole("link", { name: "Expected", exact: true }).click();
+  await expect(page.getByText("The best mix is chosen on cost only.")).toBeVisible();
+  await expect(page.getByText("The coordination cost changes the best-mix total only, not the score.")).toBeVisible();
+  const scenarioCards = page.getByRole("region", { name: "Scenario totals" });
+  await expect(scenarioCards.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network alone/ })).toContainText(
+    "10,379,460.39 EUR",
+  );
+  await expect(scenarioCards.getByRole("listitem").filter({ hasText: /^Tessaride Collective alone/ })).toContainText(
+    "10,325,891.68 EUR",
+  );
+  const bestMix = scenarioCards.getByRole("listitem").filter({ hasText: /^Best mix \(4 agencies\)/ });
+  await expect(bestMix).toContainText("9,807,228.82 EUR");
+  await expect(bestMix).toContainText("518,662.86 EUR (5.02%) below Tessaride Collective alone");
+
+  // The person acting is chosen in the header; edits are recorded under that name.
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByLabel("Acting as").selectOption({ label: "Martin Krejčí · Group Procurement Lead" }),
+  ]);
+  // The choice is kept in a cookie: it survives a reload.
+  await page.reload();
+  await expect(page.getByLabel("Acting as")).toHaveValue(martinId);
+
+  await page.getByLabel("Coordination cost per additional agency (EUR)").fill("10000");
+  await page.getByRole("button", { name: "Save coordination cost" }).click();
+  // Three additional agencies × 10,000 EUR, added to the best-mix total only.
+  await expect(bestMix).toContainText("9,837,228.82 EUR");
+  await expect(scenarioCards.getByRole("listitem").filter({ hasText: /^Tessaride Collective alone/ })).toContainText(
+    "10,325,891.68 EUR",
+  );
+
+  await page.getByRole("link", { name: "Audit log", exact: true }).click();
+  const auditRow = page.getByRole("row").filter({ hasText: "Coordination cost per additional agency (EUR)" }).first();
+  await expect(auditRow).toContainText("Martin Krejčí");
+  await expect(auditRow).toContainText("0.00");
+  await expect(auditRow).toContainText("10000.00");
 });

@@ -23,4 +23,12 @@ export {
   type OfferCosts,
   type OfferTotal,
 } from "./tender";
+export {
+  awardScenarios,
+  bestMixSaving,
+  type BestMixSaving,
+  type ScenarioCountry,
+  type ScenarioOffer,
+  type ScenarioResult,
+} from "./scenarios";
 export * from "./types";

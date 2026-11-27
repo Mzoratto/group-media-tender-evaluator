@@ -5,7 +5,6 @@ import {
   date,
   index,
   integer,
-  jsonb,
   numeric,
   pgTable,
   primaryKey,
@@ -14,6 +13,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { json } from "./json";
 
 // Money and rates are numeric columns read as strings (decimal.js in code). Never float columns.
 
@@ -25,6 +25,8 @@ export const users = pgTable(
     title: text("title").notNull(),
     role: text("role").notNull(),
     canApprove: boolean("can_approve").notNull().default(false),
+    /** The user the role switcher starts with when no (valid) cookie is set. */
+    isDefault: boolean("is_default").notNull().default(false),
   },
   (t) => [check("users_role_check", sql`${t.role} in ('procurement', 'marketing', 'media', 'brand_crm', 'legal')`)],
 );
@@ -184,7 +186,7 @@ export const offerFields = pgTable(
     countryCode: text("country_code"),
     fieldKey: text("field_key").notNull(),
     /** SQL NULL = not stated. */
-    value: jsonb("value"),
+    value: json("value"),
     reviewStatus: text("review_status").notNull().default("pending"),
     reviewedBy: uuid("reviewed_by").references(() => users.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),

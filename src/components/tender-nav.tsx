@@ -9,6 +9,7 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
   const items = [
     { href: base, label: "Overview" },
     { href: `${base}/costs`, label: "Costs" },
+    { href: `${base}/scenarios`, label: "Scenarios" },
   ];
   return (
     <nav aria-label="Tender" className="flex gap-1 border-b border-slate-200">

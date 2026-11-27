@@ -70,7 +70,7 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
     await db.transaction(async (tx) => {
       await tx
         .insert(t.users)
-        .values(SEED_USERS.map(({ id, name, title, role, canApprove }) => ({ id, name, title, role, canApprove })))
+        .values(SEED_USERS.map(({ id, name, title, role, canApprove, isDefault }) => ({ id, name, title, role, canApprove, isDefault })))
         .onConflictDoUpdate({ target: t.users.id, set: excludedExcept(t.users, ["id"]) });
 
       await tx
