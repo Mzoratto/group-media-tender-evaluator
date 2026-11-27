@@ -284,7 +284,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | 06 | Recommendation memo with named approval | ☑ | #7 |
 | 07 | Price-benchmarking database | ☑ | #8 |
 | 07b | Country view | ☑ | #10 |
-| DS1 | Design tokens and shell | ☐ | |
+| DS1 | Design tokens and shell | ☑ | #11 |
 | DS2 | Evaluation workspace | ☐ | |
 | 08 | Tender setup and draft brief | ☐ | |
 | 09 | Live extraction and live suggestions | ☐ | |
