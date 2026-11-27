@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { listAudit, listAuditTenders } from "@/db/queries/audit";
+import { listAudit, listAuditTenders, type AuditRow } from "@/db/queries/audit";
 import { CHANNEL_LABELS, type Channel } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { AUDIT_ENTITY_LABELS, AUDIT_FIELD_LABELS } from "@/domain/labels";
+import { FIELD_LABELS } from "@/domain/offer-fields";
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
@@ -12,12 +13,17 @@ function showValue(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
-/** "Exchange rate · CZK", "Reference CPM · Czech Republic · TV". */
-function subject(entity: string, entityId: string): string {
-  const label = AUDIT_ENTITY_LABELS[entity] ?? entity;
-  const parts = entityId.split(":").slice(1);
-  if (entity === "tender_fx_rate") return `${label} · ${parts[0]}`;
-  if (entity === "tender_reference_cpm") return `${label} · ${countryName(parts[0])} · ${CHANNEL_LABELS[parts[1] as Channel] ?? parts[1]}`;
+/** "Exchange rate · CZK", "Reference CPM · Czech Republic · TV", "Offer field · Wrzosmark Media · Audit rights". */
+function subject(r: AuditRow): string {
+  const label = AUDIT_ENTITY_LABELS[r.entity] ?? r.entity;
+  const parts = r.entityId.split(":").slice(1);
+  if (r.entity === "tender_fx_rate") return `${label} · ${parts[0]}`;
+  if (r.entity === "tender_reference_cpm") return `${label} · ${countryName(parts[0])} · ${CHANNEL_LABELS[parts[1] as Channel] ?? parts[1]}`;
+  if (r.entity === "offer_field" && r.fieldKey) {
+    const country = r.fieldCountry ? ` · ${countryName(r.fieldCountry)}` : "";
+    return `${label} · ${r.agencyName ?? "removed offer"} · ${FIELD_LABELS[r.fieldKey] ?? r.fieldKey}${country}`;
+  }
+  if (r.entity === "offer") return `${label} · ${r.agencyName ?? "removed offer"}`;
   return label;
 }
 
@@ -117,7 +123,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
                     )}
                   </td>
                   <td className="px-4 py-2">
-                    <span className="block text-xs text-slate-500">{subject(r.entity, r.entityId)}</span>
+                    <span className="block text-xs text-slate-500">{subject(r)}</span>
                     {AUDIT_FIELD_LABELS[r.field] ?? r.field}
                     {r.note && <span className="block text-xs text-slate-500">{r.note}</span>}
                   </td>

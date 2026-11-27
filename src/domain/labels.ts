@@ -56,10 +56,15 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   rate_date: "FX rate date",
   source_label: "FX rate source",
   override_cpm_local: "Reference CPM override (local currency)",
+  value: "Value",
+  review_status: "Review status",
+  fields_confirmed: "Fields confirmed",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   tender: "Tender settings",
   tender_fx_rate: "Exchange rate",
   tender_reference_cpm: "Reference CPM",
+  offer: "Offer review",
+  offer_field: "Offer field",
 };

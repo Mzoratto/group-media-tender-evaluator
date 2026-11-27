@@ -1,0 +1,166 @@
+{
+  "label": "saved (hand-prepared)",
+  "source": "oltenvia-media.pdf",
+  "fields": [
+    {
+      "key": "pricing_model",
+      "countryCode": null,
+      "value": "fixed_fee",
+      "quote": "Oltenvia charges a fixed annual fee, independent of media volume.",
+      "location": "p. 1"
+    },
+    {
+      "key": "fixed_fee_annual",
+      "countryCode": "RO",
+      "value": {
+        "amount": "480000",
+        "currency": "RON",
+        "tiers": null
+      },
+      "quote": "Annual fixed fee for Romania: 480,000 RON.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "RO",
+      "value": {
+        "amount": "11.70",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "RO",
+      "value": {
+        "amount": "27.00",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "RO",
+      "value": {
+        "amount": "6.30",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "RO",
+      "value": {
+        "amount": "9.90",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "RO",
+      "value": {
+        "amount": "8.10",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "rebate_pass_back",
+      "countryCode": null,
+      "value": {
+        "policy": "none",
+        "passBackPct": null
+      },
+      "quote": "Oltenvia does not receive volume rebates from media owners.",
+      "location": "p. 1"
+    },
+    {
+      "key": "payment_days",
+      "countryCode": null,
+      "value": 30,
+      "quote": "Invoices are due within 30 days of the invoice date.",
+      "location": "p. 2"
+    },
+    {
+      "key": "termination",
+      "countryCode": null,
+      "value": {
+        "noticeDays": 60,
+        "autoRenewal": false,
+        "autoRenewalTermMonths": null
+      },
+      "quote": "Notice period: 60 days; the contract does not renew automatically.",
+      "location": "p. 2"
+    },
+    {
+      "key": "audit_rights",
+      "countryCode": null,
+      "value": true,
+      "quote": "The client may audit agency records and media invoices.",
+      "location": "p. 2"
+    },
+    {
+      "key": "ip_ownership",
+      "countryCode": null,
+      "value": {
+        "creative": "client",
+        "data": "shared"
+      },
+      "quote": "Creative work belongs to the client; campaign data is shared between the client and the agency.",
+      "location": "p. 2"
+    },
+    {
+      "key": "rate_card",
+      "countryCode": null,
+      "value": [
+        {
+          "role": "Media planner",
+          "dayRate": "3000",
+          "currency": "RON"
+        },
+        {
+          "role": "Media buyer",
+          "dayRate": "2500",
+          "currency": "RON"
+        }
+      ],
+      "quote": "Media planner: 3,000 RON per day; media buyer: 2,500 RON per day.",
+      "location": "p. 2"
+    },
+    {
+      "key": "proposed_team",
+      "countryCode": null,
+      "value": [
+        "Client lead in Bucharest",
+        "Two buyers in Bucharest"
+      ],
+      "quote": "Team: a client lead and two buyers in Bucharest.",
+      "location": "p. 2"
+    },
+    {
+      "key": "assumptions",
+      "countryCode": null,
+      "value": [
+        "Prices assume the reference plan volumes for Romania"
+      ],
+      "quote": "Assumptions: prices assume the reference plan volumes for Romania.",
+      "location": "p. 2"
+    },
+    {
+      "key": "exclusions",
+      "countryCode": null,
+      "value": [
+        "Creative production",
+        "Research"
+      ],
+      "quote": "Exclusions: creative production and research.",
+      "location": "p. 2"
+    }
+  ]
+}

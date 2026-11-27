@@ -1,0 +1,539 @@
+{
+  "label": "saved (hand-prepared)",
+  "source": "tessaride-collective.docx",
+  "fields": [
+    {
+      "key": "pricing_model",
+      "countryCode": null,
+      "value": "retainer",
+      "quote": "We work on a fixed monthly retainer per market, independent of media volume.",
+      "location": "¶ 6"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "CZ",
+      "value": {
+        "amount": "230000",
+        "currency": "CZK",
+        "tiers": null
+      },
+      "quote": "Czech Republic: monthly retainer of 230,000 CZK.",
+      "location": "¶ 7"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "CZ",
+      "value": {
+        "amount": "99.00",
+        "currency": "CZK"
+      },
+      "quote": "Czech Republic CPM (CZK): TV 99.00; online video 198.00; display 49.50; paid social 74.25; out-of-home 61.88.",
+      "location": "¶ 15"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "CZ",
+      "value": {
+        "amount": "198.00",
+        "currency": "CZK"
+      },
+      "quote": "Czech Republic CPM (CZK): TV 99.00; online video 198.00; display 49.50; paid social 74.25; out-of-home 61.88.",
+      "location": "¶ 15"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "CZ",
+      "value": {
+        "amount": "49.50",
+        "currency": "CZK"
+      },
+      "quote": "Czech Republic CPM (CZK): TV 99.00; online video 198.00; display 49.50; paid social 74.25; out-of-home 61.88.",
+      "location": "¶ 15"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "CZ",
+      "value": {
+        "amount": "74.25",
+        "currency": "CZK"
+      },
+      "quote": "Czech Republic CPM (CZK): TV 99.00; online video 198.00; display 49.50; paid social 74.25; out-of-home 61.88.",
+      "location": "¶ 15"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "CZ",
+      "value": {
+        "amount": "61.88",
+        "currency": "CZK"
+      },
+      "quote": "Czech Republic CPM (CZK): TV 99.00; online video 198.00; display 49.50; paid social 74.25; out-of-home 61.88.",
+      "location": "¶ 15"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "SK",
+      "value": {
+        "amount": "2500",
+        "currency": "EUR",
+        "tiers": null
+      },
+      "quote": "Slovakia: monthly retainer of 2,500 EUR.",
+      "location": "¶ 8"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "SK",
+      "value": {
+        "amount": "3.31",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.31; online video 6.90; display 1.66; paid social 2.58; out-of-home 2.02.",
+      "location": "¶ 16"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "SK",
+      "value": {
+        "amount": "6.90",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.31; online video 6.90; display 1.66; paid social 2.58; out-of-home 2.02.",
+      "location": "¶ 16"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "SK",
+      "value": {
+        "amount": "1.66",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.31; online video 6.90; display 1.66; paid social 2.58; out-of-home 2.02.",
+      "location": "¶ 16"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "SK",
+      "value": {
+        "amount": "2.58",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.31; online video 6.90; display 1.66; paid social 2.58; out-of-home 2.02.",
+      "location": "¶ 16"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "SK",
+      "value": {
+        "amount": "2.02",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.31; online video 6.90; display 1.66; paid social 2.58; out-of-home 2.02.",
+      "location": "¶ 16"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "PL",
+      "value": {
+        "amount": "17200",
+        "currency": "PLN",
+        "tiers": null
+      },
+      "quote": "Poland: monthly retainer of 17,200 PLN.",
+      "location": "¶ 9"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "PL",
+      "value": {
+        "amount": "15.85",
+        "currency": "PLN"
+      },
+      "quote": "Poland CPM (PLN): TV 15.85; online video 32.53; display 7.92; paid social 12.10; out-of-home 10.01.",
+      "location": "¶ 17"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "PL",
+      "value": {
+        "amount": "32.53",
+        "currency": "PLN"
+      },
+      "quote": "Poland CPM (PLN): TV 15.85; online video 32.53; display 7.92; paid social 12.10; out-of-home 10.01.",
+      "location": "¶ 17"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "PL",
+      "value": {
+        "amount": "7.92",
+        "currency": "PLN"
+      },
+      "quote": "Poland CPM (PLN): TV 15.85; online video 32.53; display 7.92; paid social 12.10; out-of-home 10.01.",
+      "location": "¶ 17"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "PL",
+      "value": {
+        "amount": "12.10",
+        "currency": "PLN"
+      },
+      "quote": "Poland CPM (PLN): TV 15.85; online video 32.53; display 7.92; paid social 12.10; out-of-home 10.01.",
+      "location": "¶ 17"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "PL",
+      "value": {
+        "amount": "10.01",
+        "currency": "PLN"
+      },
+      "quote": "Poland CPM (PLN): TV 15.85; online video 32.53; display 7.92; paid social 12.10; out-of-home 10.01.",
+      "location": "¶ 17"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "RO",
+      "value": {
+        "amount": "21000",
+        "currency": "RON",
+        "tiers": null
+      },
+      "quote": "Romania: monthly retainer of 21,000 RON.",
+      "location": "¶ 10"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "RO",
+      "value": {
+        "amount": "12.74",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 12.74; online video 29.40; display 6.86; paid social 10.78; out-of-home 8.82.",
+      "location": "¶ 18"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "RO",
+      "value": {
+        "amount": "29.40",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 12.74; online video 29.40; display 6.86; paid social 10.78; out-of-home 8.82.",
+      "location": "¶ 18"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "RO",
+      "value": {
+        "amount": "6.86",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 12.74; online video 29.40; display 6.86; paid social 10.78; out-of-home 8.82.",
+      "location": "¶ 18"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "RO",
+      "value": {
+        "amount": "10.78",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 12.74; online video 29.40; display 6.86; paid social 10.78; out-of-home 8.82.",
+      "location": "¶ 18"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "RO",
+      "value": {
+        "amount": "8.82",
+        "currency": "RON"
+      },
+      "quote": "Romania CPM (RON): TV 12.74; online video 29.40; display 6.86; paid social 10.78; out-of-home 8.82.",
+      "location": "¶ 18"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "HR",
+      "value": {
+        "amount": "2200",
+        "currency": "EUR",
+        "tiers": null
+      },
+      "quote": "Croatia: monthly retainer of 2,200 EUR.",
+      "location": "¶ 11"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "HR",
+      "value": {
+        "amount": "3.33",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.33; online video 6.86; display 1.67; paid social 2.65; out-of-home 2.06.",
+      "location": "¶ 19"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "HR",
+      "value": {
+        "amount": "6.86",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.33; online video 6.86; display 1.67; paid social 2.65; out-of-home 2.06.",
+      "location": "¶ 19"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "HR",
+      "value": {
+        "amount": "1.67",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.33; online video 6.86; display 1.67; paid social 2.65; out-of-home 2.06.",
+      "location": "¶ 19"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "HR",
+      "value": {
+        "amount": "2.65",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.33; online video 6.86; display 1.67; paid social 2.65; out-of-home 2.06.",
+      "location": "¶ 19"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "HR",
+      "value": {
+        "amount": "2.06",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.33; online video 6.86; display 1.67; paid social 2.65; out-of-home 2.06.",
+      "location": "¶ 19"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "ME",
+      "value": {
+        "amount": "1400",
+        "currency": "EUR",
+        "tiers": null
+      },
+      "quote": "Montenegro: monthly retainer of 1,400 EUR.",
+      "location": "¶ 12"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "ME",
+      "value": {
+        "amount": "2.18",
+        "currency": "EUR"
+      },
+      "quote": "Montenegro CPM (EUR): TV 2.18; online video 4.95; display 1.19; paid social 1.98; out-of-home 1.49.",
+      "location": "¶ 20"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "ME",
+      "value": {
+        "amount": "4.95",
+        "currency": "EUR"
+      },
+      "quote": "Montenegro CPM (EUR): TV 2.18; online video 4.95; display 1.19; paid social 1.98; out-of-home 1.49.",
+      "location": "¶ 20"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "ME",
+      "value": {
+        "amount": "1.19",
+        "currency": "EUR"
+      },
+      "quote": "Montenegro CPM (EUR): TV 2.18; online video 4.95; display 1.19; paid social 1.98; out-of-home 1.49.",
+      "location": "¶ 20"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "ME",
+      "value": {
+        "amount": "1.98",
+        "currency": "EUR"
+      },
+      "quote": "Montenegro CPM (EUR): TV 2.18; online video 4.95; display 1.19; paid social 1.98; out-of-home 1.49.",
+      "location": "¶ 20"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "ME",
+      "value": {
+        "amount": "1.49",
+        "currency": "EUR"
+      },
+      "quote": "Montenegro CPM (EUR): TV 2.18; online video 4.95; display 1.19; paid social 1.98; out-of-home 1.49.",
+      "location": "¶ 20"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "LT",
+      "value": {
+        "amount": "1800",
+        "currency": "EUR",
+        "tiers": null
+      },
+      "quote": "Lithuania: monthly retainer of 1,800 EUR.",
+      "location": "¶ 13"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "LT",
+      "value": {
+        "amount": "3.17",
+        "currency": "EUR"
+      },
+      "quote": "Lithuania CPM (EUR): TV 3.17; online video 7.13; display 1.68; paid social 2.57; out-of-home 1.98.",
+      "location": "¶ 21"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "LT",
+      "value": {
+        "amount": "7.13",
+        "currency": "EUR"
+      },
+      "quote": "Lithuania CPM (EUR): TV 3.17; online video 7.13; display 1.68; paid social 2.57; out-of-home 1.98.",
+      "location": "¶ 21"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "LT",
+      "value": {
+        "amount": "1.68",
+        "currency": "EUR"
+      },
+      "quote": "Lithuania CPM (EUR): TV 3.17; online video 7.13; display 1.68; paid social 2.57; out-of-home 1.98.",
+      "location": "¶ 21"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "LT",
+      "value": {
+        "amount": "2.57",
+        "currency": "EUR"
+      },
+      "quote": "Lithuania CPM (EUR): TV 3.17; online video 7.13; display 1.68; paid social 2.57; out-of-home 1.98.",
+      "location": "¶ 21"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "LT",
+      "value": {
+        "amount": "1.98",
+        "currency": "EUR"
+      },
+      "quote": "Lithuania CPM (EUR): TV 3.17; online video 7.13; display 1.68; paid social 2.57; out-of-home 1.98.",
+      "location": "¶ 21"
+    },
+    {
+      "key": "rebate_pass_back",
+      "countryCode": null,
+      "value": {
+        "policy": "passed_back",
+        "passBackPct": "1"
+      },
+      "quote": "Tessaride passes back to the client 1% of net media cost as a volume rebate, credited quarterly.",
+      "location": "¶ 23"
+    },
+    {
+      "key": "payment_days",
+      "countryCode": null,
+      "value": null,
+      "quote": null,
+      "location": null
+    },
+    {
+      "key": "termination",
+      "countryCode": null,
+      "value": {
+        "noticeDays": 120,
+        "autoRenewal": false,
+        "autoRenewalTermMonths": null
+      },
+      "quote": "Either party may end the agreement with 120 days' written notice; the agreement does not renew automatically.",
+      "location": "¶ 25"
+    },
+    {
+      "key": "audit_rights",
+      "countryCode": null,
+      "value": true,
+      "quote": "The client has full audit rights over media invoices and rebate statements.",
+      "location": "¶ 27"
+    },
+    {
+      "key": "ip_ownership",
+      "countryCode": null,
+      "value": {
+        "creative": "client",
+        "data": "client"
+      },
+      "quote": "Creative work and data created for the client are owned by the client.",
+      "location": "¶ 28"
+    },
+    {
+      "key": "rate_card",
+      "countryCode": null,
+      "value": [
+        {
+          "role": "Strategy lead",
+          "dayRate": "1200",
+          "currency": "EUR"
+        },
+        {
+          "role": "Media buyer",
+          "dayRate": "600",
+          "currency": "EUR"
+        },
+        {
+          "role": "Data analyst",
+          "dayRate": "750",
+          "currency": "EUR"
+        }
+      ],
+      "quote": "Strategy lead: 1,200 EUR per day; media buyer: 600 EUR per day; data analyst: 750 EUR per day.",
+      "location": "¶ 30"
+    },
+    {
+      "key": "proposed_team",
+      "countryCode": null,
+      "value": [
+        "Group strategy lead in Bratislava",
+        "Buyers in each market",
+        "Central data analyst"
+      ],
+      "quote": "Our team: a group strategy lead in Bratislava, buyers in each market and a central data analyst.",
+      "location": "¶ 31"
+    },
+    {
+      "key": "assumptions",
+      "countryCode": null,
+      "value": [
+        "Retainers cover planning and buying for the volumes in the brief"
+      ],
+      "quote": "Assumptions: retainers cover planning and buying for the volumes in the brief.",
+      "location": "¶ 32"
+    },
+    {
+      "key": "exclusions",
+      "countryCode": null,
+      "value": [
+        "Creative production",
+        "Out-of-home production",
+        "Travel"
+      ],
+      "quote": "Exclusions: creative production, out-of-home production and travel are invoiced separately.",
+      "location": "¶ 33"
+    }
+  ]
+}

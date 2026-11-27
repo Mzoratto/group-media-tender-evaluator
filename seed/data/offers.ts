@@ -1,4 +1,4 @@
-import { CHANNELS, dec, type Channel } from "@/domain/calc";
+import { dec, type Channel } from "@/domain/calc";
 import { countryCurrency, type CountryCode } from "@/domain/countries";
 import type { FieldValues } from "@/domain/offer-fields";
 import { seedUuid } from "../ids";
@@ -120,25 +120,6 @@ export function quotedCpm(agency: AgencySpec, country: CountryCode, channel: Cha
   return dec(SEED_REFERENCE_CPMS[country][channel]).times(factor).toFixed(2);
 }
 
-export type SeedOfferField = { id: string; offerId: string; countryCode: CountryCode | null; fieldKey: string; value: unknown };
-
-/** Cost-relevant fields for all four offers (slice 01). Slice 03 adds the remaining fields. */
-export function seedOfferFields(): SeedOfferField[] {
-  const out: SeedOfferField[] = [];
-  for (const agency of SEED_AGENCIES) {
-    const oid = offerId(agency.key);
-    const push = (countryCode: CountryCode | null, fieldKey: string, value: unknown): void => {
-      out.push({ id: seedUuid(`field:${oid}:${countryCode ?? "group"}:${fieldKey}`), offerId: oid, countryCode, fieldKey, value });
-    };
-    push(null, "pricing_model", agency.pricingModel);
-    push(null, "rebate_pass_back", agency.rebate);
-    for (const country of agency.countries) {
-      for (const channel of CHANNELS) {
-        push(country, `cpm.${channel}`, { amount: quotedCpm(agency, country, channel), currency: countryCurrency(country) });
-      }
-      const rem = agency.remuneration(country);
-      push(country, rem.key, rem.value);
-    }
-  }
-  return out;
-}
+/** Fixed id per offer field, so re-seeding restores the same rows (D20). */
+export const offerFieldId = (oid: string, countryCode: string | null, fieldKey: string): string =>
+  seedUuid(`field:${oid}:${countryCode ?? "group"}:${fieldKey}`);

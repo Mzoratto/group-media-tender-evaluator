@@ -177,6 +177,24 @@ export const offers = pgTable(
   (t) => [unique("offers_tender_agency_unique").on(t.tenderId, t.agencyId)],
 );
 
+/** The offer document as text (D19): the file bytes are not stored, only located text blocks. */
+export const offerDocuments = pgTable(
+  "offer_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    offerId: uuid("offer_id")
+      .notNull()
+      .unique()
+      .references(() => offers.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    format: text("format").notNull(),
+    sha256: text("sha256").notNull(),
+    /** `{ location, text }[]`: "p. 3", "¶ 12" or "Sheet!B4". */
+    textBlocks: json("text_blocks").notNull(),
+  },
+  (t) => [check("offer_documents_format_check", sql`${t.format} in ('pdf', 'docx', 'xlsx', 'text')`)],
+);
+
 export const offerFields = pgTable(
   "offer_fields",
   {
@@ -187,14 +205,26 @@ export const offerFields = pgTable(
     /** Null = stated at group level. */
     countryCode: text("country_code"),
     fieldKey: text("field_key").notNull(),
-    /** SQL NULL = not stated. */
+    /** Current value, used by every calculation. SQL NULL = not stated. */
     value: json("value"),
+    /** What the extraction returned; kept unchanged when a person corrects `value`. */
+    extractedValue: json("extracted_value"),
+    sourceQuote: text("source_quote"),
+    sourceLocation: text("source_location"),
+    /** Code's quote check (D19): verified, unverified (quote not in the document) or not_stated. */
+    verification: text("verification").notNull(),
     reviewStatus: text("review_status").notNull().default("pending"),
     reviewedBy: uuid("reviewed_by").references(() => users.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    correctionReason: text("correction_reason"),
   },
   (t) => [
     unique("offer_fields_offer_country_key_unique").on(t.offerId, t.countryCode, t.fieldKey).nullsNotDistinct(),
     check("offer_fields_review_status_check", sql`${t.reviewStatus} in ('pending', 'confirmed', 'corrected')`),
+    check("offer_fields_verification_check", sql`${t.verification} in ('verified', 'unverified', 'not_stated')`),
+    check(
+      "offer_fields_correction_reason_check",
+      sql`${t.reviewStatus} <> 'corrected' or length(trim(${t.correctionReason})) > 0`,
+    ),
   ],
 );

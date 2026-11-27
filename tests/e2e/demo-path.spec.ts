@@ -19,6 +19,42 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   }
   await expect(offers.getByRole("article")).toHaveCount(4);
 
+  // Step 2: offer comparison on the seeded documents, every value with its quote; review one field.
+  await page.getByRole("link", { name: "Offers", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Offers and extraction review" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("2 of 52 fields need review");
+  const terms = page.getByRole("table", { name: "Terms stated once per offer" });
+  const rebates = terms.getByRole("row", { name: /^Rebates/ });
+  await expect(rebates.getByRole("cell").first()).toContainText("Retained by the agency");
+  await expect(rebates.getByRole("cell").first()).toContainText("7.4 Volume-related incentives received from media owners are retained by the Agency");
+  await expect(rebates.getByRole("cell").first()).toContainText("p. 4");
+  const payment = terms.getByRole("row", { name: /^Payment terms/ });
+  await expect(payment.getByRole("cell").nth(1)).toContainText("not stated");
+  await expect(payment.getByRole("cell").nth(1)).toContainText("Not stated in the offer");
+
+  await page.getByRole("link", { name: "Review fields of Ombrevale Media Network" }).click();
+  await expect(page.getByRole("heading", { name: "Proposed team", level: 2 })).toBeVisible();
+  await expect(page.locator("mark")).toContainText("Proposed team: a group account director in Prague");
+  await page.getByRole("button", { name: "Confirm as extracted" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Confirmed: Proposed team" })).toContainText("Next: Assumptions.");
+  await expect(page.getByText("1 of 52 fields need review")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Assumptions", level: 2 })).toBeVisible();
+
+  await page.goto("/audit");
+  await expect(page.getByRole("row", { name: /Offer field · Ombrevale Media Network · Proposed team/ }).first()).toContainText("confirmed");
+
+  // The planted sample: a paraphrased quote is "not found" and cannot be confirmed as extracted.
+  await page.goto("/tenders");
+  await page.getByRole("link", { name: "Sample: planted test cases" }).click();
+  await page.getByRole("link", { name: "Offers", exact: true }).click();
+  await page.getByRole("link", { name: /Review fields of Sample agency/ }).click();
+  await page.getByRole("navigation", { name: "Fields" }).getByRole("link", { name: /Proposed team/ }).click();
+  await expect(page.getByText("Quote not found in document").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm as extracted" })).toBeDisabled();
+
+  await page.goto("/tenders");
+  await page.getByRole("link", { name: /group media buying for a multi-market brand campaign/ }).click();
+
   // Step 3: cost normalisation with formula, rate and scenario switch.
   await page.getByRole("link", { name: "Costs", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Cost normalisation" })).toBeVisible();
