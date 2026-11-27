@@ -64,6 +64,20 @@
       "when": 1795781041310,
       "tag": "0008_memo_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795782772053,
+      "tag": "0009_memo_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795782862991,
+      "tag": "0010_tender_stage",
+      "breakpoints": true
     }
   ]
 }

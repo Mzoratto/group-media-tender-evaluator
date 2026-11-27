@@ -65,6 +65,7 @@ function inputs(overrides: Partial<MemoInputs> = {}): MemoInputs {
     openQuestions: [{ agencyName: "Tessaride Collective", text: "Payment terms: not stated" }],
     pendingSuggestions: 0,
     approvers: ["Martin Krejčí", "Ana Popescu"],
+    proposal: null,
     ...overrides,
   };
 }
@@ -89,9 +90,9 @@ describe("buildMemo", () => {
   it("states the trade-off in numbers: cost against the cheapest, agencies, criteria that differ most, open flags", () => {
     const { tradeOff } = buildMemo(inputs());
     expect(tradeOff.cost).toEqual([
-      "Best mix (4 agencies): 9,807,228.82 EUR, the lowest cost.",
-      "Tessaride Collective alone: 10,325,891.68 EUR, 518,662.86 EUR (5.29%) more than the lowest.",
-      "Ombrevale Media Network alone: 10,379,460.39 EUR, 572,231.57 EUR (5.83%) more than the lowest.",
+      "Best mix (4 agencies): 9,807,228.82 EUR, 518,662.86 EUR (5.02%) below the cheapest single network.",
+      "Tessaride Collective alone: 10,325,891.68 EUR, the cheapest single network.",
+      "Ombrevale Media Network alone: 10,379,460.39 EUR, 53,568.71 EUR (0.52%) above the cheapest single network.",
     ]);
     expect(tradeOff.agencies).toEqual([
       "Ombrevale Media Network alone: 1 agency to manage.",
@@ -136,6 +137,22 @@ describe("buildMemo", () => {
 
   it("recommends nothing: no option is marked as recommended", () => {
     expect(JSON.stringify(buildMemo(inputs()))).not.toMatch(/recommend/i);
+  });
+
+  it("carries the procurement proposal unchanged, and changing it changes the hash", () => {
+    const proposal = {
+      optionId: "tes",
+      optionLabel: "Tessaride Collective alone",
+      reasons: "One agency, local buyers everywhere; 0.52% above the cheapest single network.",
+      proposedByName: "Petra Valentová",
+      proposedAt: "2026-11-27T10:00:00.000Z",
+    };
+    const withProposal = buildMemo(inputs({ proposal }));
+    expect(withProposal.proposal).toEqual(proposal);
+    expect(buildMemo(inputs()).proposal).toBeNull();
+    const changed = buildMemo(inputs({ proposal: { ...proposal, reasons: `${proposal.reasons} Revised.` } }));
+    expect(memoHash(changed)).not.toBe(memoHash(withProposal));
+    expect(memoHash(withProposal)).not.toBe(memoHash(buildMemo(inputs())));
   });
 });
 

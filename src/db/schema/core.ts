@@ -62,7 +62,8 @@ export const tenders = pgTable(
       "tenders_category_check",
       sql`${t.category} in ('media_buying', 'creative', 'production', 'sponsorship', 'crm_tooling')`,
     ),
-    check("tenders_status_check", sql`${t.status} in ('draft', 'open', 'evaluation', 'recommended', 'approved')`),
+    // The stored stage stops at evaluation; "award approved" is derived from the memo's approval.
+    check("tenders_status_check", sql`${t.status} in ('draft', 'open', 'evaluation')`),
   ],
 );
 

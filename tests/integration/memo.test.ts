@@ -2,17 +2,18 @@ import { and, eq, gte } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { approveMemo } from "@/db/mutations/memo";
+import { proposeOption } from "@/db/mutations/memo-proposal";
 import { resolveSuggestion } from "@/db/mutations/scoring";
 import { setCoordinationCost } from "@/db/mutations/tender-settings";
-import { getMemo } from "@/db/queries/memo";
-import { auditLog, memoApprovals } from "@/db/schema";
+import { getMemo, getTenderStatusLabel } from "@/db/queries/memo";
+import { auditLog, memoApprovals, memoProposals } from "@/db/schema";
 import { resolveDatabaseUrls } from "@/db/target";
 import { seedDatabase } from "../../seed/seed";
 import { MAIN_TENDER_ID } from "../../seed/data/tender";
 import { SEED_USERS } from "../../seed/data/users";
 import { seedUuid } from "../../seed/ids";
 
-// Runs on the Neon "test" branch. Approvals are visitor data the seed does not own; this file clears them.
+// Runs on the Neon "test" branch. Approvals and proposals are visitor data the seed does not own; this file clears them.
 const urls = resolveDatabaseUrls("test", { ...process.env, DATABASE_URL: "dev-not-used", DATABASE_URL_UNPOOLED: "dev-not-used" });
 const user = (key: string) => {
   const u = SEED_USERS.find((x) => x.key === key);
@@ -22,7 +23,11 @@ const user = (key: string) => {
 const petra = user("petra");
 const martin = user("martin");
 const ana = user("ana");
-const clearApprovals = () => db.delete(memoApprovals).where(eq(memoApprovals.tenderId, MAIN_TENDER_ID));
+const laura = user("laura");
+const clearApprovals = async () => {
+  await db.delete(memoApprovals).where(eq(memoApprovals.tenderId, MAIN_TENDER_ID));
+  await db.delete(memoProposals).where(eq(memoProposals.tenderId, MAIN_TENDER_ID));
+};
 
 beforeAll(clearApprovals);
 afterAll(async () => {
@@ -45,7 +50,7 @@ describe("memo on the seeded tender", () => {
 
   it("states the trade-off, the price-weight sensitivity and the formula's effect", async () => {
     const memo = (await getMemo(MAIN_TENDER_ID))?.memo;
-    expect(memo?.tradeOff.cost[0]).toBe("Best mix (4 agencies): 9,807,228.82 EUR, the lowest cost.");
+    expect(memo?.tradeOff.cost[0]).toBe("Best mix (4 agencies): 9,807,228.82 EUR, 518,662.86 EUR (5.02%) below the cheapest single network.");
     expect(memo?.tradeOff.agencies).toContain("Best mix (4 agencies): 4 agencies to manage.");
     expect(memo?.tradeOff.criteria).toHaveLength(2);
     expect(memo?.sensitivity.some((s) => /^Best mix \(4 agencies\) ranks first if price is weighted at [\d.]+% or more\.$/.test(s))).toBe(true);
@@ -83,7 +88,43 @@ describe("approveMemo", () => {
     const after = await getMemo(MAIN_TENDER_ID);
     expect(after?.status.kind).toBe("out_of_date");
     // The approved version stays viewable.
-    expect(after?.status.kind !== "not_approved" && after?.status.approval.snapshot.tradeOff.cost[0]).toBe("Best mix (4 agencies): 9,807,228.82 EUR, the lowest cost.");
+    expect(after?.status.kind !== "not_approved" && after?.status.approval.snapshot.tradeOff.cost[0]).toBe(
+      "Best mix (4 agencies): 9,807,228.82 EUR, 518,662.86 EUR (5.02%) below the cheapest single network.",
+    );
     await setCoordinationCost(MAIN_TENDER_ID, "0.00", martin);
+  });
+});
+
+describe("procurement proposal and tender status", () => {
+  it("is entered by the procurement role, audited, and makes an earlier approval out of date", async () => {
+    // The previous test left a current approval of the best mix.
+    expect(await getTenderStatusLabel(MAIN_TENDER_ID, "evaluation")).toBe("Award approved: Best mix (4 agencies)");
+
+    const reasons = "One agency to manage, local buyers in every market; 0.52% above the cheapest single network.";
+    await expect(proposeOption({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", reasons }, laura)).rejects.toThrow(/procurement role/);
+    const since = new Date();
+    const tessaride = (await getMemo(MAIN_TENDER_ID))?.memo.options.find((o) => o.label === "Tessaride Collective alone");
+    if (!tessaride) throw new Error("option missing");
+    await proposeOption({ tenderId: MAIN_TENDER_ID, optionId: tessaride.id, reasons }, petra);
+
+    const memo = await getMemo(MAIN_TENDER_ID);
+    expect(memo?.memo.proposal).toMatchObject({ optionLabel: "Tessaride Collective alone", reasons, proposedByName: petra.name });
+    expect(memo?.status.kind).toBe("out_of_date");
+    expect(await getTenderStatusLabel(MAIN_TENDER_ID, "evaluation")).toBe("In evaluation (approval out of date)");
+    const [row] = await db.select().from(auditLog).where(and(eq(auditLog.field, "proposal"), gte(auditLog.at, since)));
+    expect(row).toMatchObject({ entity: "memo", newValue: "Tessaride Collective alone", note: reasons, userName: petra.name });
+  });
+
+  it("lets the approver approve a different option than proposed, keeping both on record", async () => {
+    await approveMemo({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", comment: "Saving outweighs managing four agencies." }, martin);
+    const memo = await getMemo(MAIN_TENDER_ID);
+    expect(memo?.status).toMatchObject({ kind: "approved", approval: { optionLabel: "Best mix (4 agencies)" } });
+    expect(memo?.status.kind !== "not_approved" && memo?.status.approval.snapshot.proposal?.optionLabel).toBe("Tessaride Collective alone");
+    expect(await getTenderStatusLabel(MAIN_TENDER_ID, "evaluation")).toBe("Award approved: Best mix (4 agencies)");
+  });
+
+  it("says 'In evaluation' without an approval", async () => {
+    await clearApprovals();
+    expect(await getTenderStatusLabel(MAIN_TENDER_ID, "evaluation")).toBe("In evaluation");
   });
 });
