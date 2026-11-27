@@ -267,7 +267,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | 05 | Scoring and evaluation | ☑ | #6 |
 | 06 | Recommendation memo with named approval | ☑ | #7 |
 | 07 | Price-benchmarking database | ☑ | #8 |
-| 07b | Country view | ☐ | |
+| 07b | Country view | ☑ | #10 |
 | 08 | Tender setup and draft brief | ☐ | |
 | 09 | Live extraction and live suggestions | ☐ | |
 | 10 | Contract tracker | ☐ | |
