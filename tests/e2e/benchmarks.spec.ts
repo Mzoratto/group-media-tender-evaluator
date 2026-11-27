@@ -6,8 +6,8 @@ test.beforeAll(resetTestDatabase);
 test("benchmarks: filter the price database, then see offers against the group median", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/tenders");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Benchmarks" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Benchmarks" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Rate benchmarks/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Rate benchmarks" })).toBeVisible();
 
   const filters = page.getByRole("form", { name: "Filter benchmarks" });
   await filters.getByLabel("Metric").selectOption({ label: "CPM" });
@@ -27,6 +27,13 @@ test("benchmarks: filter the price database, then see offers against the group m
   await expect(table.getByText("Contracted").first()).toBeVisible();
   await expect(table.getByText("Quoted").first()).toBeVisible();
   await expect(table.getByRole("link", { name: "Wrzosmark Media offer: CPM: online video" })).toBeVisible();
+
+  // One like-for-like group (D37) in the summary: Poland, online video, PLN, latest year, with its median.
+  const summary = page.getByRole("table", { name: "Benchmark medians and quartiles" }).locator("tbody tr");
+  await expect(summary).toHaveCount(1);
+  await expect(summary.first()).toContainText("Poland");
+  await expect(summary.first()).toContainText("Online video");
+  await expect(summary.first()).toContainText("PLN");
 
   await filters.getByLabel("Kind").selectOption({ label: "Contracted" });
   await filters.getByLabel("Year").selectOption({ index: 1 });
