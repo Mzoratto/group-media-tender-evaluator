@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tender Evaluator: evaluation workspace</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F1115;background:#F4F5F7}
+a{color:#0F1115}a:hover{color:#3A3F4B}
+button{font-family:inherit;cursor:pointer}
+sc-for,sc-if{display:contents}
+.card{background:#fff;border:1px solid #E2E5EA;border-radius:16px}
+.lbl{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#646B7A}
+.mut{color:#646B7A;font-size:12px}
+.row{display:grid;grid-template-columns:1.1fr repeat(4,1fr);border-top:1px solid #E2E5EA}
+.c{padding:14px 16px;border-left:1px solid #E2E5EA;font-size:13px;line-height:1.45;min-width:0}
+.c:first-child{border-left:0;font-weight:700}
+.bar{background:#0F1115;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:8px 16px}
+.big{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
+.warn{background:#FFEDD1;color:#7A4100}.ok{background:#DCF3E6;color:#125A38}.ask{background:#E3E8F3;color:#2B3550}.dark{background:#0F1115;color:#fff}
+.tog{display:flex;align-items:center;gap:8px;border:1px solid #E2E5EA;background:#F7F8FA;border-radius:12px;padding:8px 14px;font-size:12px;font-weight:800;color:#0F1115}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<aside style="flex: 1 1 250px; max-width: 100%; box-sizing: border-box; background: #0F1115; color: #fff; padding: 20px 14px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 6px">
+<div aria-hidden="true" style="width: 40px; height: 40px; border-radius: 12px; background: {{accent}}; color: #0F1115; font-weight: 900; font-size: 22px; display: flex; align-items: center; justify-content: center">T</div>
+<div><div style="font-weight: 900; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; line-height: 1.15">Tender <span style="color: {{accent}}">Evaluator</span></div><div style="font-size: 11px; color: #9AA1B0">Group media &amp; marketing sourcing</div></div>
+</div>
+<nav aria-label="Main" style="display: flex; flex-direction: column; gap: 4px; background: #1A1E26; border: 1px solid #2A2F3A; border-radius: 14px; padding: 6px">
+<sc-for list="{{navItems}}" as="n" hint-placeholder-count="4">
+<button onClick="{{n.go}}" style="border: 0; border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; text-align: left; {{n.style}}"><span>{{n.label}}</span><span style="font-size: 10px; font-weight: 800; border-radius: 999px; padding: 1px 7px; {{n.badgeStyle}}">{{n.count}}</span></button>
+</sc-for>
+</nav>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 6px">
+<span style="align-self: flex-start; font-size: 10px; font-weight: 800; letter-spacing: .06em; border-radius: 6px; padding: 4px 8px; background: #fff; color: #0F1115">DEMO · FICTIONAL DATA</span>
+<div style="display: flex; align-items: center; gap: 10px; border-top: 1px solid #2A2F3A; padding-top: 12px"><div aria-hidden="true" style="width: 34px; height: 34px; border-radius: 50%; border: 1px solid {{accent}}; color: {{accent}}; font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center">PV</div><div style="font-size: 12px; line-height: 1.3"><div style="font-weight: 800">Petra Valentová</div><div style="color: {{accent}}; font-size: 11px">Group Procurement Specialist</div></div></div>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; max-width: 1380px; box-sizing: border-box; padding: 22px 26px 40px; display: flex; flex-direction: column; gap: 18px">
+
+<sc-if value="{{isTenders}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span class="lbl" style="margin-right: 4px">Active tender:</span>
+<span style="background: #0F1115; color: {{accent}}; border-radius: 12px; padding: 8px 14px; font-size: 12px; font-weight: 800">#T-2027-01 <span style="font-weight: 500; color: #fff">— 2027 group media buying</span></span>
+<span style="background: #fff; border: 1px solid #E2E5EA; border-radius: 12px; padding: 8px 14px; font-size: 12px; font-weight: 800; color: #3A3F4B">#SAMPLE <span style="font-weight: 500">— planted test cases</span></span>
+</div>
+
+<section class="card" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; align-items: center">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="background: {{accent}}; color: #0F1115; border-radius: 6px; padding: 2px 9px; font-size: 12px; font-weight: 900">#T-2027-01</span><span class="pill warn">Committee evaluation</span><span class="mut" style="font-weight: 600">CZ • SK • PL • RO • HR • ME • LT</span></div>
+<h1 style="margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -.01em; line-height: 1.2">2027 group media buying for a multi-market brand campaign</h1>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #F7F8FA; border: 1px solid #E2E5EA; border-radius: 12px; padding: 12px 6px">
+<div style="padding: 0 14px"><div class="lbl">Cheapest network</div><div style="font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums">€10,325,892</div></div>
+<div style="padding: 0 14px; border-left: 1px solid #D5D9E0"><div class="lbl">Best mix saves</div><div style="font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums">€518,663 <span style="font-size: 12px">(5.02%)</span></div></div>
+<div style="padding: 0 14px; border-left: 1px solid #D5D9E0"><div class="lbl">Submissions</div><div style="font-size: 18px; font-weight: 900">4 admitted</div></div>
+</div>
+</div>
+<div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 8px"><span style="font-size: 12px; font-weight: 800">Evaluation weights · fixed before offers were opened</span><span class="mut" style="font-variant-numeric: tabular-nums">10 fields to review · 1 score suggestion waiting · 7 open flags</span></div>
+<div style="display: flex; height: 34px; border-radius: 12px; overflow: hidden; font-size: 12px; font-weight: 800; color: #fff">
+<div style="width: 40%; background: #0F1115; color: {{accent}}; padding: 9px 12px; box-sizing: border-box; white-space: nowrap; overflow: hidden">Price (40%)</div>
+<div style="width: 10%; background: #272D38; padding: 9px 8px; box-sizing: border-box; white-space: nowrap; overflow: hidden">Terms (10%)</div>
+<div style="width: 20%; background: #3F4757; padding: 9px 12px; box-sizing: border-box; white-space: nowrap; overflow: hidden">Strategy &amp; media (20%)</div>
+<div style="width: 15%; background: #5B6475; padding: 9px 12px; box-sizing: border-box; white-space: nowrap; overflow: hidden">Team (15%)</div>
+<div style="width: 15%; background: {{accent}}; color: #0F1115; padding: 9px 12px; box-sizing: border-box; white-space: nowrap; overflow: hidden">Data &amp; tools (15%)</div>
+</div>
+</div>
+</section>
+
+<section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<div style="display: flex; background: #F7F8FA; border: 1px solid #E2E5EA; border-radius: 12px; padding: 4px; gap: 2px">
+<button onClick="{{showMatrix}}" style="border: 0; border-radius: 9px; padding: 8px 12px; font-size: 12px; font-weight: 800; {{matrixTab}}">Normalised comparison matrix</button>
+<button onClick="{{showQa}}" style="border: 0; border-radius: 9px; padding: 8px 12px; font-size: 12px; font-weight: 800; {{qaTab}}">Clarifications log (3)</button>
+</div>
+<button class="tog" onClick="{{toggleBlind}}" aria-pressed="{{blind}}">Blind mode <span class="pill dark">{{blindLabel}}</span></button>
+<button class="tog" onClick="{{toggleNorm}}" aria-pressed="{{norm}}">{{normLabel}}</button>
+<span class="tog" style="margin-left: auto">Scenario: expected spend</span>
+</div>
+<sc-if value="{{blind}}" hint-placeholder-val="{{ false }}">
+<div style="background: #0F1115; color: #E6E8EC; border-radius: 12px; padding: 10px 16px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between"><span><strong style="color: {{accent}}">Blind scoring active:</strong> agency names are masked as Bidder A to D until quality scores are locked. Single-country bidders may still be identifiable.</span><span style="color: {{accent}}; font-weight: 800">Switch logged in the audit log</span></div>
+</sc-if>
+</section>
+
+<sc-if value="{{isMatrix}}" hint-placeholder-val="{{ true }}">
+<section class="card" style="overflow: hidden">
+<div style="overflow-x: auto"><div style="min-width: 1000px">
+<div class="row" style="border-top: 0; background: #F7F8FA">
+<div class="c"><div class="lbl" style="color: #0F1115">Evaluation matrix</div><div class="mut" style="font-weight: 400; margin-top: 4px">Select a bidder to see committee notes and negotiation rounds.</div></div>
+<sc-for list="{{vendors}}" as="v" hint-placeholder-count="4">
+<div class="c"><button onClick="{{v.open}}" style="all: unset; cursor: pointer; display: flex; gap: 10px; align-items: center"><span style="width: 36px; height: 36px; border-radius: 12px; background: #0F1115; color: {{accent}}; font-weight: 900; font-size: 12px; display: flex; align-items: center; justify-content: center; flex: none">{{v.code}}</span><span><span style="display: block; font-weight: 800; font-size: 14px; text-decoration: underline">{{v.shown}}</span><span class="mut">{{v.sub}}</span></span></button><div style="margin-top: 10px"><span class="pill ask">{{v.status}}</span></div></div>
+</sc-for>
+</div>
+<div class="row" style="background: #FBFBFC">
+<div class="c">Weighted total score<div class="mut" style="font-weight: 400">Split 40 / 10 / 20 / 15 / 15</div></div>
+<sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><span class="big">{{v.total}}</span> <span class="mut">/ 100</span><div><span class="pill dark">{{v.totalNote}}</span></div></div></sc-for>
+</div>
+<div class="bar" style="color: {{accent}}">1. Commercial: normalised cost and how the agency is paid (40% weight)</div>
+<div class="row">
+<div class="c">{{costLabel}}<div class="mut" style="font-weight: 400">EUR a year, countries covered</div></div>
+<sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><div style="font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums">{{v.costCell}}</div><span class="{{v.costClass}}">{{v.costNote}}</span></div></sc-for>
+</div>
+<div class="row">
+<div class="c">Fee level and rebates<div class="mut" style="font-weight: 400">Against the group benchmark</div></div>
+<sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><div style="font-weight: 700">{{v.fee}}</div><span class="{{v.rebClass}}">{{v.reb}}</span></div></sc-for>
+</div>
+<div class="bar" style="color: {{accent}}">2. Quality: scored 1 to 5 by named people (50% weight)</div>
+<div class="row"><div class="c">Strategy &amp; media approach (20%)</div><sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><span style="font-weight: 800; font-variant-numeric: tabular-nums">{{v.strategy}} / 5</span> <span class="{{v.stratClass}}">{{v.stratNote}}</span></div></sc-for></div>
+<div class="row"><div class="c">Team &amp; local market expertise (15%)</div><sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><span style="font-weight: 800; font-variant-numeric: tabular-nums">{{v.team}} / 5</span></div></sc-for></div>
+<div class="row"><div class="c">Data, tools &amp; reporting (15%)</div><sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><span style="font-weight: 800; font-variant-numeric: tabular-nums">{{v.data}} / 5</span></div></sc-for></div>
+<div class="bar" style="color: {{accent}}">3. Terms and requirements gate (10% weight + pass / ask checks)</div>
+<div class="row"><div class="c">Payment terms<div class="mut" style="font-weight: 400">Requested: 60 days</div></div><sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><span class="{{v.payClass}}">{{v.pay}}</span></div></sc-for></div>
+<div class="row"><div class="c">Notice and renewal<div class="mut" style="font-weight: 400">Requested: 90 days at most</div></div><sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><span class="{{v.noticeClass}}">{{v.notice}}</span></div></sc-for></div>
+<div class="row"><div class="c">Audit rights and ownership</div><sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><span class="{{v.auditClass}}">{{v.audit}}</span></div></sc-for></div>
+<div class="row" style="background: #F7F8FA"><div class="c" style="font-weight: 800">Committee action</div><sc-for list="{{vendors}}" as="v" hint-placeholder-count="4"><div class="c"><button onClick="{{v.open}}" style="width: 100%; border: 0; border-radius: 12px; background: {{accent}}; color: #0F1115; font-weight: 800; font-size: 12px; padding: 11px 12px">Inspect &amp; negotiate ›</button></div></sc-for></div>
+</div></div>
+</section>
+</sc-if>
+
+<sc-if value="{{isQa}}" hint-placeholder-val="{{ false }}">
+<section class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-bottom: 1px solid #E2E5EA; padding-bottom: 14px"><div><h2 style="margin: 0; font-size: 16px; font-weight: 800">Clarifications sent to all bidders (#T-2027-01)</h2><div class="mut">Each answer goes to every admitted bidder at the same time.</div></div><span style="align-self: center; background: {{accent}}; color: #0F1115; border-radius: 8px; padding: 4px 12px; font-size: 12px; font-weight: 800">3 answered · 2 open</span></div>
+<sc-for list="{{qa}}" as="q" hint-placeholder-count="3">
+<div style="background: #F7F8FA; border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px"><span style="font-size: 12px; font-weight: 800">{{q.id}} • {{q.topic}}</span><span class="mut">{{q.date}}</span></div><div style="font-size: 12px; font-weight: 700">Q: {{q.q}}</div><div class="mut" style="line-height: 1.55"><strong style="color: #125A38">Answer:</strong> {{q.a}}</div></div>
+</sc-for>
+</section>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{isAgencies}}" hint-placeholder-val="{{ false }}">
+<section class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="border-bottom: 1px solid #E2E5EA; padding-bottom: 14px"><h2 style="margin: 0; font-size: 18px; font-weight: 800">Agencies in this tender</h2><div class="mut">Fictional agencies, with the pricing each one quoted.</div></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px">
+<sc-for list="{{vendors}}" as="v" hint-placeholder-count="4">
+<div style="background: #F7F8FA; border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-weight: 800; font-size: 14px">{{v.name}}</span><span style="background: #0F1115; color: {{accent}}; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 800">{{v.countries}}</span></div><div class="mut">{{v.kind}}</div><div style="font-size: 12px; line-height: 1.5">{{v.raw}}</div><div style="border-top: 1px solid #D5D9E0; padding-top: 10px; display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums"><span>Annual cost <strong>€{{v.cost}}</strong></span><span>Score <strong>{{v.total}}</strong></span></div></div>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isBench}}" hint-placeholder-val="{{ false }}">
+<section class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="border-bottom: 1px solid #E2E5EA; padding-bottom: 14px"><h2 style="margin: 0; font-size: 18px; font-weight: 800">Group rate benchmarks</h2><div class="mut">Built from confirmed offers and contracts. An offer is never compared against its own records.</div></div>
+<div style="overflow-x: auto"><div style="min-width: 760px">
+<div style="display: grid; grid-template-columns: 2fr repeat(4, 1fr); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding: 10px 14px; border-bottom: 1px solid #E2E5EA"><span>Measure</span><span>Lower quartile</span><span>Group median</span><span>Upper quartile</span><span>Records</span></div>
+<sc-for list="{{bench}}" as="b" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 2fr repeat(4, 1fr); font-size: 13px; padding: 14px; border-bottom: 1px solid #EEF0F3; font-variant-numeric: tabular-nums"><span style="font-weight: 700">{{b.m}}</span><span style="color: #125A38; font-weight: 600">{{b.lo}}</span><span style="font-weight: 900">{{b.med}}</span><span class="mut" style="font-size: 13px">{{b.hi}}</span><span style="font-weight: 700">{{b.n}}</span></div>
+</sc-for>
+</div></div>
+</section>
+</sc-if>
+
+<sc-if value="{{isAudit}}" hint-placeholder-val="{{ false }}">
+<section class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="border-bottom: 1px solid #E2E5EA; padding-bottom: 14px"><h2 style="margin: 0; font-size: 18px; font-weight: 800">Audit log</h2><div class="mut">Who changed which value, the old and new value, and when.</div></div>
+<sc-for list="{{audit}}" as="a" hint-placeholder-count="5">
+<div style="background: #F7F8FA; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; font-size: 12px"><div><div style="font-weight: 700">{{a.what}}</div><div class="mut">{{a.who}} • {{a.when}}</div></div><span style="background: #0F1115; color: {{accent}}; border-radius: 6px; padding: 4px 10px; font-weight: 700; font-variant-numeric: tabular-nums">{{a.change}}</span></div>
+</sc-for>
+</section>
+</sc-if>
+
+</main>
+
+<sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 50; display: flex; justify-content: flex-end; background: rgba(0,0,0,.6)">
+<div role="dialog" aria-label="Bidder detail" style="width: 100%; max-width: 560px; height: 100%; overflow-y: auto; background: #fff; display: flex; flex-direction: column">
+<div style="background: #0F1115; color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px"><div><div style="font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: {{accent}}">Weighted score {{d.total}} / 100 · {{d.totalNote}}</div><div style="font-size: 18px; font-weight: 800; margin-top: 2px">{{d.shown}}</div></div><button onClick="{{close}}" aria-label="Close" style="border: 0; background: #1A1E26; color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700">Close</button></div>
+<div style="padding: 24px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #F7F8FA; border: 1px solid #E2E5EA; border-radius: 12px; padding: 12px 4px">
+<div style="padding: 0 12px"><div class="mut">Normalised cost</div><div style="font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums">€{{d.cost}}</div></div>
+<div style="padding: 0 12px; border-left: 1px solid #D5D9E0"><div class="mut">Fields to review</div><div style="font-weight: 800; font-size: 14px">{{d.fields}}</div></div>
+<div style="padding: 0 12px; border-left: 1px solid #D5D9E0"><div class="mut">Open flags</div><div style="font-weight: 800; font-size: 14px">{{d.flags}}</div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px"><div class="lbl">Committee scores and comments</div>
+<sc-for list="{{d.notes}}" as="e" hint-placeholder-count="3">
+<div style="background: #F7F8FA; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 12px; font-weight: 800">{{e.role}}</span><span style="background: #0F1115; color: {{accent}}; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 900">{{e.score}} / 5</span></div><div class="mut" style="line-height: 1.55">{{e.text}}</div></div>
+</sc-for></div>
+<div style="border: 2px solid {{accent}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px"><div><div style="font-size: 14px; font-weight: 800">Request a revised offer</div><div class="mut">Ask this bidder to improve its own terms. Other bidders' figures are never quoted.</div></div>
+<label style="font-size: 11px; font-weight: 700; display: flex; flex-direction: column; gap: 4px">What we ask for<textarea rows="3" style="border: 1px solid #E2E5EA; border-radius: 8px; padding: 8px 10px; font: inherit; font-weight: 400; font-size: 12px">{{d.ask}}</textarea></label>
+<button onClick="{{logRound}}" style="border: 0; border-radius: 12px; background: {{accent}}; color: #0F1115; font-weight: 900; font-size: 13px; padding: 12px">Log negotiation round</button></div>
+<sc-for list="{{d.rounds}}" as="r" hint-placeholder-count="0">
+<div style="background: #DCF3E6; border: 1px solid #A9DFC2; border-radius: 12px; padding: 12px 14px; font-size: 12px"><strong style="color: #125A38">{{r.title}}</strong><div class="mut" style="color: #2B3550">{{r.text}}</div></div>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF6A1A","options":["#FF6A1A","#C8F031","#4DB2FF","#FFD100"]},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  state = { nav: 'tenders', sub: 'matrix', blind: true, norm: true, sel: null, rounds: {} };
+  renderVals() {
+    const s = this.state, accent = this.props.accent ?? '#FF6A1A';
+    const base = [
+      { id: 'o', name: 'Ombrevale Media Network', anon: 'Bidder A', kind: 'Group-wide network', countries: '7 countries', status: '2 fields to review', total: '83.21', totalNote: 'Effectively equal · 0.19 pts', cost: '10,379,460', raw: 'Commission 4.50% first tier, marginal bands, in all 7 countries', costNote: 'Effectively equal · 0.52%', costClass: 'pill ask', fee: 'Effective 3.69% · 2.8% below median', reb: 'Rebates retained by the agency (cl. 7.4)', rebClass: 'pill warn', strategy: '4.33', stratNote: 'spread 1', stratClass: 'pill ask', team: '3.67', data: '4.33', pay: '60 days · as requested', payClass: 'pill ok', notice: '90 days · renews automatically', noticeClass: 'pill warn', audit: 'Stated in the offer', auditClass: 'pill ok', fields: '2', flags: '2', ask: 'Pass volume rebates back to the client, or state their value. Remove automatic renewal.', notes: [ { role: 'Media', score: '4', text: 'Clear channel logic per market; strongest reporting set-up.' }, { role: 'Brand & CRM', score: '5', text: 'One planning approach across all seven countries.' }, { role: 'Procurement', score: '2', text: 'Retained rebates and automatic renewal both need negotiating.' } ] },
+      { id: 't', name: 'Tessaride Collective', anon: 'Bidder B', kind: 'Group-wide network', countries: '7 countries', status: '3 fields to review', total: '83.02', totalNote: 'Effectively equal · 0.19 pts', cost: '10,325,892', raw: 'Monthly retainer per country in local currency; 1.0% of media cost passed back', costNote: 'Effectively equal · 0.52%', costClass: 'pill ask', fee: 'Retainer, set per country', reb: '1.0% rebate passed back (¶ 23)', rebClass: 'pill ok', strategy: '4.00', stratNote: 'suggestion waiting', stratClass: 'pill warn', team: '4.33', data: '3.33', pay: 'Not stated · ask the agency', payClass: 'pill ask', notice: '120 days · longer than requested', noticeClass: 'pill warn', audit: 'Stated in the offer', auditClass: 'pill ok', fields: '3', flags: '2', ask: 'State payment terms. Reduce the notice period from 120 to 90 days.', notes: [ { role: 'Media', score: '4', text: 'Strong local teams; reporting less developed.' }, { role: 'Procurement', score: '3', text: 'Payment terms missing from the offer; notice period too long.' } ] },
+      { id: 'w', name: 'Wrzosmark Media', anon: 'Bidder C', kind: 'Local agency · Poland', countries: 'PL only', status: '3 fields to review', total: '78.33', totalNote: 'Poland only', cost: '2,839,685', raw: 'Fixed fee 600,000 PLN a year', costNote: 'Cheapest in Poland', costClass: 'pill ok', fee: 'Fee 5.17% of media · 65.6% above median', reb: 'No volume rebates received', rebClass: 'pill ok', strategy: '3.33', stratNote: 'spread 1', stratClass: 'pill ask', team: '3.33', data: '3.00', pay: '60 days · as requested', payClass: 'pill ok', notice: '90 days · no automatic renewal', noticeClass: 'pill ok', audit: 'Audit rights not stated · ownership unclear', auditClass: 'pill warn', fields: '3', flags: '2', ask: 'Confirm audit rights. Clarify who owns creative work and data.', notes: [ { role: 'Marketing Poland', score: '4', text: 'Knows the local market well.' }, { role: 'Procurement', score: '3', text: 'Two terms left open in the offer.' } ] },
+      { id: 'l', name: 'Oltenvia Media', anon: 'Bidder D', kind: 'Local agency · Romania', countries: 'RO only', status: '2 fields to review', total: '81.33', totalNote: 'Romania only', cost: '1,896,000', raw: 'Fixed fee 480,000 RON a year', costNote: 'Cheapest in Romania', costClass: 'pill ok', fee: 'Fixed fee 480,000 RON a year', reb: 'Rebate field to review', rebClass: 'pill ask', strategy: '3.33', stratNote: 'spread 1', stratClass: 'pill ask', team: '3.67', data: '3.00', pay: '30 days · shorter than requested', payClass: 'pill warn', notice: 'Field to review', noticeClass: 'pill ask', audit: 'Stated in the offer', auditClass: 'pill ok', fields: '2', flags: '1', ask: 'Extend payment terms from 30 to 60 days.', notes: [ { role: 'Marketing Romania', score: '4', text: 'Good local planning; smaller team.' }, { role: 'Procurement', score: '4', text: 'Clean terms apart from payment days.' } ] }
+    ];
+    const vendors = base.map((v) => ({ ...v, shown: s.blind ? v.anon : v.name, sub: s.blind ? 'Identity masked' : v.kind + ' · ' + v.countries, code: s.blind ? v.anon.slice(-1) : v.name.slice(0, 2).toUpperCase(), costCell: s.norm ? '€' + v.cost : v.raw, rounds: s.rounds[v.id] || [], open: () => this.setState({ sel: v.id }) }));
+    const tab = (on) => (on ? 'background: #0F1115; color: ' + accent : 'background: transparent; color: #646B7A');
+    const navDef = [ ['tenders', 'Active tenders', '2'], ['agencies', 'Agencies', '4'], ['bench', 'Rate benchmarks', ''], ['audit', 'Audit log', ''] ];
+    const navItems = navDef.map(([id, label, count]) => { const on = s.nav === id; return { label, count, go: () => this.setState({ nav: id }), style: (on ? 'background: ' + accent + '; color: #0F1115' : 'background: transparent; color: #C9CED8'), badgeStyle: count ? (on ? 'background: #0F1115; color: ' + accent : 'background: #2A2F3A; color: #C9CED8') : 'display: none' }; });
+    const d = vendors.find((v) => v.id === s.sel) || { notes: [], rounds: [] };
+    return {
+      accent, vendors, navItems, d, hasSel: !!s.sel,
+      isTenders: s.nav === 'tenders', isAgencies: s.nav === 'agencies', isBench: s.nav === 'bench', isAudit: s.nav === 'audit',
+      isMatrix: s.sub === 'matrix', isQa: s.sub === 'qa', matrixTab: tab(s.sub === 'matrix'), qaTab: tab(s.sub === 'qa'),
+      blind: s.blind, blindLabel: s.blind ? 'ON' : 'OFF', norm: s.norm, normLabel: s.norm ? 'Normalised annual cost' : 'Raw agency quotes', costLabel: s.norm ? 'Normalised annual cost' : 'Raw agency quote',
+      showMatrix: () => this.setState({ sub: 'matrix' }), showQa: () => this.setState({ sub: 'qa' }),
+      toggleBlind: () => this.setState({ blind: !s.blind }), toggleNorm: () => this.setState({ norm: !s.norm }), close: () => this.setState({ sel: null }),
+      logRound: () => { const cur = s.rounds[s.sel] || []; this.setState({ rounds: { ...s.rounds, [s.sel]: [{ title: 'Round ' + (cur.length + 1) + ' · revised offer requested', text: 'Logged by Petra Valentová. Sent to this bidder only.' }, ...cur] } }); },
+      qa: [
+        { id: 'C-03', topic: 'Volume rebates', date: '24 Nov 2026', q: 'Must the offer state the value of volume rebates received from media owners?', a: 'Yes. State whether rebates are passed back, and their expected value per country.' },
+        { id: 'C-02', topic: 'Advertising rules per country', date: '21 Nov 2026', q: 'Which national advertising rules apply to the campaign assets?', a: 'Sent to Legal. Needs Legal review before an answer is issued.' },
+        { id: 'C-01', topic: 'Countries in scope', date: '18 Nov 2026', q: 'May an agency bid for a single country?', a: 'Yes. Offers are compared per country, and a mix of agencies is one of the award options.' }
+      ],
+      bench: [
+        { m: 'Commission, effective rate at expected volume', lo: '3.40%', med: '3.80%', hi: '4.30%', n: '6' },
+        { m: 'Fixed fee as share of media cost, Poland', lo: '2.70%', med: '3.12%', hi: '4.10%', n: '4' },
+        { m: 'CPM, online video, Poland (PLN)', lo: '41.00', med: '46.50', hi: '52.00', n: '5' },
+        { m: 'CPM, TV, Czech Republic (CZK)', lo: '182.00', med: '205.00', hi: '231.00', n: '5' },
+        { m: 'CPM, paid social, Romania (RON)', lo: '—', med: 'Insufficient data', hi: '—', n: '2' }
+      ],
+      audit: [
+        { what: 'Marked "Retained rebates" on Ombrevale as reviewed by Legal', who: 'Laura Kazlauskienė (Legal & Compliance)', when: 'Today, 15:40', change: 'Open → Reviewed' },
+        { what: 'Sent "Retained rebates" on Ombrevale to Legal', who: 'Petra Valentová (Group Procurement)', when: 'Today, 13:15', change: 'Needs Legal review' },
+        { what: 'Accepted score suggestion for Tessaride, Strategy, with comment', who: 'Ana Popescu (Group Marketing Director)', when: 'Yesterday, 18:05', change: 'Suggested 4 → Final 4' },
+        { what: 'Changed coordination cost per additional agency', who: 'Martin Krejčí (Group Procurement Lead)', when: '24 Nov, 10:12', change: '0.00 → 10,000.00 EUR' },
+        { what: 'Switched blind scoring on for #T-2027-01', who: 'Petra Valentová (Group Procurement)', when: '24 Nov, 09:30', change: 'Off → On' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -15,20 +15,25 @@ export default async function TenderLayout({ children, params }: LayoutProps<"/t
   if (!tender) notFound();
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <TenderSwitcher tenders={tenders} activeId={tender.id} />
       {/* On paper the memo carries the tender title itself. */}
-      <header className="space-y-3 print:hidden">
+      <header className="card space-y-3 p-5 pb-3 print:hidden">
         <div className="flex flex-wrap items-center gap-2">
+          {/* The stored, fictional tender reference (D49). */}
+          <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-black text-carbon">{tender.reference}</span>
           <span className="pill pill-dark">{TENDER_TYPE_LABELS[tender.type] ?? tender.type}</span>
           <span className="pill pill-ask">{CATEGORY_LABELS[tender.category] ?? tender.category}</span>
           <TenderStatus tenderId={tender.id} stage={tender.status} />
           {tender.isSample && <span className="pill pill-warn">Sample: not counted in reports</span>}
+          <span className="text-xs font-bold text-muted">{countries.join(" · ")}</span>
         </div>
-        <h1 className="text-2xl font-black tracking-tight sm:text-3xl print:text-sm">{tender.title}</h1>
+        <h1 className="text-2xl font-black tracking-tight 2xl:text-3xl print:text-sm">{tender.title}</h1>
         {countries.length > 1 && <CountrySwitch countries={countries} homeCountry={user.homeCountry} />}
+        <div className="-mx-5 border-t border-line px-4 pt-3">
+          <TenderNav tenderId={tender.id} />
+        </div>
       </header>
-      <TenderNav tenderId={tender.id} />
       {children}
     </div>
   );

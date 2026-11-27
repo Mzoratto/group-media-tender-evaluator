@@ -27,6 +27,10 @@
   --color-ask-bg: #e3e8f3;
   --color-ask-fg: #2b3550;
   --color-danger: #a11d1d; /* form errors: 7.75:1 on white */
+  /* The evaluation-weights bar: carbon, three steps lighter (white text ≥ 5.97:1), then the accent (carbon text). */
+  --color-series-2: #272d38;
+  --color-series-3: #3f4757;
+  --color-series-4: #5b6475;
 
   --radius-card: 16px;
   --radius-control: 12px;
@@ -59,7 +63,7 @@ body {
 @utility card {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
-  background: var(--color-card);
+  background-color: var(--color-card); /* colour only, so `table-scroll` can add its edge shadows on a card */
 }
 @utility label-caps {
   font-size: var(--text-label);
@@ -167,6 +171,25 @@ body {
   font-size: 0.875rem;
   &[aria-invalid="true"] {
     border-color: var(--color-danger);
+  }
+}
+/*
+ * A table wider than its box scrolls inside it. Shadows at the edges show there is more to see: the covers (the
+ * surface colour, `--scroll-cover`, card by default) scroll with the content and hide each shadow once that edge is
+ * reached (pure CSS, no script). In print nothing scrolls and no background is drawn.
+ */
+@utility table-scroll {
+  position: relative;
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--scroll-cover, var(--color-card)) 30%, transparent) left center / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--scroll-cover, var(--color-card)) 30%, transparent) right center / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--color-carbon) 25%, transparent), transparent) left center / 0.875rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--color-carbon) 25%, transparent), transparent) right center / 0.875rem 100% no-repeat scroll,
+    var(--scroll-cover, var(--color-card));
+  @media print {
+    overflow: visible;
+    background: none;
   }
 }
 

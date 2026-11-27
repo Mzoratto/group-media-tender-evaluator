@@ -42,6 +42,8 @@ export const tenders = pgTable(
   "tenders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** D49: stored, clearly fictional reference `DEMO-<year>-<nn>`; seeded now, set by the tender form later. */
+    reference: text("reference").notNull().unique(),
     title: text("title").notNull(),
     type: text("type").notNull(),
     category: text("category").notNull(),
@@ -71,6 +73,7 @@ export const tenders = pgTable(
     ),
     // The stored stage stops at evaluation; "award approved" is derived from the memo's approval.
     check("tenders_status_check", sql`${t.status} in ('draft', 'open', 'evaluation')`),
+    check("tenders_reference_check", sql`${t.reference} ~ '^DEMO-[0-9]{4}-[0-9]{2}$'`),
   ],
 );
 

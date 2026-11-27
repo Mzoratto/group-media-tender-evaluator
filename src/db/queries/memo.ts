@@ -10,6 +10,7 @@ import { memoApprovals, memoProposals } from "@/db/schema";
 import { awardScenarios, dec, scenarioFactor, sum, ZERO } from "@/domain/calc";
 import { FLAG_LABELS } from "@/domain/compliance-copy";
 import { countryName } from "@/domain/countries";
+import { criteriaFixedStatus } from "@/domain/criteria-status";
 import { buildMemo, memoHash, type Memo, type MemoInputs } from "@/domain/memo";
 import { tenderStatusLabel } from "@/domain/tender-status";
 import { FIELD_LABELS } from "@/domain/offer-fields";
@@ -113,6 +114,10 @@ export async function getMemoInputs(tenderId: string): Promise<MemoInputs | null
     flags,
     openQuestions,
     pendingSuggestions,
+    criteria: criteriaFixedStatus(
+      scoring.criteria.map((c) => c.fixedOn),
+      comparison.map((o) => o.receivedOn),
+    ),
     approvers: users.filter((u) => u.canApprove).map((u) => u.name),
     proposal: proposal
       ? {

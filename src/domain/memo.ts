@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type Decimal from "decimal.js";
 import { compareScores, dec, formatDecimal, formatMoney, formatPct, formatScore, pointsForCostGap, priceWeightSensitivity } from "@/domain/calc";
 import { canonicalJson } from "@/domain/canonical-json";
+import type { CriteriaStatus } from "@/domain/criteria-status";
 
 // The recommendation memo (slice 06), built from app data only. Pure. It recommends nothing by itself:
 // it lists the options, the evidence and the open questions; an approver names the option.
@@ -39,6 +40,8 @@ export type MemoInputs = {
   openQuestions: { agencyName: string; text: string }[];
   pendingSuggestions: number;
   approvers: string[];
+  /** D50: when the evaluation criteria were fixed relative to the offers. Null when the tender has no criteria. */
+  criteria: CriteriaStatus | null;
   /** Entered by a person (procurement role), never computed. Null until someone enters one. */
   proposal: MemoProposal | null;
 };
@@ -75,6 +78,11 @@ export type Memo = {
   pendingSuggestions: number;
   approvers: string[];
   proposal: MemoProposal | null;
+  /**
+   * Points to settle before approval, e.g. criteria changed after offers were received (D50). Present only
+   * when non-empty, so the hash of a memo without open points (and its approval) is unchanged.
+   */
+  openPoints?: string[];
 };
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six"];
@@ -182,8 +190,15 @@ function savingsLines(options: MemoOption[], tender: MemoInputs["tender"]): stri
     });
 }
 
+function openPointLines(criteria: CriteriaStatus | null): string[] {
+  return criteria?.kind === "changed_after_offers"
+    ? [`Evaluation criteria were changed on ${criteria.fixedOn}, after the first offer was received on ${criteria.firstReceivedOn}.`]
+    : [];
+}
+
 export function buildMemo(inputs: MemoInputs): Memo {
   const options: MemoOption[] = inputs.options.map((o) => ({ ...o, complete: o.totalEur !== null && o.score !== null }));
+  const openPoints = openPointLines(inputs.criteria);
   return {
     title: inputs.tender.title,
     scoreTolerancePoints: inputs.tender.scoreTolerancePoints,
@@ -204,6 +219,7 @@ export function buildMemo(inputs: MemoInputs): Memo {
     pendingSuggestions: inputs.pendingSuggestions,
     approvers: inputs.approvers,
     proposal: inputs.proposal,
+    ...(openPoints.length > 0 ? { openPoints } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, date, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { offers, tenders, users } from "./core";
 
 /** Evaluation criteria per tender (slice 05). Weights sum to 100; exactly one price formula (checked in code). */
@@ -16,6 +16,8 @@ export const criteria = pgTable(
     method: text("method").notNull(),
     weight: integer("weight").notNull(),
     sort: integer("sort").notNull(),
+    /** D50: the day the criteria were fixed; "fixed before offers were opened" only when before every offer received. */
+    fixedOn: date("fixed_on", { mode: "string" }).notNull(),
   },
   (t) => [
     check("criteria_kind_check", sql`${t.kind} in ('commercial', 'quality')`),

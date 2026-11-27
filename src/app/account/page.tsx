@@ -23,7 +23,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             Home country
           </label>
           <select id="home-country" name="homeCountry" defaultValue={user.homeCountry ?? ""} className="field sm:w-auto">
-            <option value="">None (group role: tenders open in all countries)</option>
+            <option value="">None: all countries (group role)</option>
             {COUNTRIES.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.name}

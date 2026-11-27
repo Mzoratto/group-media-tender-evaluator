@@ -11,7 +11,7 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
   const country = useSearchParams().get("country");
   const base = `/tenders/${tenderId}`;
   const items = [
-    { href: base, label: "Overview" },
+    { href: base, label: "Workspace" },
     { href: `${base}/offers`, label: "Offers" },
     { href: `${base}/costs`, label: "Costs" },
     { href: `${base}/scenarios`, label: "Scenarios" },
@@ -20,7 +20,7 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
     { href: `${base}/memo`, label: "Memo" },
   ];
   return (
-    <nav aria-label="Tender" className="card flex gap-1 overflow-x-auto p-1 print:hidden">
+    <nav aria-label="Tender" className="flex flex-wrap gap-1 sm:flex-nowrap sm:overflow-x-auto print:hidden">
       {items.map((item) => {
         const active = item.href === base ? pathname === base : pathname.startsWith(item.href);
         return (

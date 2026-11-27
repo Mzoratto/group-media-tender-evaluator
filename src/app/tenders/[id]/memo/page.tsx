@@ -86,7 +86,8 @@ function PrintLimited<T>({ items, render }: { items: T[]; render: (item: T, i: n
 
 function OptionsTable({ memo }: { memo: Memo }) {
   return (
-    <div className="relative overflow-x-auto">
+    // The memo sits on the page, not a card: the scroll covers take the page colour.
+    <div className="table-scroll [--scroll-cover:var(--color-page)]">
       <table className="w-full min-w-[560px] text-sm print:min-w-0 print:text-[10px]">
       <caption className="sr-only">Award options, expected scenario with the low–high range</caption>
       <thead className="text-left text-muted">
@@ -189,6 +190,14 @@ function MemoBody({ memo }: { memo: Memo }) {
           </ul>
         </Section>
       </div>
+
+      {memo.openPoints && (
+        <Section title={`Open points (${memo.openPoints.length})`}>
+          <ul className="list-disc space-y-1 pl-5 text-sm print:space-y-0 print:text-[10px]">
+            <PrintLimited items={memo.openPoints} render={(p) => p} />
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }

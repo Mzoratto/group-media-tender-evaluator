@@ -36,6 +36,8 @@ export type ScoringCriterion = {
   kind: "commercial" | "quality";
   method: "price_formula" | "hand_scored";
   weight: number;
+  /** D50: the day the criterion was fixed, "YYYY-MM-DD". */
+  fixedOn: string;
 };
 export type ScoreEntry = { scorerId: string; scorerName: string; score: number; comment: string; updatedAt: Date; fromSuggestion: boolean };
 export type SuggestionView = {
@@ -99,6 +101,7 @@ export async function getScoring(tenderId: string): Promise<TenderScoring | null
     kind: c.kind as ScoringCriterion["kind"],
     method: c.method as ScoringCriterion["method"],
     weight: c.weight,
+    fixedOn: c.fixedOn,
   }));
   const budgetsEur = Object.fromEntries(
     inputs.countries.map((c) => [c, toEur(inputs.plans[c].budget, fxFor(inputs.fx, inputs.plans[c].currency)).eur]),

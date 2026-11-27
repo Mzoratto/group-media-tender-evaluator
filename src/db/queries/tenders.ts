@@ -29,6 +29,8 @@ function asCurrency(value: string): Currency {
 
 export type TenderSummary = {
   id: string;
+  /** D49: stored fictional reference, `DEMO-<year>-<nn>`. */
+  reference: string;
   title: string;
   type: string;
   category: string;
@@ -42,6 +44,7 @@ export async function listTenders(): Promise<TenderSummary[]> {
   const rows = await db
     .select({
       id: tenders.id,
+      reference: tenders.reference,
       title: tenders.title,
       type: tenders.type,
       category: tenders.category,
@@ -60,6 +63,8 @@ export type ReferenceCpmMeta = { sourceYear: number | null; sampleSize: number; 
 
 export type TenderHeader = {
   id: string;
+  /** D49: stored fictional reference, `DEMO-<year>-<nn>`. */
+  reference: string;
   title: string;
   type: string;
   category: string;
@@ -108,6 +113,7 @@ export async function readTenderHeader(reader: Reader, tenderId: string): Promis
   if (!t) return null;
   return {
     id: t.id,
+    reference: t.reference,
     title: t.title,
     type: t.type,
     category: t.category,
