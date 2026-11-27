@@ -120,8 +120,8 @@ export const getTenderHeader = cache(async (tenderId: string): Promise<TenderHea
   };
 });
 
-/** Everything the cost pages need for one tender. Null for an unknown or malformed id. */
-export async function getCostInputs(tenderId: string): Promise<TenderCostInputs | null> {
+/** Everything the cost pages need for one tender. Null for an unknown or malformed id. Cached per request. */
+export const getCostInputs = cache(async (tenderId: string): Promise<TenderCostInputs | null> => {
   const tender = await getTenderHeader(tenderId);
   if (!tender) return null;
 
@@ -215,4 +215,4 @@ export async function getCostInputs(tenderId: string): Promise<TenderCostInputs 
       };
     }),
   };
-}
+});

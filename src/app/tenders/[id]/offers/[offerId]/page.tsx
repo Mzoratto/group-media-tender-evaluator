@@ -5,7 +5,7 @@ import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-st
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
 import { LegalReviewForm } from "@/components/legal-review-form";
 import { ConfirmForm, CorrectionForm } from "@/components/review-forms";
-import { getReviewItems, offerFlags } from "@/db/queries/compliance";
+import { getReviewItems, offerFlags, waitsForLegal } from "@/db/queries/compliance";
 import { getOfferReview, type ReviewField } from "@/db/queries/offers";
 import { getTenderHeader } from "@/db/queries/tenders";
 import { getCurrentUser } from "@/lib/current-user";
@@ -83,7 +83,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
 
   const flags = offerFlags(review, tender, reviews);
   const flagsOf = (f: ReviewField) => flags.filter((x) => x.sourceFieldId === f.id);
-  const forLegal = review.fields.filter((f) => flagsOf(f).some((x) => x.review?.status === "needs_legal_review"));
+  const forLegal = review.fields.filter((f) => flagsOf(f).some((x) => waitsForLegal(x.review)));
   const isLegal = user.role === "legal";
   // Laura (role legal) starts on what waits for Legal; everyone else on what needs review.
   const requestedShow = str("show");

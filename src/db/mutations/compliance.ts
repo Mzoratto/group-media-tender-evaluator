@@ -8,7 +8,8 @@ import { countryName } from "@/domain/countries";
 import { TOPIC_LABELS } from "@/domain/compliance-copy";
 import { parseChecklistText, parseReviewNote } from "@/domain/edit-rules";
 import { computeFlags } from "@/domain/flags";
-import { flagKey } from "@/db/queries/compliance";
+import { checklistSnapshot, flagKey, flagSnapshot } from "@/db/queries/compliance";
+import { sameSnapshot, type Snapshot } from "@/domain/review-snapshot";
 import type { MutationResult } from "./tender-settings";
 
 // Legal review statuses and country checklists (slice 04). "Reviewed by Legal" and checklist edits need
@@ -32,11 +33,16 @@ export async function setReviewStatus(
   const tender = await getTenderHeader(input.tenderId);
   const offer = (await getOfferComparison(input.tenderId)).find((o) => o.offerId === input.offerId);
   if (!tender || !offer) throw new Error("Offer not found in this tender");
+  // The fact under review is stored with the status, so a later change makes the review outdated.
+  let snapshot: Snapshot;
   if (input.subjectType === "flag") {
-    if (!computeFlags(offer.fields, tender).some((f) => flagKey(f) === input.subjectKey)) throw new Error("This is not a flag of this offer.");
+    const flag = computeFlags(offer.fields, tender).find((f) => flagKey(f) === input.subjectKey);
+    if (!flag) throw new Error("This is not a flag of this offer.");
+    snapshot = flagSnapshot(offer, flag);
   } else {
     const [item] = await db.select().from(checklistItems).where(eq(checklistItems.id, input.subjectKey));
     if (!item || item.archived || !offer.countries.includes(item.countryCode)) throw new Error("This checklist item does not apply to this offer.");
+    snapshot = checklistSnapshot(item);
   }
 
   return db.transaction(async (tx) => {
@@ -46,8 +52,16 @@ export async function setReviewStatus(
       eq(reviewItems.subjectKey, input.subjectKey),
     );
     const [existing] = await tx.select().from(reviewItems).where(where).for("update");
-    if (existing && existing.status === input.status && existing.note === note.value) return { changed: false };
-    const row = { status: input.status, note: note.value, updatedBy: actor.id, updatedAt: new Date() };
+    const sameFact = existing ? sameSnapshot({ value: existing.reviewedValue ?? null, quote: existing.reviewedQuote }, snapshot) : false;
+    if (existing && existing.status === input.status && existing.note === note.value && sameFact) return { changed: false };
+    const row = {
+      status: input.status,
+      note: note.value,
+      reviewedValue: snapshot.value,
+      reviewedQuote: snapshot.quote,
+      updatedBy: actor.id,
+      updatedAt: new Date(),
+    };
     if (existing) await tx.update(reviewItems).set(row).where(where);
     else await tx.insert(reviewItems).values({ tenderId: input.tenderId, offerId: input.offerId, subjectType: input.subjectType, subjectKey: input.subjectKey, ...row });
     await recordChanges(tx, actor, [

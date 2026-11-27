@@ -19,6 +19,14 @@ export function FlagBadge({ flag }: { flag: Pick<FlagView, "type" | "kind"> }) {
 
 export function LegalReviewPill({ review }: { review: ReviewView | null }) {
   if (!review) return null;
+  if (review.state === "outdated") {
+    return (
+      <span className={`${pill} bg-red-50 text-red-800 ring-red-200`}>
+        {REVIEW_STATUS_LABELS.outdated}
+        <span className="font-normal"> · {review.updatedByName}</span>
+      </span>
+    );
+  }
   const style = review.status === "needs_legal_review" ? "bg-red-50 text-red-800 ring-red-200" : "bg-emerald-50 text-emerald-800 ring-emerald-200";
   return (
     <span className={`${pill} ${style}`}>

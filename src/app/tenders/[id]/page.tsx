@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { getScoring } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
-import { dec, formatMoney, fxFor, offerCosts, scenarioFactor, toEur } from "@/domain/calc";
+import { dec, formatMoney, formatScore, fxFor, offerCosts, scenarioFactor, toEur } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { PRICING_MODEL_LABELS } from "@/domain/labels";
 
 export default async function TenderOverviewPage({ params }: PageProps<"/tenders/[id]">) {
   await connection();
   const { id } = await params;
-  const inputs = await getCostInputs(id);
+  const [inputs, scoring] = await Promise.all([getCostInputs(id), getScoring(id)]);
   if (!inputs) notFound();
   const { tender } = inputs;
   const expected = scenarioFactor(dec("0"));
@@ -81,6 +82,15 @@ export default async function TenderOverviewPage({ params }: PageProps<"/tenders
                             Incomplete ({costs.group.completeCount}/{costs.group.countryCount} countries)
                           </span>
                         )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-500">Weighted score (budget-weighted over its countries)</dt>
+                      <dd className="tabular-nums">
+                        {(() => {
+                          const overall = scoring?.offers.find((o) => o.offerId === offer.offerId)?.overall;
+                          return overall ? <span className="font-semibold">{formatScore(overall)} / 100</span> : <span className="text-amber-800">Incomplete</span>;
+                        })()}
                       </dd>
                     </div>
                   </dl>

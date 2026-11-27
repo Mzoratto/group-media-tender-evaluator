@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { offers, tenders, users } from "./core";
+import { json } from "./json";
 
 /** Country checklists maintained by Legal (slice 04). Seeded items are placeholders, never rules. */
 export const checklistItems = pgTable(
@@ -43,6 +44,9 @@ export const reviewItems = pgTable(
     subjectKey: text("subject_key").notNull(),
     status: text("status").notNull(),
     note: text("note"),
+    /** What was reviewed: the flag's field value (or null) and quote, or a checklist item's text as the quote. */
+    reviewedValue: json("reviewed_value"),
+    reviewedQuote: text("reviewed_quote"),
     updatedBy: uuid("updated_by")
       .notNull()
       .references(() => users.id),

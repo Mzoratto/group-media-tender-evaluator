@@ -22,6 +22,7 @@ export const FLAG_KIND_LABELS = {
 export const REVIEW_STATUS_LABELS = {
   needs_legal_review: "Needs Legal review",
   reviewed_by_legal: "Reviewed by Legal",
+  outdated: "Reviewed by Legal for an earlier value – needs re-review",
 } as const;
 
 export const TOPIC_LABELS = {

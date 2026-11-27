@@ -114,3 +114,47 @@ describe("checklists", () => {
     await db.delete(checklistItems).where(eq(checklistItems.id, id));
   });
 });
+
+describe("Legal review of a changed fact", () => {
+  const tessaride = offerId("tessaride");
+  const termination = offerFieldId(tessaride, null, "termination");
+  const notice = (days: number) => ({ value: { noticeDays: days, autoRenewal: false, autoRenewalTermMonths: null }, reason: `Agency now offers ${days} days` });
+  const noticeFlag = async () =>
+    (await getTenderCompliance(MAIN_TENDER_ID))?.offers.find((o) => o.offerId === tessaride)?.flags.find((f) => f.type === "notice_too_long");
+
+  it("120 days reviewed; corrected to 90 the flag is gone; corrected to 150 it is back and needs re-review", async () => {
+    await seedDatabase(urls.direct);
+    await clearReviews();
+    await setReviewStatus(
+      { tenderId: MAIN_TENDER_ID, offerId: tessaride, subjectType: "flag", subjectKey: "notice_too_long:group", status: "reviewed_by_legal", note: "120 days acceptable" },
+      laura,
+    );
+    expect((await noticeFlag())?.review).toMatchObject({ status: "reviewed_by_legal", state: "reviewed" });
+
+    await correctOfferField(termination, notice(90), petra);
+    expect(await noticeFlag()).toBeUndefined();
+
+    await correctOfferField(termination, notice(150), petra);
+    const flag = await noticeFlag();
+    expect(flag?.detail).toBe("150 days' notice; the tender allows at most 90 days");
+    expect(flag?.review).toMatchObject({ status: "reviewed_by_legal", state: "outdated" });
+
+    // Laura reviews the new value: current again, with what she saw stored.
+    await setReviewStatus(
+      { tenderId: MAIN_TENDER_ID, offerId: tessaride, subjectType: "flag", subjectKey: "notice_too_long:group", status: "reviewed_by_legal", note: "120 days acceptable" },
+      laura,
+    );
+    expect((await noticeFlag())?.review).toMatchObject({ state: "reviewed" });
+  });
+
+  it("treats a checklist item whose text changed after review as needing re-review", async () => {
+    const [item] = await getChecklist("PL", false);
+    const wrzosmark = offerId("wrzosmark");
+    const reviewOf = async () =>
+      (await getTenderCompliance(MAIN_TENDER_ID))?.offers.find((o) => o.offerId === wrzosmark)?.checklist.find((i) => i.id === item.id)?.review;
+    await setReviewStatus({ tenderId: MAIN_TENDER_ID, offerId: wrzosmark, subjectType: "checklist_item", subjectKey: item.id, status: "reviewed_by_legal", note: null }, laura);
+    expect(await reviewOf()).toMatchObject({ state: "reviewed" });
+    await editChecklistItem(item.id, `${item.text} Include stadium boards.`, laura);
+    expect(await reviewOf()).toMatchObject({ state: "outdated" });
+  });
+});

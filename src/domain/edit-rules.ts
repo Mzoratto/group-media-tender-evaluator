@@ -77,3 +77,14 @@ export function parseReviewNote(input: string): Parsed<string | null> {
   if (note.length > 500) return { ok: false, error: "Keep the note under 500 characters." };
   return { ok: true, value: note === "" ? null : note };
 }
+
+/** A person's score (slice 05): whole number 1–5 and a comment of 10–1000 characters. */
+export function parseScore(score: string, comment: string): ParsedFields<{ score: number; comment: string }, "score" | "comment"> {
+  const errors: Partial<Record<"score" | "comment", string>> = {};
+  const value = /^[1-5]$/.test(score.trim()) ? Number(score.trim()) : null;
+  if (value === null) errors.score = "Choose a score from 1 to 5.";
+  const text = comment.trim();
+  if (text.length < 10 || text.length > 1000) errors.comment = "Write a comment of 10 to 1000 characters.";
+  if (value === null || Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { score: value, comment: text } };
+}
