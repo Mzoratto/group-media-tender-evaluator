@@ -47,6 +47,7 @@ snapshotReferenceCpms(tx, tenderId: string): Promise<{ filled: number; insuffici
 
 ## Validation rules
 
+- New tenders are created with `is_sample = false`; the flag is not editable in the setup form (D22). Only the seed sets it.
 - At least one country; budget > 0 per country in its currency; splits per country sum to exactly 100 (2 decimals).
 - Contract months 1–60; payment days 0–180; notice days 0–365.
 - Criteria weights integers summing to 100; exactly one price criterion with kind commercial; names unique.

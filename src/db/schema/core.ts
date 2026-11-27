@@ -1,0 +1,196 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// Money and rates are numeric columns read as strings (decimal.js in code). Never float columns.
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    title: text("title").notNull(),
+    role: text("role").notNull(),
+    canApprove: boolean("can_approve").notNull().default(false),
+  },
+  (t) => [check("users_role_check", sql`${t.role} in ('procurement', 'marketing', 'media', 'brand_crm', 'legal')`)],
+);
+
+export const tenders = pgTable(
+  "tenders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    type: text("type").notNull(),
+    category: text("category").notNull(),
+    status: text("status").notNull().default("draft"),
+    /** D22: sample tenders never count in dashboard, reports, savings or the benchmark database. */
+    isSample: boolean("is_sample").notNull().default(false),
+    contractMonths: integer("contract_months").notNull(),
+    requestedPaymentDays: integer("requested_payment_days").notNull(),
+    maxNoticeDays: integer("max_notice_days").notNull(),
+    auditRightsRequired: boolean("audit_rights_required").notNull(),
+    savingsBaselineEur: numeric("savings_baseline_eur", { precision: 18, scale: 2 }),
+    savingsBaselineLabel: text("savings_baseline_label"),
+    scenarioLowPct: numeric("scenario_low_pct", { precision: 5, scale: 2 }).notNull().default("-20"),
+    scenarioHighPct: numeric("scenario_high_pct", { precision: 5, scale: 2 }).notNull().default("20"),
+    coordinationCostEur: numeric("coordination_cost_eur", { precision: 18, scale: 2 }).notNull().default("0"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("tenders_type_check", sql`${t.type} in ('rfq', 'rfp', 'pitch_brief')`),
+    check(
+      "tenders_category_check",
+      sql`${t.category} in ('media_buying', 'creative', 'production', 'sponsorship', 'crm_tooling')`,
+    ),
+    check("tenders_status_check", sql`${t.status} in ('draft', 'open', 'evaluation', 'recommended', 'approved')`),
+  ],
+);
+
+export const tenderCountries = pgTable(
+  "tender_countries",
+  {
+    tenderId: uuid("tender_id")
+      .notNull()
+      .references(() => tenders.id, { onDelete: "cascade" }),
+    countryCode: text("country_code").notNull(),
+    currency: text("currency").notNull(),
+    annualBudgetLocal: numeric("annual_budget_local", { precision: 18, scale: 2 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenderId, t.countryCode] }),
+    check("tender_countries_budget_check", sql`${t.annualBudgetLocal} > 0`),
+  ],
+);
+
+export const tenderChannelSplits = pgTable(
+  "tender_channel_splits",
+  {
+    tenderId: uuid("tender_id")
+      .notNull()
+      .references(() => tenders.id, { onDelete: "cascade" }),
+    countryCode: text("country_code").notNull(),
+    channel: text("channel").notNull(),
+    pct: numeric("pct", { precision: 5, scale: 2 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenderId, t.countryCode, t.channel] }),
+    check("tender_channel_splits_pct_check", sql`${t.pct} >= 0 and ${t.pct} <= 100`),
+  ],
+);
+
+export const tenderFxRates = pgTable(
+  "tender_fx_rates",
+  {
+    tenderId: uuid("tender_id")
+      .notNull()
+      .references(() => tenders.id, { onDelete: "cascade" }),
+    currency: text("currency").notNull(),
+    ratePerEur: numeric("rate_per_eur", { precision: 18, scale: 6 }).notNull(),
+    rateDate: date("rate_date").notNull(),
+    sourceLabel: text("source_label").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenderId, t.currency] }), check("tender_fx_rates_rate_check", sql`${t.ratePerEur} > 0`)],
+);
+
+export const tenderReferenceCpms = pgTable(
+  "tender_reference_cpms",
+  {
+    tenderId: uuid("tender_id")
+      .notNull()
+      .references(() => tenders.id, { onDelete: "cascade" }),
+    countryCode: text("country_code").notNull(),
+    channel: text("channel").notNull(),
+    cpmLocal: numeric("cpm_local", { precision: 18, scale: 4 }),
+    sourceYear: integer("source_year"),
+    sampleSize: integer("sample_size").notNull(),
+    overrideCpmLocal: numeric("override_cpm_local", { precision: 18, scale: 4 }),
+  },
+  (t) => [primaryKey({ columns: [t.tenderId, t.countryCode, t.channel] })],
+);
+
+export const benchmarkRecords = pgTable(
+  "benchmark_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    metric: text("metric").notNull(),
+    countryCode: text("country_code").notNull(),
+    channel: text("channel"),
+    role: text("role"),
+    year: integer("year").notNull(),
+    value: numeric("value", { precision: 18, scale: 4 }).notNull(),
+    currency: text("currency"),
+    kind: text("kind").notNull(),
+    sourceLabel: text("source_label").notNull(),
+    sourceOfferFieldId: uuid("source_offer_field_id"),
+    recordedOn: date("recorded_on").notNull(),
+  },
+  (t) => [
+    check("benchmark_records_metric_check", sql`${t.metric} in ('cpm', 'commission_pct', 'fee_annual', 'day_rate')`),
+    check("benchmark_records_kind_check", sql`${t.kind} in ('quoted', 'contracted')`),
+    index("benchmark_records_lookup_idx").on(t.metric, t.countryCode, t.channel, t.year),
+  ],
+);
+
+export const agencies = pgTable(
+  "agencies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    scope: text("scope").notNull(),
+    homeCountry: text("home_country"),
+  },
+  (t) => [check("agencies_scope_check", sql`${t.scope} in ('group', 'local')`)],
+);
+
+export const offers = pgTable(
+  "offers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenderId: uuid("tender_id")
+      .notNull()
+      .references(() => tenders.id, { onDelete: "cascade" }),
+    agencyId: uuid("agency_id")
+      .notNull()
+      .references(() => agencies.id),
+    countries: text("countries").array().notNull(),
+    receivedOn: date("received_on").notNull(),
+    extractionLabel: text("extraction_label").notNull(),
+  },
+  (t) => [unique("offers_tender_agency_unique").on(t.tenderId, t.agencyId)],
+);
+
+export const offerFields = pgTable(
+  "offer_fields",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    offerId: uuid("offer_id")
+      .notNull()
+      .references(() => offers.id, { onDelete: "cascade" }),
+    /** Null = stated at group level. */
+    countryCode: text("country_code"),
+    fieldKey: text("field_key").notNull(),
+    /** SQL NULL = not stated. */
+    value: jsonb("value"),
+    reviewStatus: text("review_status").notNull().default("pending"),
+    reviewedBy: uuid("reviewed_by").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("offer_fields_offer_country_key_unique").on(t.offerId, t.countryCode, t.fieldKey).nullsNotDistinct(),
+    check("offer_fields_review_status_check", sql`${t.reviewStatus} in ('pending', 'confirmed', 'corrected')`),
+  ],
+);

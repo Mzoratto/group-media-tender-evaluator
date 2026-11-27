@@ -28,17 +28,19 @@ Scaffold commit on `main` (Next.js 16, Drizzle, node-postgres, `@neon/env`).
 Create:
 - `drizzle.config.ts`: schema `src/db/schema/index.ts`, out `drizzle/`, `dbCredentials.url` = `DATABASE_URL_UNPOOLED` (or `TEST_DATABASE_URL_UNPOOLED` when `DB_TARGET=test`).
 - `src/db/schema/index.ts`, `src/db/schema/core.ts` (users, tenders, tender_countries, tender_channel_splits, tender_fx_rates, tender_reference_cpms, benchmark_records, agencies, offers, offer_fields).
-- `src/db/queries/tenders.ts`: `listTenders()`, `getTenderOverview(id)`, `getCostInputs(id)`.
-- `src/domain/countries.ts`: the seven countries, currency per country, channel list and labels.
+- `src/db/queries/tenders.ts`: `listTenders()`, `getTenderHeader(id)` (request-cached), `getCostInputs(id)`.
+- `src/db/target.ts` (resolves dev/test URLs, refuses to mix them), `src/db/ssl.ts` (pins `sslmode=verify-full`, the behaviour pg 8 already applies to `require`).
+- `src/domain/countries.ts`: the seven countries and their currencies. `src/domain/labels.ts`: display labels.
 - `src/domain/offer-fields.ts`: field keys and zod schemas (cost-relevant subset now; slice 03 adds the rest).
-- `src/domain/calc/index.ts`, `money.ts`, `fx.ts`, `costs.ts`, `types.ts`.
+- `src/domain/offer-terms.ts`: stored fields → calc inputs (confirmed/corrected only; pending, missing and null are not counted).
+- `src/domain/calc/index.ts`, `money.ts`, `fx.ts`, `costs.ts`, `tender.ts` (per-offer aggregation, group-level fees), `benchmark.ts` (median, latest-year sample; slice 07 extends it), `types.ts`.
 - `src/domain/calc/*.test.ts`, `src/domain/calc/worked-example.test.ts`.
-- `src/lib/format.ts`: `formatMoney(amount, currency)`, `formatPct`, `formatScore` (rounding only here).
+- `src/domain/calc/format.ts`: `formatDecimal(d, dp)`, `formatMoney(amount, currency)`, `formatPct`, `formatRate`, `formatScore` (rounding only here; used by formula strings and the UI).
 - `src/lib/mode.ts`: `getLlmMode(): { mode: "offline" | "live"; missing: string[] }`.
-- `src/components/app-header.tsx`, `src/components/demo-label.tsx`, `src/components/mode-badge.tsx`, `src/components/formula.tsx` (formula + rate tooltip/inline).
-- `src/app/tenders/page.tsx`, `src/app/tenders/[id]/page.tsx`, `src/app/tenders/[id]/costs/page.tsx`, `src/app/tenders/[id]/layout.tsx` (tender sub-nav).
-- `seed/data/users.ts`, `seed/data/tender.ts`, `seed/data/benchmarks.ts`, `seed/data/offers.ts` (single source of offer facts for seed, documents and fixtures), `seed/run.ts`, `seed/ids.ts` (fixed UUIDs).
-- `vitest.config.ts`, `tests/integration/setup.ts` (guard + migrate + seed test branch), `tests/integration/cost-inputs.test.ts`.
+- `src/components/app-header.tsx` (header, demo label, mode badge, footer), `src/components/tender-nav.tsx`, `src/components/cost-cell.tsx` (EUR total with formula and rate inline, breakdown on demand).
+- `src/app/tenders/page.tsx`, `src/app/tenders/[id]/layout.tsx`, `src/app/tenders/[id]/page.tsx`, `src/app/tenders/[id]/costs/page.tsx`, `src/app/tenders/[id]/loading.tsx`, `src/app/tenders/error.tsx`, `src/app/tenders/not-found.tsx`.
+- `seed/data/users.ts`, `seed/data/tender.ts`, `seed/data/benchmarks.ts`, `seed/data/offers.ts` (single source of offer facts for seed, documents and fixtures), `seed/seed.ts`, `seed/run.ts`, `seed/ids.ts` (deterministic UUIDs, seed clock).
+- `vitest.config.mts`, `tests/support/test-db.ts` (guard + migrate + seed test branch; global setup for Vitest and Playwright), `tests/integration/cost-inputs.test.ts`.
 - `playwright.config.ts`, `tests/e2e/demo-path.spec.ts`.
 
 Modify:
@@ -54,7 +56,7 @@ Modify:
 ```
 users(id uuid pk, name text, title text, role text check in (procurement, marketing, media, brand_crm, legal), can_approve bool)
 tenders(id uuid pk, title text, type text check in (rfq, rfp, pitch_brief), category text check in (media_buying, creative, production, sponsorship, crm_tooling),
-        status text check in (draft, open, evaluation, recommended, approved), contract_months int, requested_payment_days int,
+        status text check in (draft, open, evaluation, recommended, approved), is_sample bool not null default false /* D22 */, contract_months int, requested_payment_days int,
         max_notice_days int, audit_rights_required bool, savings_baseline_eur numeric(18,2), savings_baseline_label text,
         scenario_low_pct numeric(5,2) default -20, scenario_high_pct numeric(5,2) default 20,
         coordination_cost_eur numeric(18,2) default 0, created_at timestamptz)
@@ -73,7 +75,7 @@ offer_fields(id uuid pk, offer_id fk, country_code text null /* null = group lev
         reviewed_by uuid fk users null, reviewed_at timestamptz null, unique(offer_id, country_code, field_key))
 ```
 
-Offer field keys used by this slice (zod in `offer-fields.ts`): `pricing_model`, `commission`, `fixed_fee_annual`, `retainer_monthly`, `fee_scope` (`per_country` | `group`), `cpm.<channel>`, `rebate_pass_back` (`{ passBackPct: string | null, policy: "passed_back" | "retained" | "undisclosed" }`).
+Offer field keys used by this slice (zod in `offer-fields.ts`): `pricing_model`, `commission`, `fixed_fee_annual`, `retainer_monthly`, `cpm.<channel>`, `rebate_pass_back` (`{ passBackPct: string | null, policy: "passed_back" | "retained" | "undisclosed" | "none" }`). There is no `fee_scope` field: a fee stored with `country_code` null is a group-level fee, and the scope is derived from that.
 
 ## Function signatures (`src/domain/calc`)
 
@@ -111,7 +113,10 @@ Group-level fee: `countryCost` returns incomplete with reason `group_level_fee` 
 
 - `/tenders`: empty state "No tenders yet" (only reachable on an unseeded DB, with the seed command shown); error boundary `error.tsx` with retry.
 - Tender overview: offer cards; an offer with any incomplete country shows "Incomplete (k/7 countries)" instead of a total.
-- Costs page: scenario switch via `?scenario=low|expected|high` (server-rendered, link-based, works without JS). Table: one row per country, columns per offer, headers with currency ("Total (local)", "Total (EUR)"). Each EUR cell shows the formula and FX rate on expand (`<details>`). Incomplete cells show "Incomplete: CPM for out-of-home not stated", never 0. Group row: total or "Incomplete (6/7), partial sum …". Reference plan table below with formula per cell.
+- Costs page: scenario switch via `?scenario=low|expected|high` (server-rendered, link-based, works without JS).
+  - "Group totals" strip above the table (D23): one card per offer with its group total in EUR and its coverage ("All 7 countries" / "Poland only"); the cheapest offer covering every country is marked "Cheapest group-wide network" for the selected scenario (`cheapestFullCoverage`). Local agencies are compared per country in the table.
+  - Table: one row per country, columns per offer, headers with currency ("Total (EUR)"). Each EUR cell shows the formula and FX rate inline, breakdown on expand (`<details>`). Cost notes (retained rebate, group-level fee, …) appear once per offer as a pill in the column header, with "(n of m countries)" when they do not apply everywhere; cells keep a small labelled marker. Incomplete cells show "Incomplete" and each missing item, never 0. Group row: total or "Incomplete (6/7)" with the partial sum labelled.
+  - Reference plan: one channel-split bar per country (labelled `role="img"` with the percentages), then a table per country with the formula per cell.
 - `loading.tsx` skeletons for tender pages.
 
 ## Tests

@@ -29,6 +29,7 @@ Create:
 
 ## Validation rules
 
+- Sample tenders (D22) are excluded from every dashboard block, the periodic report, savings figures and the report XLSX, in the query layer (`where tenders.is_sample = false`). The per-tender XLSX export of a sample tender is allowed and its first row says "Sample tender: not counted in reports". Integration test: totals with and without the sample tender's data are identical; the sample tender never appears in "Tenders in progress".
 - Period parameter `YYYY-Qn` or `YYYY-MM`; invalid → 400 with message.
 - Export routes are GET, read-only, `Content-Disposition: attachment`, filename includes "demo-fictional-data".
 - Every sheet's first row: "Demo with fictional data".

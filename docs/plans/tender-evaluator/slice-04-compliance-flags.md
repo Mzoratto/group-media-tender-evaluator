@@ -72,6 +72,7 @@ setReviewStatus(input: { offerId: string; subjectType: "flag" | "checklist_item"
 
 - Compliance page: grouped by offer; each flag with quote, location, review status; empty "No flags for this offer".
 - Checklists: per country tabs; archived items hidden behind a toggle; empty state with "Add item".
+- Field review screen (slice 03): flagged fields show the flag pill next to the status pill, and **Needs Legal review** is an action there, so the buyer can send a clause to Legal without leaving the review flow. Laura (role `legal`) sees the same screen filtered to "needs Legal review".
 
 ## Tests
 
