@@ -89,3 +89,10 @@ npm run dev   # walk: Memo as Petra (cannot approve) → Martin approves → cha
 - **Approval:** append-only `memo_approvals` (migration 0008) with option, approver, reason, the memo's hash and the memo itself as snapshot. The memo is plain JSON (decimal strings), so the hash covers everything it shows; any change (score, cost, flag review, tolerance) makes the approval "out of date" and the approved version stays viewable. The tender's status field is not changed by an approval; the memo badge carries the state.
 - **Print:** Tailwind `print:` variants hide the app chrome; A4 with 12 mm margins; lists print at most five items with "+N more (see app)". The e2e test checks the printed height fits one page (≤ 1032 px at 703 px width) after approval.
 - Approvals are visitor data the seed does not restore; the test-branch setup deletes them before each run, and the demo reset (slice 13) will.
+
+### Changed after PR #7 (D34–D36, delivered in the slice 07 PR)
+
+- **Procurement proposal (D34)** replaces "no buyer's proposed option": a separate, visibly person-entered section above the computed evidence. Append-only `memo_proposals` (migration 0009), entered only by the procurement role, with reasons (10–3000 characters), audited (entity "memo", field "proposal"). It is part of the memo and its hash, so changing it after approval makes the approval out of date. The approver may approve a different option; the approval line then adds "The procurement proposal was …". On paper the reasons are clamped to two lines.
+- **Cost percentages (D35):** the memo's trade-off now states each option against the cheapest single network, e.g. "Best mix (4 agencies): 9,807,228.82 EUR, 518,662.86 EUR (5.02%) below the cheapest single network." (was 5.29% of the best mix's own total).
+- **Tender status (D36)** follows the approval: "Award approved: <option>" on the tender list and header; the stored stage stops at `evaluation` (migration 0010).
+- To keep one A4 page with the proposal, print hides the tender header (the memo carries the title), the agency-count lines (the options table shows them) and the intro sentence.
