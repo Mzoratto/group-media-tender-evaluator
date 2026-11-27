@@ -2,8 +2,9 @@ import { eq, isNull, or } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { benchmarkRecords, offerFields, offers, tenders } from "@/db/schema";
+import { getCostInputs } from "@/db/queries/tenders";
 import { compareWithGroup, comparisonText, pointsFromField, type BenchmarkMetric, type StoredBenchmark } from "@/domain/benchmark";
-import { dec } from "@/domain/calc";
+import { dec, offerCosts, scenarioFactor, ZERO, type OfferCosts } from "@/domain/calc";
 import { countryOrder } from "@/domain/countries";
 
 export type BenchmarkRow = StoredBenchmark & {
@@ -36,6 +37,9 @@ export const getBenchmarkRecords = cache(async (): Promise<BenchmarkRow[]> => {
     year: r.year,
     value: dec(r.value),
     currency: r.currency,
+    amount: r.amount === null ? null : dec(r.amount),
+    headlinePct: r.headlinePct === null ? null : dec(r.headlinePct),
+    rateBasis: r.rateBasis === "effective" || r.rateBasis === "headline" ? r.rateBasis : null,
     kind: r.kind as BenchmarkRow["kind"],
     sourceLabel: r.sourceLabel,
     recordedOn: r.recordedOn,
@@ -44,16 +48,17 @@ export const getBenchmarkRecords = cache(async (): Promise<BenchmarkRow[]> => {
   }));
 });
 
+/** `country: "group"` selects group-level records (no country). */
 export type BenchmarkFilters = { metric?: string; country?: string; channelOrRole?: string; year?: number; kind?: string };
 
-/** The records matching the filters; an empty filter matches everything. Group-wide records match no single country. */
+/** The records matching the filters; an empty filter matches everything. Group-level records match no single country. */
 export async function listBenchmarks(filters: BenchmarkFilters): Promise<BenchmarkRow[]> {
   const rows = await getBenchmarkRecords();
   return rows
     .filter(
       (r) =>
         (!filters.metric || r.metric === filters.metric) &&
-        (!filters.country || r.countryCode === filters.country) &&
+        (!filters.country || r.countryCode === (filters.country === "group" ? null : filters.country)) &&
         (!filters.channelOrRole || r.channel === filters.channelOrRole || r.role === filters.channelOrRole) &&
         (!filters.year || r.year === filters.year) &&
         (!filters.kind || r.kind === filters.kind),
@@ -70,15 +75,22 @@ export async function listBenchmarks(filters: BenchmarkFilters): Promise<Benchma
 
 export type BenchmarkBadge = { text: string; tone: "above" | "below" | "at" | "insufficient" };
 
-/** For every priced field of these offers: how its value sits against the group median. Keyed by field id. */
+/**
+ * For every priced field of this tender's offers: how its value sits against the group median. Keyed by field
+ * id. Commission and fees are set against each offer's media cost at the expected scenario (D39).
+ */
 export async function getBenchmarkBadges(
+  tenderId: string,
   offerList: { offerId: string; countries: string[]; receivedOn: string; fields: { id: string; fieldKey: string; countryCode: string | null; value: unknown }[] }[],
 ): Promise<Map<string, BenchmarkBadge[]>> {
-  const records = await getBenchmarkRecords();
+  const [records, inputs] = await Promise.all([getBenchmarkRecords(), getCostInputs(tenderId)]);
+  const costs = new Map<string, OfferCosts>(
+    inputs ? inputs.offers.map((o) => [o.offerId, offerCosts(inputs.plans, inputs.fx, o.input, scenarioFactor(ZERO))]) : [],
+  );
   const badges = new Map<string, BenchmarkBadge[]>();
   for (const offer of offerList) {
     for (const field of offer.fields) {
-      const points = pointsFromField(field, offer);
+      const points = pointsFromField(field, offer, costs.get(offer.offerId) ?? null);
       if (points.length === 0) continue;
       badges.set(
         field.id,

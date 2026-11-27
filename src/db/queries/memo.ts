@@ -119,6 +119,7 @@ export async function getMemoInputs(tenderId: string): Promise<MemoInputs | null
           optionId: proposal.optionId,
           optionLabel: proposal.optionLabel,
           reasons: proposal.reasons,
+          proposedById: proposal.proposedBy,
           proposedByName: proposal.proposedByName,
           proposedAt: proposal.proposedAt.toISOString(),
         }

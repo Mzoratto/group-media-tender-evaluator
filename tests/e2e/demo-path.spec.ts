@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { SEED_USERS } from "../../seed/data/users";
+import { expectPrintedMemo } from "./printed-memo";
 
 const martinId = SEED_USERS.find((u) => u.key === "martin")?.id ?? "";
 
 // The three-minute demo path. Each slice extends this walk; it must pass with no API key.
 
 test("demo path: seeded tender, four offers, cost normalisation", async ({ page }) => {
-  // The walk grows with every slice; it covers the whole demo in one test.
-  test.setTimeout(90_000);
+  // One test walks the whole demo: about 160 browser actions, each waiting on the server and Neon. Measured
+  // 31–37 s (offer review 11.6 s, memo 7.6 s, the rest 1.7–4.3 s per step), past Playwright's 30 s default.
+  // 60 s is about twice that, so a real slowdown still fails.
+  test.setTimeout(60_000);
   // Step 1: open the seeded tender and see four offers side by side.
   await page.goto("/");
   await expect(page).toHaveURL(/\/tenders$/);
@@ -240,7 +243,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await memo.getByLabel("Reason for the decision (required)").fill("Lowest cost; scores effectively equal; we take on coordinating four agencies.");
   await memo.getByRole("button", { name: "Approve as Martin Krejčí" }).click();
   await expect(memo.getByText(/^Approved: Best mix \(4 agencies\), by Martin Krejčí on /).first()).toBeVisible();
-  await expect(memo).toContainText("The procurement proposal was Tessaride Collective alone.");
+  await expect(memo).toContainText("Proposed by Petra Valentová, approved by Martin Krejčí. The procurement proposal was Tessaride Collective alone.");
 
   // The tender status follows the approval (one source of truth), on the tender list too.
   const memoUrl = page.url();
@@ -249,9 +252,9 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await page.goto(memoUrl);
   await expect(memo.getByText(/^Approved: Best mix/).first()).toBeVisible();
 
-  // Printed, the memo fits one A4 page (content area at 96 dpi with 12 mm margins: about 703 × 1032 px).
+  // Printed, the memo fits one A4 page (content area at 96 dpi with 12 mm margins: about 703 × 1032 px)
+  // and still carries the tender name, the date, the demo label and the agencies per option.
   await page.setViewportSize({ width: 703, height: 1000 });
   await page.emulateMedia({ media: "print" });
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(height).toBeLessThanOrEqual(1032);
+  await expectPrintedMemo(page);
 });

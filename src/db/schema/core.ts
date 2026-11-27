@@ -136,13 +136,20 @@ export const benchmarkRecords = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     metric: text("metric").notNull(),
-    /** Null = group-wide (a network's rate card states day rates once for all countries). */
+    /** Null = group level (a fee quoted once for the group, or a network's rate card). */
     countryCode: text("country_code"),
     channel: text("channel"),
     role: text("role"),
     year: integer("year").notNull(),
+    /** CPM or day rate in `currency`; commission and fees in % of media cost (D39). */
     value: numeric("value", { precision: 18, scale: 4 }).notNull(),
     currency: text("currency"),
+    /** fee_pct: the annual fee in `currency`, kept beside its share of media cost. */
+    amount: numeric("amount", { precision: 18, scale: 4 }),
+    /** commission_pct: the headline (first-tier) rate the offer states. */
+    headlinePct: numeric("headline_pct", { precision: 9, scale: 4 }),
+    /** commission_pct: `value` is the effective rate at the expected volume, or the headline rate. */
+    rateBasis: text("rate_basis"),
     kind: text("kind").notNull(),
     sourceLabel: text("source_label").notNull(),
     /** Set for `quoted` records fed from a confirmed or corrected offer field (slice 07); null for seed records. */
@@ -150,7 +157,8 @@ export const benchmarkRecords = pgTable(
     recordedOn: date("recorded_on").notNull(),
   },
   (t) => [
-    check("benchmark_records_metric_check", sql`${t.metric} in ('cpm', 'commission_pct', 'fee_annual', 'day_rate')`),
+    check("benchmark_records_metric_check", sql`${t.metric} in ('cpm', 'commission_pct', 'fee_pct', 'day_rate')`),
+    check("benchmark_records_rate_basis_check", sql`${t.rateBasis} in ('effective', 'headline')`),
     check("benchmark_records_kind_check", sql`${t.kind} in ('quoted', 'contracted')`),
     index("benchmark_records_lookup_idx").on(t.metric, t.countryCode, t.channel, t.role, t.year),
     // One record per offer field (per role for a rate card): re-confirming replaces it instead of adding one.

@@ -85,6 +85,13 @@
       "when": 1795783520127,
       "tag": "0011_benchmark_feed",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795786581563,
+      "tag": "0012_fee_share_effective_commission",
+      "breakpoints": true
     }
   ]
 }

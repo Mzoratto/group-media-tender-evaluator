@@ -7,7 +7,7 @@ import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
 import { getBenchmarkBadges, getBenchmarkRecords, type BenchmarkBadge } from "@/db/queries/benchmarks";
 import { getReviewItems, offerFlags, type FlagView } from "@/db/queries/compliance";
 import { getOfferComparison, type OfferSummary, type ReviewField } from "@/db/queries/offers";
-import { getTenderHeader } from "@/db/queries/tenders";
+import { getCostInputs, getTenderHeader } from "@/db/queries/tenders";
 import { countryName, countryOrder } from "@/domain/countries";
 import { describeFieldValue } from "@/domain/field-display";
 import { CHANNELS } from "@/domain/calc";
@@ -130,9 +130,9 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
   const tender = await getTenderHeader(id);
   if (!tender) notFound();
   // The price database is read alongside the offers; the badges then come from memory.
-  const [offers, reviews] = await Promise.all([getOfferComparison(id), getReviewItems(id), getBenchmarkRecords()]);
+  const [offers, reviews] = await Promise.all([getOfferComparison(id), getReviewItems(id), getBenchmarkRecords(), getCostInputs(id)]);
   const flags = new Map(offers.map((o) => [o.offerId, offerFlags(o, tender, reviews)]));
-  const benchmarks = await getBenchmarkBadges(offers);
+  const benchmarks = await getBenchmarkBadges(id, offers);
   const query = await searchParams;
 
   const countries = [...new Set(offers.flatMap((o) => o.countries))].sort((a, b) => countryOrder(a) - countryOrder(b));

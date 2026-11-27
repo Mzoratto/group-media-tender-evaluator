@@ -144,6 +144,7 @@ describe("buildMemo", () => {
       optionId: "tes",
       optionLabel: "Tessaride Collective alone",
       reasons: "One agency, local buyers everywhere; 0.52% above the cheapest single network.",
+      proposedById: "petra-id",
       proposedByName: "Petra Valentová",
       proposedAt: "2026-11-27T10:00:00.000Z",
     };
@@ -169,12 +170,12 @@ describe("memoHash", () => {
 describe("approvalBlockers", () => {
   const memo = buildMemo(inputs());
   it("lets an approver approve a complete option with no pending suggestion", () => {
-    expect(approvalBlockers(memo, { canApprove: true }, "best_mix")).toEqual([]);
+    expect(approvalBlockers(memo, { id: "martin-id", canApprove: true }, "best_mix")).toEqual([]);
   });
 
   it("lists every blocker", () => {
     const pending = buildMemo(inputs({ pendingSuggestions: 1 }));
-    expect(approvalBlockers(pending, { canApprove: false }, "nope")).toEqual([
+    expect(approvalBlockers(pending, { id: "petra-id", canApprove: false }, "nope")).toEqual([
       "Only Martin Krejčí or Ana Popescu (approvers) can approve.",
       "Choose one of the listed options.",
       "1 score suggestion is still pending on the Scoring tab.",
@@ -184,8 +185,24 @@ describe("approvalBlockers", () => {
   it("refuses an option with an incomplete total or score", () => {
     const incomplete = inputs();
     incomplete.options[0].score = null;
-    expect(approvalBlockers(buildMemo(incomplete), { canApprove: true }, "omb")).toEqual([
+    expect(approvalBlockers(buildMemo(incomplete), { id: "martin-id", canApprove: true }, "omb")).toEqual([
       "Ombrevale Media Network alone has an incomplete total or score.",
     ]);
+  });
+
+  it("four eyes: whoever made the procurement proposal cannot approve, whichever option", () => {
+    const proposal = {
+      optionId: "tes",
+      optionLabel: "Tessaride Collective alone",
+      reasons: "One agency to manage.",
+      proposedById: "martin-id",
+      proposedByName: "Martin Krejčí",
+      proposedAt: "2026-11-27T10:00:00.000Z",
+    };
+    const proposed = buildMemo(inputs({ proposal }));
+    const fourEyes = "Martin Krejčí made the procurement proposal, so another approver must approve (four-eyes rule): Ana Popescu.";
+    expect(approvalBlockers(proposed, { id: "martin-id", canApprove: true }, "tes")).toEqual([fourEyes]);
+    expect(approvalBlockers(proposed, { id: "martin-id", canApprove: true }, "best_mix")).toEqual([fourEyes]);
+    expect(approvalBlockers(proposed, { id: "ana-id", canApprove: true }, "tes")).toEqual([]);
   });
 });
