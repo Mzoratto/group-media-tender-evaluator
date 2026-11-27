@@ -1,0 +1,138 @@
+{
+  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-27)",
+  "source": "wrzosmark-media.xlsx",
+  "fieldsModel": "claude-haiku-5-5",
+  "flagsModel": "claude-sonnet-5-5",
+  "recordedOn": "2026-11-27",
+  "fields": [
+    {
+      "key": "pricing_model",
+      "countryCode": null,
+      "valueJson": "\"fixed_fee\"",
+      "quote": "Fixed annual fee, independent of media volume",
+      "location": "Pricing!B1"
+    },
+    {
+      "key": "rebate_pass_back",
+      "countryCode": null,
+      "valueJson": "{\"policy\":\"none\",\"passBackPct\":null}",
+      "quote": "We do not receive volume rebates from media owners.",
+      "location": "Pricing!B11"
+    },
+    {
+      "key": "payment_days",
+      "countryCode": null,
+      "valueJson": "60",
+      "quote": "60 days from the invoice date",
+      "location": "Terms!B1"
+    },
+    {
+      "key": "termination",
+      "countryCode": null,
+      "valueJson": "{\"noticeDays\":90,\"autoRenewal\":false,\"autoRenewalTermMonths\":null}",
+      "quote": "90 days' notice; no automatic renewal",
+      "location": "Terms!B2"
+    },
+    {
+      "key": "audit_rights",
+      "countryCode": null,
+      "valueJson": "null",
+      "quote": null,
+      "location": null
+    },
+    {
+      "key": "ip_ownership",
+      "countryCode": null,
+      "valueJson": "{\"creative\":\"unclear\",\"data\":\"unclear\"}",
+      "quote": "To be agreed separately with the client",
+      "location": "Terms!B3"
+    },
+    {
+      "key": "rate_card",
+      "countryCode": null,
+      "valueJson": "[{\"role\":\"Media planner\",\"dayRate\":\"2600\",\"currency\":\"PLN\"},{\"role\":\"Media buyer\",\"dayRate\":\"2200\",\"currency\":\"PLN\"}]",
+      "quote": "Media planner: 2,600 PLN per day; media buyer: 2,200 PLN per day",
+      "location": "Terms!B5"
+    },
+    {
+      "key": "proposed_team",
+      "countryCode": null,
+      "valueJson": "[\"Planner and buyer team based in Warsaw\"]",
+      "quote": "Planner and buyer team based in Warsaw",
+      "location": "Terms!B6"
+    },
+    {
+      "key": "assumptions",
+      "countryCode": null,
+      "valueJson": "[\"Prices assume the reference plan volumes for Poland\"]",
+      "quote": "Prices assume the reference plan volumes for Poland",
+      "location": "Terms!B7"
+    },
+    {
+      "key": "exclusions",
+      "countryCode": null,
+      "valueJson": "[\"Creative production\",\"research\"]",
+      "quote": "Creative production and research are not included",
+      "location": "Terms!B8"
+    },
+    {
+      "key": "fixed_fee_annual",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"600000\",\"currency\":\"PLN\",\"tiers\":null}",
+      "quote": "600,000 PLN per year",
+      "location": "Pricing!B2"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"14.71\",\"currency\":\"PLN\"}",
+      "quote": "14.71",
+      "location": "Pricing!B5"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"30.19\",\"currency\":\"PLN\"}",
+      "quote": "30.19",
+      "location": "Pricing!B6"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"7.35\",\"currency\":\"PLN\"}",
+      "quote": "7.35",
+      "location": "Pricing!B7"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"11.22\",\"currency\":\"PLN\"}",
+      "quote": "11.22",
+      "location": "Pricing!B8"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"9.29\",\"currency\":\"PLN\"}",
+      "quote": "9.29",
+      "location": "Pricing!B9"
+    }
+  ],
+  "flagsLabel": "saved (recorded from claude-sonnet-5-5 on 2026-11-27)",
+  "flags": [
+    {
+      "type": "missing_audit_rights",
+      "countryCode": "PL",
+      "quote": null,
+      "location": null,
+      "reason": "The tender requires audit rights and the offer does not mention them anywhere."
+    },
+    {
+      "type": "unclear_ip_ownership",
+      "countryCode": "PL",
+      "quote": "To be agreed separately with the client",
+      "location": "Terms!B3",
+      "reason": "Ownership of creative work and data is left open rather than assigned to the client, so the buyer should clarify it before signing."
+    }
+  ]
+}

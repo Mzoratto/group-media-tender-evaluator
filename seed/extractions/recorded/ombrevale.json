@@ -1,0 +1,390 @@
+{
+  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-27)",
+  "source": "ombrevale-media-network.pdf",
+  "fieldsModel": "claude-haiku-5-5",
+  "flagsModel": "claude-sonnet-5-5",
+  "recordedOn": "2026-11-27",
+  "fields": [
+    {
+      "key": "pricing_model",
+      "countryCode": null,
+      "valueJson": "\"commission\"",
+      "quote": "Our remuneration is a commission on net media cost in each market.",
+      "location": "p. 1"
+    },
+    {
+      "key": "rebate_pass_back",
+      "countryCode": null,
+      "valueJson": "{\"policy\":\"retained\",\"passBackPct\":null}",
+      "quote": "Volume-related incentives received from media owners are retained by the Agency as remuneration for its trading services and are not passed on to the Client.",
+      "location": "p. 4"
+    },
+    {
+      "key": "payment_days",
+      "countryCode": null,
+      "valueJson": "60",
+      "quote": "Invoices are payable within 60 days of the invoice date.",
+      "location": "p. 3"
+    },
+    {
+      "key": "termination",
+      "countryCode": null,
+      "valueJson": "{\"noticeDays\":90,\"autoRenewal\":true,\"autoRenewalTermMonths\":12}",
+      "quote": "renews automatically for further periods of 12 months unless either party gives 90 days' written notice.",
+      "location": "p. 3"
+    },
+    {
+      "key": "audit_rights",
+      "countryCode": null,
+      "valueJson": "true",
+      "quote": "The client may audit media invoices and agency records once a year.",
+      "location": "p. 3"
+    },
+    {
+      "key": "ip_ownership",
+      "countryCode": null,
+      "valueJson": "{\"creative\":\"client\",\"data\":\"client\"}",
+      "quote": "All creative work and campaign data produced under this agreement belong to the client.",
+      "location": "p. 3"
+    },
+    {
+      "key": "rate_card",
+      "countryCode": null,
+      "valueJson": "[{\"role\":\"account director\",\"dayRate\":\"1100\",\"currency\":\"EUR\"},{\"role\":\"media planner\",\"dayRate\":\"650\",\"currency\":\"EUR\"},{\"role\":\"programmatic specialist\",\"dayRate\":\"700\",\"currency\":\"EUR\"}]",
+      "quote": "Account director: 1,100 EUR per day; media planner: 650 EUR per day; programmatic specialist: 700 EUR per day.",
+      "location": "p. 3"
+    },
+    {
+      "key": "proposed_team",
+      "countryCode": null,
+      "valueJson": "[\"a group account director in Prague\",\"market leads in Warsaw and Bucharest\",\"a shared programmatic desk\"]",
+      "quote": "Proposed team: a group account director in Prague, market leads in Warsaw and Bucharest, and a shared programmatic desk.",
+      "location": "p. 3"
+    },
+    {
+      "key": "assumptions",
+      "countryCode": null,
+      "valueJson": "[\"prices assume the reference plan volumes and current media owner rate cards\"]",
+      "quote": "Assumptions: prices assume the reference plan volumes and current media owner rate cards.",
+      "location": "p. 3"
+    },
+    {
+      "key": "exclusions",
+      "countryCode": null,
+      "valueJson": "[\"creative production\",\"research\",\"ad serving fees\"]",
+      "quote": "Exclusions: creative production, research and ad serving fees are not included.",
+      "location": "p. 3"
+    },
+    {
+      "key": "commission",
+      "countryCode": "CZ",
+      "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"25000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
+      "quote": "Czech Republic (CZK): 4.5% on annual net media cost up to 25,000,000 CZK, 3.0% on media cost above that amount.",
+      "location": "p. 1"
+    },
+    {
+      "key": "commission",
+      "countryCode": "SK",
+      "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"1000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
+      "quote": "Slovakia (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that amount.",
+      "location": "p. 1"
+    },
+    {
+      "key": "commission",
+      "countryCode": "PL",
+      "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"4300000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
+      "quote": "Poland (PLN): 4.5% on annual net media cost up to 4,300,000 PLN, 3.0% on media cost above that amount.",
+      "location": "p. 1"
+    },
+    {
+      "key": "commission",
+      "countryCode": "RO",
+      "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"5000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
+      "quote": "Romania (RON): 4.5% on annual net media cost up to 5,000,000 RON, 3.0% on media cost above that amount.",
+      "location": "p. 1"
+    },
+    {
+      "key": "commission",
+      "countryCode": "HR",
+      "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"1000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
+      "quote": "Croatia (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that amount.",
+      "location": "p. 1"
+    },
+    {
+      "key": "commission",
+      "countryCode": "ME",
+      "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"1000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
+      "quote": "Montenegro (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that amount.",
+      "location": "p. 1"
+    },
+    {
+      "key": "commission",
+      "countryCode": "LT",
+      "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"1000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
+      "quote": "Lithuania (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that amount.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "CZ",
+      "valueJson": "{\"amount\":\"90.00\",\"currency\":\"CZK\"}",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "CZ",
+      "valueJson": "{\"amount\":\"180.00\",\"currency\":\"CZK\"}",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "CZ",
+      "valueJson": "{\"amount\":\"45.00\",\"currency\":\"CZK\"}",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "CZ",
+      "valueJson": "{\"amount\":\"67.50\",\"currency\":\"CZK\"}",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "CZ",
+      "valueJson": "{\"amount\":\"56.25\",\"currency\":\"CZK\"}",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "SK",
+      "valueJson": "{\"amount\":\"3.60\",\"currency\":\"EUR\"}",
+      "quote": "Slovakia CPM (EUR): TV 3.60; online video 7.50; display 1.80; paid social 2.80; out-of-home 2.20.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "SK",
+      "valueJson": "{\"amount\":\"7.50\",\"currency\":\"EUR\"}",
+      "quote": "Slovakia CPM (EUR): TV 3.60; online video 7.50; display 1.80; paid social 2.80; out-of-home 2.20.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "SK",
+      "valueJson": "{\"amount\":\"1.80\",\"currency\":\"EUR\"}",
+      "quote": "Slovakia CPM (EUR): TV 3.60; online video 7.50; display 1.80; paid social 2.80; out-of-home 2.20.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "SK",
+      "valueJson": "{\"amount\":\"2.80\",\"currency\":\"EUR\"}",
+      "quote": "Slovakia CPM (EUR): TV 3.60; online video 7.50; display 1.80; paid social 2.80; out-of-home 2.20.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "SK",
+      "valueJson": "{\"amount\":\"2.20\",\"currency\":\"EUR\"}",
+      "quote": "Slovakia CPM (EUR): TV 3.60; online video 7.50; display 1.80; paid social 2.80; out-of-home 2.20.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"16.34\",\"currency\":\"PLN\"}",
+      "quote": "Poland CPM (PLN): TV 16.34; online video 33.54; display 8.17; paid social 12.47; out-of-home 10.32.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"33.54\",\"currency\":\"PLN\"}",
+      "quote": "Poland CPM (PLN): TV 16.34; online video 33.54; display 8.17; paid social 12.47; out-of-home 10.32.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"8.17\",\"currency\":\"PLN\"}",
+      "quote": "Poland CPM (PLN): TV 16.34; online video 33.54; display 8.17; paid social 12.47; out-of-home 10.32.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"12.47\",\"currency\":\"PLN\"}",
+      "quote": "Poland CPM (PLN): TV 16.34; online video 33.54; display 8.17; paid social 12.47; out-of-home 10.32.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "PL",
+      "valueJson": "{\"amount\":\"10.32\",\"currency\":\"PLN\"}",
+      "quote": "Poland CPM (PLN): TV 16.34; online video 33.54; display 8.17; paid social 12.47; out-of-home 10.32.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"13.00\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 13.00; online video 30.00; display 7.00; paid social 11.00; out-of-home 9.00.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"30.00\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 13.00; online video 30.00; display 7.00; paid social 11.00; out-of-home 9.00.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"7.00\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 13.00; online video 30.00; display 7.00; paid social 11.00; out-of-home 9.00.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"11.00\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 13.00; online video 30.00; display 7.00; paid social 11.00; out-of-home 9.00.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"9.00\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 13.00; online video 30.00; display 7.00; paid social 11.00; out-of-home 9.00.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "HR",
+      "valueJson": "{\"amount\":\"3.09\",\"currency\":\"EUR\"}",
+      "quote": "Croatia CPM (EUR): TV 3.09; online video 6.37; display 1.55; paid social 2.46; out-of-home 1.91.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "HR",
+      "valueJson": "{\"amount\":\"6.37\",\"currency\":\"EUR\"}",
+      "quote": "Croatia CPM (EUR): TV 3.09; online video 6.37; display 1.55; paid social 2.46; out-of-home 1.91.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "HR",
+      "valueJson": "{\"amount\":\"1.55\",\"currency\":\"EUR\"}",
+      "quote": "Croatia CPM (EUR): TV 3.09; online video 6.37; display 1.55; paid social 2.46; out-of-home 1.91.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "HR",
+      "valueJson": "{\"amount\":\"2.46\",\"currency\":\"EUR\"}",
+      "quote": "Croatia CPM (EUR): TV 3.09; online video 6.37; display 1.55; paid social 2.46; out-of-home 1.91.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "HR",
+      "valueJson": "{\"amount\":\"1.91\",\"currency\":\"EUR\"}",
+      "quote": "Croatia CPM (EUR): TV 3.09; online video 6.37; display 1.55; paid social 2.46; out-of-home 1.91.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "ME",
+      "valueJson": "{\"amount\":\"1.98\",\"currency\":\"EUR\"}",
+      "quote": "Montenegro CPM (EUR): TV 1.98; online video 4.50; display 1.08; paid social 1.80; out-of-home 1.35.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "ME",
+      "valueJson": "{\"amount\":\"4.50\",\"currency\":\"EUR\"}",
+      "quote": "Montenegro CPM (EUR): TV 1.98; online video 4.50; display 1.08; paid social 1.80; out-of-home 1.35.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "ME",
+      "valueJson": "{\"amount\":\"1.08\",\"currency\":\"EUR\"}",
+      "quote": "Montenegro CPM (EUR): TV 1.98; online video 4.50; display 1.08; paid social 1.80; out-of-home 1.35.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "ME",
+      "valueJson": "{\"amount\":\"1.80\",\"currency\":\"EUR\"}",
+      "quote": "Montenegro CPM (EUR): TV 1.98; online video 4.50; display 1.08; paid social 1.80; out-of-home 1.35.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "ME",
+      "valueJson": "{\"amount\":\"1.35\",\"currency\":\"EUR\"}",
+      "quote": "Montenegro CPM (EUR): TV 1.98; online video 4.50; display 1.08; paid social 1.80; out-of-home 1.35.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "LT",
+      "valueJson": "{\"amount\":\"2.91\",\"currency\":\"EUR\"}",
+      "quote": "Lithuania CPM (EUR): TV 2.91; online video 6.55; display 1.55; paid social 2.37; out-of-home 1.82.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "LT",
+      "valueJson": "{\"amount\":\"6.55\",\"currency\":\"EUR\"}",
+      "quote": "Lithuania CPM (EUR): TV 2.91; online video 6.55; display 1.55; paid social 2.37; out-of-home 1.82.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "LT",
+      "valueJson": "{\"amount\":\"1.55\",\"currency\":\"EUR\"}",
+      "quote": "Lithuania CPM (EUR): TV 2.91; online video 6.55; display 1.55; paid social 2.37; out-of-home 1.82.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "LT",
+      "valueJson": "{\"amount\":\"2.37\",\"currency\":\"EUR\"}",
+      "quote": "Lithuania CPM (EUR): TV 2.91; online video 6.55; display 1.55; paid social 2.37; out-of-home 1.82.",
+      "location": "p. 2"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "LT",
+      "valueJson": "{\"amount\":\"1.82\",\"currency\":\"EUR\"}",
+      "quote": "Lithuania CPM (EUR): TV 2.91; online video 6.55; display 1.55; paid social 2.37; out-of-home 1.82.",
+      "location": "p. 2"
+    }
+  ],
+  "flagsLabel": "saved (recorded from claude-sonnet-5-5 on 2026-11-27)",
+  "flags": [
+    {
+      "type": "retained_rebate",
+      "countryCode": null,
+      "quote": "Volume-related incentives received from media owners are retained by the Agency",
+      "location": "p. 4",
+      "reason": "The agency keeps volume incentives from media owners as its own remuneration and does not pass them on to the client."
+    },
+    {
+      "type": "auto_renewal",
+      "countryCode": null,
+      "quote": "renews automatically for further periods of 12 months unless either",
+      "location": "p. 3",
+      "reason": "The agreement renews automatically for 12-month periods unless written notice is given, so the buyer could be locked in if it misses the notice window."
+    }
+  ]
+}

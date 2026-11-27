@@ -1,0 +1,138 @@
+{
+  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-27)",
+  "source": "oltenvia-media.pdf",
+  "fieldsModel": "claude-haiku-5-5",
+  "flagsModel": "claude-sonnet-5-5",
+  "recordedOn": "2026-11-27",
+  "fields": [
+    {
+      "key": "pricing_model",
+      "countryCode": null,
+      "valueJson": "\"fixed_fee\"",
+      "quote": "Oltenvia charges a fixed annual fee, independent of media volume.",
+      "location": "p. 1"
+    },
+    {
+      "key": "rebate_pass_back",
+      "countryCode": null,
+      "valueJson": "{\"policy\":\"none\",\"passBackPct\":null}",
+      "quote": "Oltenvia does not receive volume rebates from media owners.",
+      "location": "p. 1"
+    },
+    {
+      "key": "payment_days",
+      "countryCode": null,
+      "valueJson": "30",
+      "quote": "Invoices are due within 30 days of the invoice date.",
+      "location": "p. 2"
+    },
+    {
+      "key": "termination",
+      "countryCode": null,
+      "valueJson": "{\"noticeDays\":60,\"autoRenewal\":false,\"autoRenewalTermMonths\":null}",
+      "quote": "Notice period: 60 days; the contract does not renew automatically.",
+      "location": "p. 2"
+    },
+    {
+      "key": "audit_rights",
+      "countryCode": null,
+      "valueJson": "true",
+      "quote": "The client may audit agency records and media invoices.",
+      "location": "p. 2"
+    },
+    {
+      "key": "ip_ownership",
+      "countryCode": null,
+      "valueJson": "{\"creative\":\"client\",\"data\":\"shared\"}",
+      "quote": "Creative work belongs to the client; campaign data is shared between the client and the agency.",
+      "location": "p. 2"
+    },
+    {
+      "key": "rate_card",
+      "countryCode": null,
+      "valueJson": "[{\"role\":\"media planner\",\"dayRate\":\"3000\",\"currency\":\"RON\"},{\"role\":\"media buyer\",\"dayRate\":\"2500\",\"currency\":\"RON\"}]",
+      "quote": "Media planner: 3,000 RON per day; media buyer: 2,500 RON per day.",
+      "location": "p. 2"
+    },
+    {
+      "key": "proposed_team",
+      "countryCode": null,
+      "valueJson": "[\"a client lead\",\"two buyers in Bucharest\"]",
+      "quote": "Team: a client lead and two buyers in Bucharest.",
+      "location": "p. 2"
+    },
+    {
+      "key": "assumptions",
+      "countryCode": null,
+      "valueJson": "[\"prices assume the reference plan volumes for Romania\"]",
+      "quote": "Assumptions: prices assume the reference plan volumes for Romania.",
+      "location": "p. 2"
+    },
+    {
+      "key": "exclusions",
+      "countryCode": null,
+      "valueJson": "[\"creative production\",\"research\"]",
+      "quote": "Exclusions: creative production and research.",
+      "location": "p. 2"
+    },
+    {
+      "key": "fixed_fee_annual",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"480000\",\"currency\":\"RON\",\"tiers\":null}",
+      "quote": "Annual fixed fee for Romania: 480,000 RON.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"11.70\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"27.00\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"6.30\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"9.90\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "RO",
+      "valueJson": "{\"amount\":\"8.10\",\"currency\":\"RON\"}",
+      "quote": "Romania CPM (RON): TV 11.70; online video 27.00; display 6.30; paid social 9.90; out-of-home 8.10.",
+      "location": "p. 1"
+    }
+  ],
+  "flagsLabel": "saved (recorded from claude-sonnet-5-5 on 2026-11-27)",
+  "flags": [
+    {
+      "type": "payment_terms_worse",
+      "countryCode": "RO",
+      "quote": "Invoices are due within 30 days of the invoice date.",
+      "location": "p. 2",
+      "reason": "The offer requires payment within 30 days, which is shorter than the 60 days the tender requested."
+    },
+    {
+      "type": "unclear_ip_ownership",
+      "countryCode": "RO",
+      "quote": "campaign data is shared between the client and the agency",
+      "location": "p. 2",
+      "reason": "The offer says campaign data is shared but does not say who owns it, so data ownership is left open."
+    }
+  ]
+}
