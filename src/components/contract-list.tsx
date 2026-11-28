@@ -4,6 +4,7 @@ import { dec, formatCalendarDate, formatMoney } from "@/domain/calc";
 import { BUCKET_PILLS, contractEur, relativeDays, type ContractTimeline } from "@/domain/contracts";
 import { countryName } from "@/domain/countries";
 import { CATEGORY_LABELS } from "@/domain/labels";
+import { withCountry } from "@/lib/country-view";
 
 // Contract rows for the tracker (slice 10): a table from 1280 px, cards below it (two per row from 768). With the
 // sidebar beside it (from 1024), the content is too narrow for six columns before 1280. A contract whose notice
@@ -52,10 +53,10 @@ function End({ c }: { c: ContractItem }) {
   );
 }
 
-function Supplier({ c, highlighted }: { c: ContractItem; highlighted: boolean }) {
+function Supplier({ c, highlighted, href }: { c: ContractItem; highlighted: boolean; href: string }) {
   return (
     <>
-      <Link href={`/contracts/${c.id}`} className="font-extrabold underline-offset-2 hover:underline">
+      <Link href={href} className="font-extrabold underline-offset-2 hover:underline">
         {c.supplier}
       </Link>
       <span className="block text-xs text-muted">
@@ -73,7 +74,9 @@ function Consequence({ c }: { c: ContractItem }) {
   return <p className="rounded-control bg-warn-bg px-3 py-2 text-sm font-bold text-warn-fg">{c.timeline.summary}</p>;
 }
 
-export function ContractList({ items, label, highlightId }: { items: ContractItem[]; label: string; highlightId?: string }) {
+/** `countryParam`: the list's explicit country choice, carried to the edit page so its redirects return to the same view. */
+export function ContractList({ items, label, highlightId, countryParam = null }: { items: ContractItem[]; label: string; highlightId?: string; countryParam?: string | null }) {
+  const edit = (c: ContractItem) => withCountry(`/contracts/${c.id}`, countryParam);
   return (
     <>
       <div className="card table-scroll hidden xl:block">
@@ -103,7 +106,7 @@ export function ContractList({ items, label, highlightId }: { items: ContractIte
             <tbody key={c.id} className={`border-t border-line align-top first-of-type:border-t-0 ${c.timeline.bucket === "passed" ? "bg-warn-bg/40" : ""}`}>
               <tr>
                 <td className="px-4 pt-3.5 pb-3">
-                  <Supplier c={c} highlighted={c.id === highlightId} />
+                  <Supplier c={c} highlighted={c.id === highlightId} href={edit(c)} />
                 </td>
                 <td className="px-4 pt-3.5 pb-3 text-right">
                   <Value c={c} />
@@ -116,7 +119,7 @@ export function ContractList({ items, label, highlightId }: { items: ContractIte
                 </td>
                 <td className="px-4 pt-3.5 pb-3 text-right whitespace-nowrap tabular-nums">{plural(c.noticeDays, "day")}</td>
                 <td className="px-4 pt-3.5 pb-3 text-right">
-                  <Link href={`/contracts/${c.id}`} className="btn btn-secondary text-xs">
+                  <Link href={edit(c)} className="btn btn-secondary text-xs">
                     Edit<span className="sr-only"> {c.supplier}</span>
                   </Link>
                 </td>
@@ -138,9 +141,9 @@ export function ContractList({ items, label, highlightId }: { items: ContractIte
           <li key={c.id} className="card space-y-3 p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <Supplier c={c} highlighted={c.id === highlightId} />
+                <Supplier c={c} highlighted={c.id === highlightId} href={edit(c)} />
               </div>
-              <Link href={`/contracts/${c.id}`} className="btn btn-secondary shrink-0 text-xs">
+              <Link href={edit(c)} className="btn btn-secondary shrink-0 text-xs">
                 Edit<span className="sr-only"> {c.supplier}</span>
               </Link>
             </div>

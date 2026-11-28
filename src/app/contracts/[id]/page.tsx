@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { ContractForm } from "@/components/contract-form";
 import { getContract } from "@/db/queries/contracts";
 import { BUCKET_LABELS, BUCKET_PILLS, contractTimeline } from "@/domain/contracts";
+import { COUNTRY_CODES } from "@/domain/countries";
+import { explicitCountryParam, withCountry } from "@/lib/country-view";
 import { getCurrentUser } from "@/lib/current-user";
 import { todayInPrague } from "@/lib/today";
 import { setContractArchivedAction, updateContractAction } from "../actions";
@@ -19,11 +21,13 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
   const today = todayInPrague();
   const timeline = contractTimeline(contract, today);
   const enabled = user.role === "procurement";
+  // The list's explicit country choice: archiving returns to the list in the same view.
+  const country = explicitCountryParam(query.country, COUNTRY_CODES);
 
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-2">
-        <Link href="/contracts" className="text-sm text-muted underline">
+        <Link href={withCountry("/contracts", country)} className="text-sm text-muted underline">
           ← All contracts
         </Link>
         <h1 className="text-3xl font-black tracking-tight">{contract.supplier}</h1>
@@ -68,7 +72,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         }}
       />
 
-      <form action={setContractArchivedAction.bind(null, contract.id, !contract.archived)} className="card flex flex-wrap items-center gap-3 p-5">
+      <form action={setContractArchivedAction.bind(null, contract.id, !contract.archived, country)} className="card flex flex-wrap items-center gap-3 p-5">
         <button type="submit" className="btn btn-secondary" disabled={!enabled}>
           {contract.archived ? "Restore contract" : "Archive contract"}
         </button>

@@ -55,7 +55,8 @@ export async function listTenders(): Promise<TenderSummary[]> {
       offerCount: sql<number>`(select count(*)::int from offers o where o.tender_id = "tenders"."id")`,
     })
     .from(tenders)
-    .orderBy(asc(tenders.isSample), asc(tenders.createdAt));
+    // The seed creates its tenders in one statement: the reference breaks the tie, so the main tender stays first.
+    .orderBy(asc(tenders.isSample), asc(tenders.createdAt), asc(tenders.reference));
   return rows;
 }
 

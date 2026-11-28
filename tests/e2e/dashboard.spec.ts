@@ -27,10 +27,26 @@ test("dashboard: seeded figures, their links, the table alternative and the empt
   await expect(table.getByRole("row", { name: /Romania/ })).toContainText("5,050,000.00 RON");
   await expect(table.getByRole("row", { name: /Total/ })).toContainText("3,154,534.88 EUR");
 
+  // Two separate figures in two sections: the completed tender's approved saving against its baseline, and its
+  // negotiation saving against Adrivale's first offer. They are never added together.
   const baseline = main.getByRole("region", { name: "Savings against each tender's baseline" });
   await expect(baseline.getByText("Insufficient data: no approved award yet.")).toBeVisible();
   await expect(baseline.getByRole("link", { name: "DEMO-2027-01" })).toHaveAttribute("href", /\/tenders\/[0-9a-f-]+\/memo$/);
-  await expect(main.getByRole("region", { name: "Negotiation savings against first offers" }).getByText("No confirmed revised figures yet.")).toBeVisible();
+  const approved = baseline.getByRole("table", { name: "Savings against each tender's baseline" }).getByRole("row", { name: /DEMO-2027-03/ });
+  await expect(approved).toContainText("Adrivale Media alone");
+  await expect(approved).toContainText("Approved by Martin Krejčí");
+  await expect(approved).toContainText("770,000.00 EUR");
+  await expect(approved).toContainText("724,663.77 EUR");
+  await expect(approved).toContainText("45,336.23 EUR");
+  await expect(approved).toContainText("5.89%");
+  const negotiation = main.getByRole("region", { name: "Negotiation savings against first offers" });
+  const adrivale = negotiation.getByRole("row", { name: /Adrivale Media/ });
+  await expect(adrivale).toContainText("729,163.77 EUR");
+  await expect(adrivale).toContainText("4,500.00 EUR");
+  await expect(adrivale).toContainText("0.62%");
+  await expect(negotiation.getByRole("link", { name: "Adrivale Media" })).toHaveAttribute("href", /\/tenders\/[0-9a-f-]+\/negotiation#offer-[0-9a-f-]+$/);
+  await expect(negotiation).not.toContainText("45,336.23");
+  await expect(baseline).not.toContainText("4,500.00");
 
   const progress = main.getByRole("region", { name: "Tenders in progress" });
   await expect(progress.getByRole("listitem")).toHaveCount(1);

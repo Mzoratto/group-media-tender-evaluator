@@ -1,0 +1,227 @@
+{
+  "label": "hand-written (completed tender, never re-recorded)",
+  "source": "tatrion.txt",
+  "fields": [
+    {
+      "key": "pricing_model",
+      "countryCode": null,
+      "value": "retainer",
+      "quote": "We work on a fixed monthly retainer per market, independent of media volume.",
+      "location": "¶ 4"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "SK",
+      "value": {
+        "amount": "2100",
+        "currency": "EUR",
+        "tiers": null
+      },
+      "quote": "Slovakia: monthly retainer of 2,100 EUR.",
+      "location": "¶ 5"
+    },
+    {
+      "key": "retainer_monthly",
+      "countryCode": "HR",
+      "value": {
+        "amount": "1900",
+        "currency": "EUR",
+        "tiers": null
+      },
+      "quote": "Croatia: monthly retainer of 1,900 EUR.",
+      "location": "¶ 6"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "SK",
+      "value": {
+        "amount": "3.42",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.42; online video 7.13; display 1.71; paid social 2.66; out-of-home 2.09.",
+      "location": "¶ 7"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "SK",
+      "value": {
+        "amount": "7.13",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.42; online video 7.13; display 1.71; paid social 2.66; out-of-home 2.09.",
+      "location": "¶ 7"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "SK",
+      "value": {
+        "amount": "1.71",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.42; online video 7.13; display 1.71; paid social 2.66; out-of-home 2.09.",
+      "location": "¶ 7"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "SK",
+      "value": {
+        "amount": "2.66",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.42; online video 7.13; display 1.71; paid social 2.66; out-of-home 2.09.",
+      "location": "¶ 7"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "SK",
+      "value": {
+        "amount": "2.09",
+        "currency": "EUR"
+      },
+      "quote": "Slovakia CPM (EUR): TV 3.42; online video 7.13; display 1.71; paid social 2.66; out-of-home 2.09.",
+      "location": "¶ 7"
+    },
+    {
+      "key": "cpm.tv",
+      "countryCode": "HR",
+      "value": {
+        "amount": "3.40",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.40; online video 7.00; display 1.70; paid social 2.70; out-of-home 2.10.",
+      "location": "¶ 8"
+    },
+    {
+      "key": "cpm.online_video",
+      "countryCode": "HR",
+      "value": {
+        "amount": "7.00",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.40; online video 7.00; display 1.70; paid social 2.70; out-of-home 2.10.",
+      "location": "¶ 8"
+    },
+    {
+      "key": "cpm.display",
+      "countryCode": "HR",
+      "value": {
+        "amount": "1.70",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.40; online video 7.00; display 1.70; paid social 2.70; out-of-home 2.10.",
+      "location": "¶ 8"
+    },
+    {
+      "key": "cpm.paid_social",
+      "countryCode": "HR",
+      "value": {
+        "amount": "2.70",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.40; online video 7.00; display 1.70; paid social 2.70; out-of-home 2.10.",
+      "location": "¶ 8"
+    },
+    {
+      "key": "cpm.ooh",
+      "countryCode": "HR",
+      "value": {
+        "amount": "2.10",
+        "currency": "EUR"
+      },
+      "quote": "Croatia CPM (EUR): TV 3.40; online video 7.00; display 1.70; paid social 2.70; out-of-home 2.10.",
+      "location": "¶ 8"
+    },
+    {
+      "key": "rebate_pass_back",
+      "countryCode": null,
+      "value": {
+        "policy": "none",
+        "passBackPct": null
+      },
+      "quote": "Volume rebates: none are received from media owners in either market.",
+      "location": "¶ 9"
+    },
+    {
+      "key": "payment_days",
+      "countryCode": null,
+      "value": 60,
+      "quote": "Payment terms: invoices are payable within 60 days of the invoice date.",
+      "location": "¶ 10"
+    },
+    {
+      "key": "termination",
+      "countryCode": null,
+      "value": {
+        "noticeDays": 60,
+        "autoRenewal": false,
+        "autoRenewalTermMonths": null
+      },
+      "quote": "Term: the agreement runs for 12 months and ends without renewal; either party may end it with 60 days' written notice.",
+      "location": "¶ 11"
+    },
+    {
+      "key": "audit_rights",
+      "countryCode": null,
+      "value": true,
+      "quote": "Audit: the client may audit media invoices and agency records once a year.",
+      "location": "¶ 12"
+    },
+    {
+      "key": "ip_ownership",
+      "countryCode": null,
+      "value": {
+        "creative": "client",
+        "data": "client"
+      },
+      "quote": "Ownership: all creative work and campaign data produced under this agreement belong to the client.",
+      "location": "¶ 13"
+    },
+    {
+      "key": "rate_card",
+      "countryCode": null,
+      "value": [
+        {
+          "role": "Strategy lead",
+          "dayRate": "900",
+          "currency": "EUR"
+        },
+        {
+          "role": "Media planner",
+          "dayRate": "550",
+          "currency": "EUR"
+        }
+      ],
+      "quote": "Day rates: strategy lead 900 EUR per day; media planner 550 EUR per day.",
+      "location": "¶ 14"
+    },
+    {
+      "key": "proposed_team",
+      "countryCode": null,
+      "value": [
+        "Strategy lead in Bratislava",
+        "Buyer in each market"
+      ],
+      "quote": "Proposed team: a strategy lead in Bratislava and a buyer in each market.",
+      "location": "¶ 15"
+    },
+    {
+      "key": "assumptions",
+      "countryCode": null,
+      "value": [
+        "Prices assume the reference plan volumes for both markets"
+      ],
+      "quote": "Assumptions: prices assume the reference plan volumes for both markets.",
+      "location": "¶ 16"
+    },
+    {
+      "key": "exclusions",
+      "countryCode": null,
+      "value": [
+        "Creative production",
+        "Research"
+      ],
+      "quote": "Exclusions: creative production and research are not included.",
+      "location": "¶ 17"
+    }
+  ]
+}

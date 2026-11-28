@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveCountryView, withCountry } from "./country-view";
+import { explicitCountryParam, resolveCountryView, withCountry } from "./country-view";
 
 const scope = ["CZ", "SK", "PL", "RO", "HR", "ME", "LT"];
 
@@ -24,6 +24,18 @@ describe("resolveCountryView (D40)", () => {
   it("falls back to all countries, with a note, for an unknown or out-of-scope code", () => {
     expect(resolveCountryView("XX", null, scope)).toEqual({ country: null, param: null, note: "XX is not a country of this tender: showing all countries." });
     expect(resolveCountryView("RO", null, ["CZ"])).toMatchObject({ country: null, note: "RO is not a country of this tender: showing all countries." });
+  });
+});
+
+describe("explicitCountryParam", () => {
+  it("lets only 'all' or a known country code through to a redirect", () => {
+    const codes = ["CZ", "PL"];
+    expect(explicitCountryParam("PL", codes)).toBe("PL");
+    expect(explicitCountryParam("all", codes)).toBe("all");
+    expect(explicitCountryParam("XX", codes)).toBeNull();
+    expect(explicitCountryParam("PL&x=1", codes)).toBeNull();
+    expect(explicitCountryParam(null, codes)).toBeNull();
+    expect(explicitCountryParam(["PL"], codes)).toBeNull();
   });
 });
 

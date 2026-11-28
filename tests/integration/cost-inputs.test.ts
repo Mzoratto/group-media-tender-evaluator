@@ -40,9 +40,10 @@ describe("seed", () => {
     const before = await rowCounts();
     await seedDatabase(urls.direct);
     expect(await rowCounts()).toEqual(before);
-    // 52 + 52 + 16 + 16 fields on the four main offers, 12 on the planted-cases sample; one document each.
-    expect(before.offer_fields).toBe(148);
-    expect(before.offer_documents).toBe(5);
+    // 52 + 52 + 16 + 16 fields on the four main offers, 12 on the planted-cases sample, 22 + 22 on the completed
+    // tender's two offers; one document each.
+    expect(before.offer_fields).toBe(192);
+    expect(before.offer_documents).toBe(7);
   });
 });
 

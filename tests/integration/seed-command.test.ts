@@ -26,8 +26,8 @@ async function npm(args: string[], extra: Record<string, string> = {}): Promise<
 describe("npm run db:seed", () => {
   it("seeds the test branch from a clean environment", async () => {
     const result = await npm(["db:seed:test"]);
-    // Main tender, planted-cases sample and e-auction sample (slice 12).
-    expect(result.out).toMatch(/^Seeded the test database: 8 users, 3 tenders/m);
+    // Main tender, planted-cases sample, e-auction sample (slice 12) and the completed tender.
+    expect(result.out).toMatch(/^Seeded the test database: 8 users, 4 tenders/m);
     expect(result.code).toBe(0);
   });
 

@@ -6,7 +6,20 @@ import { RetryingPool } from "@/db/retrying-pool";
 import * as schema from "@/db/schema";
 import { CHANNELS, dec, type Channel, type Currency } from "@/domain/calc";
 import { seedClock, seedUuid } from "./ids";
+import { clearCompletedSteps, completeTender } from "./complete-tender";
 import { clearDemoData } from "./demo-tables";
+import {
+  COMPLETED_COUNTRY_PLANS,
+  COMPLETED_DAYS_AGO,
+  COMPLETED_FX,
+  COMPLETED_TENDER_ID,
+  COMPLETED_TENDER_TERMS,
+  COMPLETED_TENDER_TITLE,
+  completedBaselineLabel,
+  completedNegotiation,
+  completedScores,
+} from "./data/completed-tender";
+import { offerFieldId } from "./data/offers";
 import { seedChecklistItems } from "./data/checklists";
 import { seedContracts } from "./data/contracts";
 import {
@@ -88,13 +101,16 @@ export type SeedOptions = {
 export async function seedDatabase(directUrl: string, now = new Date(), options: SeedOptions = {}): Promise<SeedSummary> {
   const checklist = seedChecklistItems(now);
   const contracts = seedContracts(now);
-  const scores = seedScores(MAIN_TENDER_ID, now);
+  const scores = [...seedScores(MAIN_TENDER_ID, now), ...completedScores(now)];
   const suggestions = await loadSeedSuggestions();
   const clock = seedClock(now);
   const benchmarks = seedBenchmarkRecords(clock);
   const offers = await loadSeedOffers();
   const auction = seedAuction(clock, now);
   const negotiation = seedNegotiation(clock);
+  const completedRound = completedNegotiation(clock, offerFieldId);
+  negotiation.rounds.push(completedRound.round);
+  negotiation.revisions.push(completedRound.revision);
   const clarificationSeed = seedClarifications(clock);
   const t = schema;
 
@@ -131,6 +147,17 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
       plans: AUCTION_COUNTRY_PLANS,
       fx: AUCTION_FX,
       criteriaFixedOn: clock.daysAgo(AUCTION_CRITERIA_FIXED_DAYS_AGO),
+    },
+    {
+      id: COMPLETED_TENDER_ID,
+      reference: tenderReference(clock.year + 1, 3),
+      title: COMPLETED_TENDER_TITLE,
+      terms: COMPLETED_TENDER_TERMS,
+      isSample: false,
+      baselineLabel: completedBaselineLabel(clock.year),
+      plans: COMPLETED_COUNTRY_PLANS,
+      fx: COMPLETED_FX,
+      criteriaFixedOn: clock.daysAgo(COMPLETED_DAYS_AGO.criteriaFixed),
     },
   ];
 
@@ -195,6 +222,8 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
   try {
     await db.transaction(async (tx) => {
       if (options.clear) await clearDemoData(tx);
+      // The completed tender's proposal, approval and their audit rows are written again after the commit.
+      await clearCompletedSteps(tx);
       await tx
         .insert(t.users)
         .values(
@@ -409,6 +438,8 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
   } finally {
     await pool.end();
   }
+  // After the commit: the completed tender's confirmation, proposal and approval, through the app's mutations.
+  await completeTender(clock, now);
 
   return {
     users: SEED_USERS.length,

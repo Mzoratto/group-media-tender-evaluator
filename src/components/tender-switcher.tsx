@@ -4,15 +4,18 @@ import { LinkPending } from "./link-pending";
 
 /**
  * One chip per tender (D48); the active one is carbon. Sample tenders sit apart and look secondary: they never
- * count in reports (D22). An inactive sample shows only its reference (title for screen readers and on hover), so the
- * switcher stays on one line with several samples and the workspace keeps its first screen (slice 12).
+ * count in reports (D22). Every inactive chip shows only its reference (title for screen readers and on hover), so the
+ * switcher stays on one line with several tenders and the workspace keeps its first screen (slice 12; since the
+ * completed tender, D65, for real tenders too).
  */
 export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]; activeId: string }) {
   const chip = (t: TenderSummary) => {
     const active = t.id === activeId;
-    const compact = t.isSample && !active;
+    const compact = !active;
     return (
-      <li key={t.id} className="min-w-0 max-w-full">
+      // From 640 to 1440 px the active chip's title truncates (the full title is the h1 just below), so the samples
+      // still fit on the same line and the workspace keeps its first screen at 1280.
+      <li key={t.id} className={`min-w-0 max-w-full ${active ? "sm:max-w-[26rem] min-[1440px]:max-w-full" : ""}`}>
         <Link
           href={`/tenders/${t.id}`}
           aria-current={active ? "page" : undefined}
