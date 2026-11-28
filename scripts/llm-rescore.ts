@@ -21,10 +21,18 @@ const DIR = path.join(process.cwd(), "docs", "extraction-checks");
 const RECORDED = path.join(process.cwd(), "seed", "extractions", "recorded");
 
 /**
- * The flag types offered to the model by every run saved before the ownership rule (2026-11-28): all but
- * ownership_not_client. Runs saved since record the list they were offered (flagTypesOffered).
+ * The flag types offered to the model by every run saved before the ownership rule entered the prompt (PR #16,
+ * 2026-11-28): all but ownership_not_client. Runs saved since record the list they were offered (flagTypesOffered).
  */
 const OFFERED_BEFORE_OWNERSHIP_RULE: readonly string[] = FLAG_TYPES.filter((t) => t !== "ownership_not_client");
+
+/**
+ * A recording without flagTypesOffered: the one of 2026-11-27 had the old prompt; the one of 2026-11-28 was made
+ * after PR #16 merged, with the prompt that names ownership_not_client. (The Haiku flags-only runs of the same day,
+ * made before PR #16, carry their list in their own files.) Recordings from now on carry the list.
+ */
+const offeredByRecording = (file: { recordedOn: string; flagTypesOffered?: string[] }): readonly string[] =>
+  file.flagTypesOffered ?? (file.recordedOn < "2026-11-28" ? OFFERED_BEFORE_OWNERSHIP_RULE : FLAG_TYPES);
 
 type RunReport = { title: string; source: string; complete: boolean; flagsModel: string; offered: readonly string[]; offers: ScoredOffer[]; findings: string[] };
 /** A run of the flags call only (npm run llm:flags). */
@@ -164,13 +172,20 @@ async function main(): Promise<void> {
   const recorded: Record<string, SavedOutputs> = {};
   let recordedModels = "";
   let recordedFlagsModel = "";
+  let recordedOffered: readonly string[] = FLAG_TYPES;
   for (const o of offers) {
-    const file = JSON.parse(await readFile(path.join(RECORDED, `${o.key}.json`), "utf8")) as SavedOutputs & { fieldsModel: string; flagsModel: string; recordedOn: string };
+    const file = JSON.parse(await readFile(path.join(RECORDED, `${o.key}.json`), "utf8")) as SavedOutputs & {
+      fieldsModel: string;
+      flagsModel: string;
+      recordedOn: string;
+      flagTypesOffered?: string[];
+    };
     recorded[o.key] = { fields: file.fields, flags: file.flags };
     recordedModels = `${file.fieldsModel} (fields) + ${file.flagsModel} (flags), recorded on ${file.recordedOn}`;
     recordedFlagsModel = file.flagsModel;
+    recordedOffered = offeredByRecording(file);
   }
-  runs.push(completeRun(`Recorded run: ${recordedModels}`, "seed/extractions/recorded/*.json", offers, recorded, { model: recordedFlagsModel, offered: OFFERED_BEFORE_OWNERSHIP_RULE }));
+  runs.push(completeRun(`Recorded run: ${recordedModels}`, "seed/extractions/recorded/*.json", offers, recorded, { model: recordedFlagsModel, offered: recordedOffered }));
 
   const files = (await readdir(DIR)).sort();
   for (const name of files.filter((f) => f.endsWith(".outputs.json"))) {
