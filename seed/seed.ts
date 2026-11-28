@@ -8,6 +8,7 @@ import { CHANNELS, dec, type Channel, type Currency } from "@/domain/calc";
 import { seedClock, seedUuid } from "./ids";
 import { clearDemoData } from "./demo-tables";
 import { seedChecklistItems } from "./data/checklists";
+import { seedContracts } from "./data/contracts";
 import { STANDARD_CRITERIA } from "@/domain/criteria-template";
 import { referenceCpmSnapshot } from "@/domain/reference-cpm";
 import { criterionId, seedScores } from "./data/scores";
@@ -74,6 +75,7 @@ export type SeedOptions = {
  */
 export async function seedDatabase(directUrl: string, now = new Date(), options: SeedOptions = {}): Promise<SeedSummary> {
   const checklist = seedChecklistItems(now);
+  const contracts = seedContracts(now);
   const scores = seedScores(MAIN_TENDER_ID, now);
   const suggestions = await loadSeedSuggestions();
   const clock = seedClock(now);
@@ -300,6 +302,11 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
         .values(checklist)
         .onConflictDoUpdate({ target: t.checklistItems.id, set: excludedExcept(t.checklistItems, ["id"]) });
 
+      await tx
+        .insert(t.contracts)
+        .values(contracts)
+        .onConflictDoUpdate({ target: t.contracts.id, set: excludedExcept(t.contracts, ["id"]) });
+
       // Criteria for both tenders; seeded scores and suggestions on the main tender only.
       await tx
         .insert(t.criteria)
@@ -353,5 +360,6 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
     criteria: tenderSeeds.length * STANDARD_CRITERIA.length,
     scores: scores.length,
     scoreSuggestions: suggestions.length,
+    contracts: contracts.length,
   };
 }

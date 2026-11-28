@@ -1,0 +1,2 @@
+ALTER TABLE "contracts" DROP CONSTRAINT "contracts_renewal_check";--> statement-breakpoint
+ALTER TABLE "contracts" ADD CONSTRAINT "contracts_renewal_check" CHECK (("contracts"."auto_renewal" and "contracts"."renewal_term_months" is not null and "contracts"."renewal_term_months" between 1 and 60) or (not "contracts"."auto_renewal" and "contracts"."renewal_term_months" is null));

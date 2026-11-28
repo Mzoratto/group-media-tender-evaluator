@@ -127,6 +127,20 @@
       "when": 1795846057967,
       "tag": "0017_tender_brief",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795855231336,
+      "tag": "0018_contracts",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795855875968,
+      "tag": "0019_contracts_renewal_check",
+      "breakpoints": true
     }
   ]
 }
