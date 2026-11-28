@@ -125,8 +125,8 @@ describe("GET /api/demo/reset", () => {
     process.env.CRON_SECRET = "test-secret-for-the-reset-route";
     const response = await call("Bearer test-secret-for-the-reset-route");
     expect(response.status).toBe(200);
-    // Main tender, planted-cases sample and e-auction sample (slice 12).
-    expect(await response.json()).toMatchObject({ ok: true, tenders: 3 });
+    // Main tender, planted-cases sample, e-auction sample (slice 12) and the completed tender.
+    expect(await response.json()).toMatchObject({ ok: true, tenders: 4 });
     expect(await visitorTenders()).toBe(0);
   });
 });

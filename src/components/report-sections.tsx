@@ -201,7 +201,29 @@ export function BaselineSection({ report, countryParam }: Ctx) {
         ) : (
           <div className="space-y-4">
             {counted.length > 0 && (
-              <div className="table-scroll rounded-control border border-line">
+              // Below 768 px each saving is a card, so the figure is never behind a sideways scroll; the table prints.
+              <ul aria-label="Savings against each tender's baseline" className="space-y-3 md:hidden print:hidden">
+                {counted.map((b) => (
+                  <li key={b.tenderId} className="space-y-2 rounded-control border border-line p-3 text-sm">
+                    <p>
+                      {tenderLink(b)} <span className="text-muted">— {b.title}</span>
+                    </p>
+                    <p className="text-xs text-muted">
+                      {b.approval?.optionLabel}, approved by {b.approval?.approvedByName} on {b.approval ? formatCalendarDate(b.approval.approvedOn) : ""}
+                    </p>
+                    <Figures
+                      items={[
+                        ["Baseline", formatMoney(b.saving.baselineEur, "EUR")],
+                        ["Approved total", formatMoney(b.saving.approvedEur, "EUR")],
+                        ["Saving", `${formatMoney(b.saving.savingEur, "EUR")} (${formatPct(b.saving.savingPct, 2)})`, true],
+                      ]}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {counted.length > 0 && (
+              <div className="table-scroll hidden rounded-control border border-line md:block print:block">
                 <table className="w-full min-w-[640px] text-sm">
                   <caption className="sr-only">Savings against each tender&apos;s baseline</caption>
                   <thead className="bg-subtle">
@@ -280,7 +302,33 @@ export function NegotiationSection({ report, countryParam }: Ctx) {
       {rows.length === 0 ? (
         <Empty>{report.scope.period ? "No revised figures were confirmed in this period." : "No confirmed revised figures yet."}</Empty>
       ) : (
-        <div className="table-scroll rounded-control border border-line">
+        <div className="space-y-3">
+          <ul aria-label="Negotiation savings against first offers, per offer" className="space-y-3 md:hidden print:hidden">
+            {rows.map((n) => (
+              <li key={n.offerId} className="space-y-2 rounded-control border border-line p-3 text-sm">
+                <p>
+                  <Link href={withCountry(`/tenders/${n.tenderId}/negotiation`, countryParam) + `#offer-${n.offerId}`} className="font-bold underline-offset-2 hover:underline">
+                    {n.agencyName}
+                  </Link>
+                </p>
+                <p className="text-xs text-muted">
+                  {n.reference} · last revised figure confirmed {formatCalendarDate(n.lastConfirmedOn)}
+                </p>
+                {n.saving.comparable ? (
+                  <Figures
+                    items={[
+                      ["First offer", formatMoney(n.saving.firstEur, "EUR")],
+                      ["Current", formatMoney(n.saving.currentEur, "EUR")],
+                      ["Saving", `${formatMoney(n.saving.savingEur, "EUR")} (${formatPct(n.saving.savingPct, 2)})`, true],
+                    ]}
+                  />
+                ) : (
+                  <p className="text-muted">Insufficient data: {n.saving.reason}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        <div className="table-scroll hidden rounded-control border border-line md:block print:block">
           <table className="w-full min-w-[640px] text-sm">
             <caption className="sr-only">Negotiation savings against first offers, per offer</caption>
             <thead className="bg-subtle">
@@ -330,8 +378,23 @@ export function NegotiationSection({ report, countryParam }: Ctx) {
             </tbody>
           </table>
         </div>
+        </div>
       )}
     </Section>
+  );
+}
+
+/** Labelled figures for the narrow-screen cards: label above, value below, the saving in bold. */
+function Figures({ items }: { items: [label: string, value: string, strong?: boolean][] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+      {items.map(([label, value, strong]) => (
+        <div key={label} className="min-w-0">
+          <dt className="label-caps text-muted">{label}</dt>
+          <dd className={`tabular-nums ${strong ? "font-extrabold" : ""}`}>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -413,10 +476,9 @@ export function ReportSections(ctx: Ctx) {
   return (
     <div className="space-y-6">
       <SpendSection {...ctx} />
-      <div className="grid gap-6 xl:grid-cols-2">
-        <BaselineSection {...ctx} />
-        <NegotiationSection {...ctx} />
-      </div>
+      {/* Full width: side by side, the savings tables (min 640 px) hid their saving columns behind a scroll at 1440. */}
+      <BaselineSection {...ctx} />
+      <NegotiationSection {...ctx} />
       <div className="grid gap-6 xl:grid-cols-2">
         <ProgressSection {...ctx} />
         <WindowsSection {...ctx} />

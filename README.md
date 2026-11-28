@@ -39,6 +39,8 @@ More to look at:
 - **`T/negotiation`**: negotiation rounds per offer. Ombrevale's revised TV CPM waits for confirmation, with what the total and the saving against its first offer would be if confirmed.
 - **`T?view=clarifications`**: the clarifications log. A bidder's question answered to every bidder, a request to one bidder about its missing payment terms, and a legal question waiting for Legal.
 - **`/tenders/5b08a1df-57f0-58b1-b346-8231d9180ec9/auction`**: a recorded reverse e-auction on a separate sample tender, with its bid matrix and savings.
+- **`/tenders/36f10b95-6164-552b-a745-6b10b85f307c/memo`**: a finished tender, DEMO-2027-03, Slovakia and Croatia, with two offers. Every field is confirmed and every score given. One negotiation round lowered Adrivale Media's Slovak fee, and that revised figure is confirmed. Petra Valentová proposed the award and Martin Krejčí approved it.
+- **`/`**: the dashboard. The finished tender's saving against its baseline and its negotiation saving appear as two separate figures.
 - **`/benchmarks`**: rate benchmarks.
 - **`/contracts`**: signed contracts by notice deadline, including one whose deadline passed and which now renews automatically.
 - **`/audit`**: every change, with who made it and when.

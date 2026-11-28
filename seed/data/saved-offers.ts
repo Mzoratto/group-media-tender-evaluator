@@ -8,6 +8,7 @@ import { extractText } from "@/extract";
 import { checkFields, checkFlags, decodeReturnedFields, type CheckedFlag } from "@/llm/extraction";
 import { readSavedExtraction, type SavedExtraction } from "../extractions/format";
 import { seedUuid } from "../ids";
+import { COMPLETED_AGENCIES, COMPLETED_TENDER_ID, completedOfferId } from "./completed-tender";
 import { agencyId, offerFieldId, offerId, SEED_AGENCIES } from "./offers";
 import { offerDocumentSpecs } from "./offer-documents";
 import { SAMPLE_AGENCY, SAMPLE_TENDER_ID } from "./sample-tender";
@@ -51,7 +52,7 @@ export type LoadedOffer = {
   flagSuggestions: SeedFlagSuggestion[];
 };
 
-type Source = { file: string; kind: "hand-prepared" | "recorded" | "sample" };
+type Source = { file: string; kind: "hand-prepared" | "recorded" | "sample" | "hand-written" };
 
 async function load(args: {
   tenderId: string;
@@ -63,6 +64,8 @@ async function load(args: {
   source: Source;
   /** For recordings: the hand-prepared answer key, to decide what the buyer has already confirmed. */
   answerKey: SavedExtraction | null;
+  /** A finished tender: the buyer has confirmed every field, the ones D8 leaves pending included. */
+  confirmAll?: boolean;
 }): Promise<LoadedOffer> {
   const bytes = new Uint8Array(await readFile(args.documentPath));
   const doc = await extractText({ name: path.basename(args.documentPath), bytes });
@@ -82,7 +85,7 @@ async function load(args: {
     // (verified, and the answer key's value up to formatting: "media planner" for "Media planner") is confirmed;
     // a different value waits for a person.
     const agreesWithKey = args.source.kind !== "recorded" || (f.value !== null && matchValue(keyValue(f.key, f.countryCode), f.value).outcome !== "wrong");
-    const confirmed = f.verification === "verified" && !LEFT_PENDING.has(f.key) && agreesWithKey;
+    const confirmed = f.verification === "verified" && (args.confirmAll === true || !LEFT_PENDING.has(f.key)) && agreesWithKey;
     return {
       id: offerFieldId(args.offerId, f.countryCode, f.key),
       countryCode: f.countryCode,
@@ -158,5 +161,19 @@ export async function loadSeedOffers(): Promise<LoadedOffer[]> {
     source: { file: path.join(SEED_DIR, "samples", "planted-cases.extraction.json"), kind: "sample" },
     answerKey: null,
   });
-  return Promise.all([...main, sample]);
+  // The completed tender (owner, after PR #21): two hand-written offers, every field confirmed.
+  const completed = COMPLETED_AGENCIES.map((a) =>
+    load({
+      tenderId: COMPLETED_TENDER_ID,
+      agency: { id: agencyId(a.key), name: a.name, scope: a.scope, homeCountry: a.homeCountry },
+      offerId: completedOfferId(a.key),
+      countries: ["SK", "HR"],
+      receivedDaysAgo: a.receivedDaysAgo,
+      documentPath: path.join(SEED_DIR, "completed", `${a.key}.txt`),
+      source: { file: path.join(SEED_DIR, "completed", `${a.key}.extraction.json`), kind: "hand-written" },
+      answerKey: null,
+      confirmAll: true,
+    }),
+  );
+  return Promise.all([...main, sample, ...completed]);
 }
