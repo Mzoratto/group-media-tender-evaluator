@@ -39,7 +39,9 @@ export function checkRequest(target: SeedTarget, argv: readonly string[], comman
  */
 export function checkBranch(target: SeedTarget, branchId: string | null): void {
   if (branchId === NEON_BRANCHES[target]) return;
-  throw new Error(`Refusing to write: the connection is on ${branchName(branchId)}, but DB_TARGET=${target} expects ${target}. Check the connection string for ${target}.`);
+  const known = (Object.values(NEON_BRANCHES) as string[]).includes(branchId ?? "");
+  const hint = known || branchId === null ? "" : " On your own Neon project, put its branch ids in src/db/branches.ts first (see the README).";
+  throw new Error(`Refusing to write: the connection is on ${branchName(branchId)}, but DB_TARGET=${target} expects ${target}. Check the connection string for ${target}.${hint}`);
 }
 
 /** The target's connection strings; production's come from PRODUCTION_DATABASE_URL(_UNPOOLED). */
@@ -47,5 +49,6 @@ export function seedUrls(target: SeedTarget, env: Record<string, string | undefi
   if (target !== "production") return resolveDatabaseUrls(target, env);
   const direct = env.PRODUCTION_DATABASE_URL_UNPOOLED;
   if (!direct) throw new Error("Missing environment variable PRODUCTION_DATABASE_URL_UNPOOLED (the production branch's direct connection string)");
-  return { direct: withVerifiedSsl(direct), pooled: withVerifiedSsl(env.PRODUCTION_DATABASE_URL ?? direct) };
+  // `||`, not `??`: .env.example ships PRODUCTION_DATABASE_URL= empty, and an empty string is not a URL.
+  return { direct: withVerifiedSsl(direct), pooled: withVerifiedSsl(env.PRODUCTION_DATABASE_URL || direct) };
 }

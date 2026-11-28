@@ -287,24 +287,26 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 
 ## Progress
 
-| # | Slice | Status | PR |
-|---|---|---|---|
-| 01 | Seeded tender and cost normalisation | ☑ | #2 |
-| 02 | Award scenarios, role switcher and audit log | ☑ | #3 |
-| 03 | Offer comparison on seeded documents | ☑ | #4 |
-| 04 | Contract and compliance flags | ☑ | #5 |
-| 05 | Scoring and evaluation | ☑ | #6 |
-| 06 | Recommendation memo with named approval | ☑ | #7 |
-| 07 | Price-benchmarking database | ☑ | #8 |
-| 07b | Country view | ☑ | #10 |
-| DS1 | Design tokens and shell | ☑ | #11 |
-| DS2 | Evaluation workspace | ☑ | #12 |
-| 08 | Tender setup and draft brief | ☑ | #16 |
-| 09 | Live extraction and live suggestions | ☑ | #14 |
-| 13 | Deployment, demo reset and project README | ☑ | #18 |
-| 10 | Contract tracker | ☑ | #19 |
-| 12 | Negotiation and e-auction log (with the clarifications log) | ☑ | #20 |
-| 11 | Reporting dashboard and exports | ☑ | #21 |
-| DS3 | Blind scoring and score locking | ☑ | #23 |
+Final state after the release check. "Changed later in" lists the merged pull requests that changed a slice after its own.
 
-Remaining rows are in the order of work (D58). Slice 14 (project README) is merged into 13; DS4 (negotiation rounds and the clarifications log) into 12.
+| # | Slice | Status | PR | Changed later in |
+|---|---|---|---|---|
+| 01 | Seeded tender and cost normalisation | ☑ built | #2 | |
+| 02 | Award scenarios, role switcher and audit log | ☑ built | #3 | |
+| 03 | Offer comparison on seeded documents | ☑ built | #4 | |
+| 04 | Contract and compliance flags | ☑ built | #5 | #15 (the Oltenvia flag), #16 (ownership flag) |
+| 05 | Scoring and evaluation | ☑ built | #6 | #23, #24 (blind scoring and the score lock) |
+| 06 | Recommendation memo with named approval | ☑ built | #7 | #8 (proposal, derived status), #9 (four-eyes approval, printed memo) |
+| 07 | Price-benchmarking database | ☑ built | #8 | #9 (fee and commission benchmarks), #23 (badges after DEMO-2027-03) |
+| 07b | Country view | ☑ built | #10 | |
+| DS1 | Design tokens and shell | ☑ built | #11 | |
+| DS2 | Evaluation workspace | ☑ built | #12 | |
+| 08 | Tender setup and draft brief | ☑ built | #16 | #24 (criteria locked with the scores; exchange-rate suggestions) |
+| 09 | Live extraction and live suggestions | ☑ built | #14 | #15 (real uploads, usage recording), #17 (Haiku for both calls) |
+| 13 | Deployment, demo reset and project README | ☑ built | #18 | #25 (release check: setup steps, branch ids, demo path) |
+| 10 | Contract tracker | ☑ built | #19 | #21 (country filter), #22 (redirects keep the country view) |
+| 12 | Negotiation and e-auction log (with the clarifications log) | ☑ built | #20 | #22 (confirmed negotiation saving on the finished tender) |
+| 11 | Reporting dashboard and exports | ☑ built, two items dropped: the per-tender XLSX export and the "next step" column | #21 | #22 (the finished tender's approved saving) |
+| DS3 | Blind scoring and score locking | ☑ built | #23 | #24 (who scores while blind, criteria lock, keyboard pass) |
+
+Rows are in the order of work (D58). Slice 14 (project README) is merged into 13; DS4 (negotiation rounds and the clarifications log) into 12. What was planned and not built is listed in the [project README](../../../README.md#planned-and-not-built).
