@@ -1,9 +1,9 @@
 {
-  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-27)",
+  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-28)",
   "source": "tessaride-collective.docx",
   "fieldsModel": "claude-haiku-5-5",
-  "flagsModel": "claude-sonnet-5-5",
-  "recordedOn": "2026-11-27",
+  "flagsModel": "claude-haiku-5-5",
+  "recordedOn": "2026-11-28",
   "fields": [
     {
       "key": "pricing_model",
@@ -57,14 +57,14 @@
     {
       "key": "proposed_team",
       "countryCode": null,
-      "valueJson": "[\"a group strategy lead in Bratislava\",\"buyers in each market\",\"a central data analyst\"]",
+      "valueJson": "[\"group strategy lead in Bratislava\",\"buyers in each market\",\"central data analyst\"]",
       "quote": "Our team: a group strategy lead in Bratislava, buyers in each market and a central data analyst.",
       "location": "¶ 31"
     },
     {
       "key": "assumptions",
       "countryCode": null,
-      "valueJson": "[\"retainers cover planning and buying for the volumes in the brief.\"]",
+      "valueJson": "[\"retainers cover planning and buying for the volumes in the brief\"]",
       "quote": "Assumptions: retainers cover planning and buying for the volumes in the brief.",
       "location": "¶ 32"
     },
@@ -370,21 +370,21 @@
       "location": "¶ 21"
     }
   ],
-  "flagsLabel": "saved (recorded from claude-sonnet-5-5 on 2026-11-27)",
+  "flagsLabel": "saved (recorded from claude-haiku-5-5 on 2026-11-28)",
   "flags": [
-    {
-      "type": "notice_too_long",
-      "countryCode": null,
-      "quote": "Either party may end the agreement with 120 days' written notice",
-      "location": "¶ 25",
-      "reason": "The 120-day notice period is longer than the 90-day maximum requested in the tender."
-    },
     {
       "type": "payment_terms_not_stated",
       "countryCode": null,
       "quote": null,
       "location": null,
-      "reason": "The offer does not state any payment terms, so the requested 60 days is not confirmed."
+      "reason": "The offer does not state payment terms, so the requested 60-day payment period cannot be confirmed."
+    },
+    {
+      "type": "notice_too_long",
+      "countryCode": null,
+      "quote": "Either party may end the agreement with 120 days' written notice",
+      "location": "[¶ 25]",
+      "reason": "The 120-day notice period is longer than the requested maximum of 90 days."
     }
   ]
 }

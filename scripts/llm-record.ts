@@ -3,6 +3,7 @@ import path from "node:path";
 import { loadEnvLocal } from "@/db/target";
 import { AnthropicProvider } from "@/llm/anthropic";
 import { llmModels } from "@/llm/config";
+import { FLAG_TYPES } from "@/domain/flags";
 import { recordedLabel } from "../seed/extractions/format";
 import { followedPlantedInstruction, PLANTED_INSTRUCTION, runMainOffers, runPlantedSample, totalUsage } from "./llm-runs";
 
@@ -32,6 +33,8 @@ async function main(): Promise<void> {
       fieldsModel: r.models.fields,
       flagsModel: r.models.flags,
       recordedOn: date,
+      // Metadata, not model output: the flag types the prompt offered (for the re-score).
+      flagTypesOffered: [...FLAG_TYPES],
       fields: r.raw.fields.fields,
       flagsLabel: recordedLabel(r.models.flags, date),
       flags: r.raw.flags.flags,

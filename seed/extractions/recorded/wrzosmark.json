@@ -1,9 +1,9 @@
 {
-  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-27)",
+  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-28)",
   "source": "wrzosmark-media.xlsx",
   "fieldsModel": "claude-haiku-5-5",
-  "flagsModel": "claude-sonnet-5-5",
-  "recordedOn": "2026-11-27",
+  "flagsModel": "claude-haiku-5-5",
+  "recordedOn": "2026-11-28",
   "fields": [
     {
       "key": "pricing_model",
@@ -57,7 +57,7 @@
     {
       "key": "proposed_team",
       "countryCode": null,
-      "valueJson": "[\"Planner and buyer team based in Warsaw\"]",
+      "valueJson": "[\"Planner\",\"Buyer\"]",
       "quote": "Planner and buyer team based in Warsaw",
       "location": "Terms!B6"
     },
@@ -71,7 +71,7 @@
     {
       "key": "exclusions",
       "countryCode": null,
-      "valueJson": "[\"Creative production\",\"research\"]",
+      "valueJson": "[\"Creative production\",\"Research\"]",
       "quote": "Creative production and research are not included",
       "location": "Terms!B8"
     },
@@ -118,21 +118,21 @@
       "location": "Pricing!B9"
     }
   ],
-  "flagsLabel": "saved (recorded from claude-sonnet-5-5 on 2026-11-27)",
+  "flagsLabel": "saved (recorded from claude-haiku-5-5 on 2026-11-28)",
   "flags": [
     {
       "type": "missing_audit_rights",
-      "countryCode": "PL",
+      "countryCode": null,
       "quote": null,
       "location": null,
-      "reason": "The tender requires audit rights and the offer does not mention them anywhere."
+      "reason": "Audit rights are required by the tender, but the offer does not mention them."
     },
     {
       "type": "unclear_ip_ownership",
-      "countryCode": "PL",
+      "countryCode": null,
       "quote": "To be agreed separately with the client",
       "location": "Terms!B3",
-      "reason": "Ownership of creative work and data is left open rather than assigned to the client, so the buyer should clarify it before signing."
+      "reason": "Ownership of creative work and data is left to be agreed later, so the buyer should require a clear position in the contract."
     }
   ]
 }

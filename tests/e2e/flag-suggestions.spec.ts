@@ -39,12 +39,18 @@ test("the workspace shows, for each offer, the source of its fields and of its f
   for (const cell of await main.all()) await expect(cell).toContainText(/Fields: saved \(recorded from [\s\S]*Flags: code rules; suggestions saved \(recorded from/);
 });
 
-test("a recorded flag the fields do not reflect is a disagreement at the top of the review screen", async ({ page }) => {
-  // The flags model raised unclear ownership for Oltenvia; its fields say creative client, data shared.
+test("a recorded flag the rules also raise agrees: no disagreement, and it can be confirmed", async ({ page }) => {
+  // Recording of 2026-11-28 (Haiku for both, D57): for Oltenvia's shared campaign data the flags model suggests
+  // "Ownership not solely with the client", which the ownership rule (D56) also raises.
   await page.goto(`/tenders/${MAIN_TENDER_ID}/offers?country=all`);
   await page.getByRole("link", { name: "Review fields of Oltenvia Media" }).click();
-  const items = disagreements(page).getByRole("list", { name: "Disagreements to resolve" }).getByRole("listitem");
-  await expect(items.filter({ hasText: "Ownership of creative work or data unclear" })).toContainText("Contradicts the field Ownership of creative work and data");
+  await expect(page.getByRole("heading", { name: "Oltenvia Media", level: 2 })).toBeVisible();
+  await expect(disagreements(page)).toHaveCount(0);
+  await page.goto(`/tenders/${MAIN_TENDER_ID}/compliance?country=all`);
+  const region = page.getByRole("region", { name: "Flag suggestions for Oltenvia Media" });
+  await expect(region).toContainText("Suggestion: Ownership not solely with the client");
+  await expect(region).toContainText("campaign data is shared between the client and the agency");
+  await expect(region.getByRole("form", { name: /Ownership not solely with the client/ }).getByRole("button", { name: "Confirm", exact: true })).toBeEnabled();
 });
 
 test("the review screen lists the two disagreements above the field list, each with the field it contradicts", async ({ page }) => {

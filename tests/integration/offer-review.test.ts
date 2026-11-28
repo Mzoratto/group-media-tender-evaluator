@@ -48,9 +48,9 @@ describe("getOfferReview", () => {
   it("counts the fields that still need a person, and keeps the document text with locations", async () => {
     const review = await getOfferReview(MAIN_TENDER_ID, ombrevale);
     expect(review?.agencyName).toBe("Ombrevale Media Network");
-    // Proposed team and assumptions (D8). The rate card differs from the answer key only in the case of the role
-    // names (formatting), so the seed confirms it as the buyer would.
-    expect(review?.needsReview).toBe(2);
+    // Proposed team and assumptions (D8), and the exclusions, which the recording of 2026-11-28 gives as one sentence
+    // instead of three items. The rate card differs only in the case of the role names (formatting): confirmed.
+    expect(review?.needsReview).toBe(3);
     expect(review?.fields).toHaveLength(52);
     expect(review?.document?.blocks.map((b) => b.location)).toEqual(["p. 1", "p. 2", "p. 3", "p. 4"]);
     const rebate = review?.fields.find((f) => f.fieldKey === "rebate_pass_back");

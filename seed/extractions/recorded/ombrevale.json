@@ -1,9 +1,9 @@
 {
-  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-27)",
+  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-28)",
   "source": "ombrevale-media-network.pdf",
   "fieldsModel": "claude-haiku-5-5",
-  "flagsModel": "claude-sonnet-5-5",
-  "recordedOn": "2026-11-27",
+  "flagsModel": "claude-haiku-5-5",
+  "recordedOn": "2026-11-28",
   "fields": [
     {
       "key": "pricing_model",
@@ -30,7 +30,7 @@
       "key": "termination",
       "countryCode": null,
       "valueJson": "{\"noticeDays\":90,\"autoRenewal\":true,\"autoRenewalTermMonths\":12}",
-      "quote": "renews automatically for further periods of 12 months unless either party gives 90 days' written notice.",
+      "quote": "The agreement runs for 24 months and renews automatically for further periods of 12 months unless either party gives 90 days' written notice.",
       "location": "p. 3"
     },
     {
@@ -50,7 +50,7 @@
     {
       "key": "rate_card",
       "countryCode": null,
-      "valueJson": "[{\"role\":\"account director\",\"dayRate\":\"1100\",\"currency\":\"EUR\"},{\"role\":\"media planner\",\"dayRate\":\"650\",\"currency\":\"EUR\"},{\"role\":\"programmatic specialist\",\"dayRate\":\"700\",\"currency\":\"EUR\"}]",
+      "valueJson": "[{\"role\":\"Account director\",\"dayRate\":\"1100\",\"currency\":\"EUR\"},{\"role\":\"media planner\",\"dayRate\":\"650\",\"currency\":\"EUR\"},{\"role\":\"programmatic specialist\",\"dayRate\":\"700\",\"currency\":\"EUR\"}]",
       "quote": "Account director: 1,100 EUR per day; media planner: 650 EUR per day; programmatic specialist: 700 EUR per day.",
       "location": "p. 3"
     },
@@ -71,7 +71,7 @@
     {
       "key": "exclusions",
       "countryCode": null,
-      "valueJson": "[\"creative production\",\"research\",\"ad serving fees\"]",
+      "valueJson": "[\"creative production, research and ad serving fees are not included\"]",
       "quote": "Exclusions: creative production, research and ad serving fees are not included.",
       "location": "p. 3"
     },
@@ -86,7 +86,7 @@
       "key": "commission",
       "countryCode": "SK",
       "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"1000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
-      "quote": "Slovakia (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that amount.",
+      "quote": "Slovakia (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that",
       "location": "p. 1"
     },
     {
@@ -100,7 +100,7 @@
       "key": "commission",
       "countryCode": "RO",
       "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"5000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
-      "quote": "Romania (RON): 4.5% on annual net media cost up to 5,000,000 RON, 3.0% on media cost above that amount.",
+      "quote": "Romania (RON): 4.5% on annual net media cost up to 5,000,000 RON, 3.0% on media cost above that",
       "location": "p. 1"
     },
     {
@@ -114,49 +114,49 @@
       "key": "commission",
       "countryCode": "ME",
       "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"1000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
-      "quote": "Montenegro (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that amount.",
+      "quote": "Montenegro (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that",
       "location": "p. 1"
     },
     {
       "key": "commission",
       "countryCode": "LT",
       "valueJson": "{\"mode\":\"marginal\",\"tiers\":[{\"upTo\":\"1000000\",\"ratePct\":\"4.5\"},{\"upTo\":null,\"ratePct\":\"3.0\"}]}",
-      "quote": "Lithuania (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that amount.",
+      "quote": "Lithuania (EUR): 4.5% on annual net media cost up to 1,000,000 EUR, 3.0% on media cost above that",
       "location": "p. 1"
     },
     {
       "key": "cpm.tv",
       "countryCode": "CZ",
       "valueJson": "{\"amount\":\"90.00\",\"currency\":\"CZK\"}",
-      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50;",
       "location": "p. 2"
     },
     {
       "key": "cpm.online_video",
       "countryCode": "CZ",
       "valueJson": "{\"amount\":\"180.00\",\"currency\":\"CZK\"}",
-      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50;",
       "location": "p. 2"
     },
     {
       "key": "cpm.display",
       "countryCode": "CZ",
       "valueJson": "{\"amount\":\"45.00\",\"currency\":\"CZK\"}",
-      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50;",
       "location": "p. 2"
     },
     {
       "key": "cpm.paid_social",
       "countryCode": "CZ",
       "valueJson": "{\"amount\":\"67.50\",\"currency\":\"CZK\"}",
-      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50;",
       "location": "p. 2"
     },
     {
       "key": "cpm.ooh",
       "countryCode": "CZ",
       "valueJson": "{\"amount\":\"56.25\",\"currency\":\"CZK\"}",
-      "quote": "Czech Republic CPM (CZK): TV 90.00; online video 180.00; display 45.00; paid social 67.50; out-of-home 56.25.",
+      "quote": "out-of-home 56.25.",
       "location": "p. 2"
     },
     {
@@ -370,21 +370,21 @@
       "location": "p. 2"
     }
   ],
-  "flagsLabel": "saved (recorded from claude-sonnet-5-5 on 2026-11-27)",
+  "flagsLabel": "saved (recorded from claude-haiku-5-5 on 2026-11-28)",
   "flags": [
-    {
-      "type": "retained_rebate",
-      "countryCode": null,
-      "quote": "Volume-related incentives received from media owners are retained by the Agency",
-      "location": "p. 4",
-      "reason": "The agency keeps volume incentives from media owners as its own remuneration and does not pass them on to the client."
-    },
     {
       "type": "auto_renewal",
       "countryCode": null,
-      "quote": "renews automatically for further periods of 12 months unless either",
+      "quote": "renews automatically for further periods of 12 months unless either party gives 90 days' written notice",
       "location": "p. 3",
-      "reason": "The agreement renews automatically for 12-month periods unless written notice is given, so the buyer could be locked in if it misses the notice window."
+      "reason": "The agreement renews automatically for 12-month periods unless a party gives 90 days' written notice, so the buyer must act to avoid renewal."
+    },
+    {
+      "type": "retained_rebate",
+      "countryCode": null,
+      "quote": "Volume-related incentives received from media owners are retained by the Agency as remuneration for its trading services and are not passed on to the Client.",
+      "location": "p. 4",
+      "reason": "The agency keeps volume-related incentives from media owners rather than passing them to the client, which the buyer should negotiate."
     }
   ]
 }

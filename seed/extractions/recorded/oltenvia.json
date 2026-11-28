@@ -1,9 +1,9 @@
 {
-  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-27)",
+  "label": "saved (recorded from claude-haiku-5-5 on 2026-11-28)",
   "source": "oltenvia-media.pdf",
   "fieldsModel": "claude-haiku-5-5",
-  "flagsModel": "claude-sonnet-5-5",
-  "recordedOn": "2026-11-27",
+  "flagsModel": "claude-haiku-5-5",
+  "recordedOn": "2026-11-28",
   "fields": [
     {
       "key": "pricing_model",
@@ -118,21 +118,21 @@
       "location": "p. 1"
     }
   ],
-  "flagsLabel": "saved (recorded from claude-sonnet-5-5 on 2026-11-27)",
+  "flagsLabel": "saved (recorded from claude-haiku-5-5 on 2026-11-28)",
   "flags": [
     {
       "type": "payment_terms_worse",
       "countryCode": "RO",
       "quote": "Invoices are due within 30 days of the invoice date.",
       "location": "p. 2",
-      "reason": "The offer requires payment within 30 days, which is shorter than the 60 days the tender requested."
+      "reason": "The tender requested 60-day payment terms, but the offer sets payment due within 30 days, which is shorter."
     },
     {
-      "type": "unclear_ip_ownership",
+      "type": "ownership_not_client",
       "countryCode": "RO",
       "quote": "campaign data is shared between the client and the agency",
       "location": "p. 2",
-      "reason": "The offer says campaign data is shared but does not say who owns it, so data ownership is left open."
+      "reason": "Campaign data is shared between the client and the agency rather than belonging to the client."
     }
   ]
 }

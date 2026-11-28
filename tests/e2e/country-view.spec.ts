@@ -150,7 +150,7 @@ test("the first screen shows the four offers comparable at a glance, without a c
   await expect(czech).not.toHaveAttribute("open");
   const czechOffers = czech.getByRole("list", { name: "Offers in Czech Republic" });
   // Open fields and flags here include the offer's whole-offer ones, which apply in every country it covers.
-  await expect(czechOffers).toContainText("Ombrevale Media Network · Commission 4.50% first tier (marginal bands) · 2 open fields · 2 flags");
+  await expect(czechOffers).toContainText("Ombrevale Media Network · Commission 4.50% first tier (marginal bands) · 3 open fields · 2 flags");
   await expect(czechOffers).toContainText("Tessaride Collective · Retainer 230,000.00 CZK a month · 3 open fields · 2 flags");
   const sections = page.locator("#pricing-by-country > details");
   // The buttons work once the page is interactive; retry the click until it takes effect.

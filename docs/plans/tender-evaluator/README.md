@@ -22,7 +22,7 @@ A reviewer gives it about three minutes. The demo path below must work perfectly
 - VAT, indexation, live FX feeds, valuing payment terms in money.
 - Live bidding engine (the e-auction is a log).
 - Storing uploaded files. Only the extracted text and its SHA-256 are kept.
-- Deployment. The app stays deployable (no local file writes at runtime, pooled DB connections), but no slice deploys it. Slice 13 (demo reset) assumes a Vercel deployment for its scheduled reset; that assumption waits for the owner's OK. Migrations and the seed reach `production` only by the owner or with the owner's explicit OK (D26). The deployment step adds a guarded production path for migrations with the same two-part guard as the seed: an explicit `--confirm production`, and the Neon branch check (`neon.branch_id` equals the production branch) before anything is written (D55).
+- Deploying without the owner's answers. Slice 13 (deployment, demo reset and README) deploys the app once the owner has chosen the host; until then the app only stays deployable (no local file writes at runtime, pooled DB connections). Migrations and the seed reach `production` only by the owner or with the owner's explicit OK (D26), through a guarded path: an explicit `--confirm production`, and the Neon branch check (`neon.branch_id` equals the production branch) before anything is written (D55).
 - CI of any kind. No GitHub Actions, no PR review workflows. Reviews run on the owner's local PR-Agent runner.
 
 ## Architecture
@@ -188,14 +188,12 @@ Criteria (sum 100): Price 40 (commercial, formula); Commercial terms 10 (commerc
 | 08 | [Tender setup and draft brief](slice-08-tender-setup.md) | 02, 05 | |
 | 09 | [Live extraction and live suggestions](slice-09-live-llm.md) | 03, 05, 08 | |
 | 10 | [Contract tracker](slice-10-contract-tracker.md) | 02 | |
-| 11 | [Dashboard, report and exports](slice-11-dashboard-exports.md) | 06, 10 | |
-| 12 | [E-auction log](slice-12-e-auction.md) | 02 | |
-| 13 | [Demo reset](slice-13-demo-reset.md) (mechanism awaiting owner OK) | 01–12 | |
-| 14 | [Project README and final demo run](slice-14-readme.md) | all | |
+| 11 | [Dashboard, report and exports](slice-11-dashboard-exports.md) | 06, 10, 12 | |
+| 12 | [Negotiation and e-auction log](slice-12-e-auction.md): revised-offer rounds, auction rounds, savings against each agency's first offer, the full clarifications log (absorbs DS4) | 02, 08 | |
+| 13 | [Deployment, demo reset and project README](slice-13-deployment-readme.md) (absorbs slice 14) | 01–09 | |
 | DS3 | Blind mode and score locking (D53, D54) | 08 | |
-| DS4 | Negotiation rounds and the full clarifications log | DS3 | |
 
-Order of work after PR #10 (owner): DS1, DS2, then slice 09, then slice 08, then DS3, then DS4; one PR at a time, each stopped for review.
+Order of work after PR #16 (owner, D58): 13 (deployment and README), 10 (contract tracker), 12 (negotiation and e-auction log), 11 (reporting dashboard and exports), DS3 (blind scoring and score locking) last. Slice 13 waits for the owner's answers before it is built. One PR at a time, each stopped for review. Each slice after 13 adds its tables to the demo reset and its row to the README's module table.
 
 Slices 01–09 and 07b are the MVP. After slice 09 is merged: run the demo path with no API key and report before slice 10.
 
@@ -261,6 +259,8 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D54 | Score locking (DS3): procurement locks quality scores (audited; blocks score changes); unlocking needs a reason and is audited; a procurement proposal can only be saved while scores are locked; blind mode names return on locking | owner, after PR #10 |
 | D55 | Deployment step: migrations get a guarded production path with the same two-part guard as the seed (D26 as enforced after PR #12): an explicit `--confirm production`, and the Neon branch check (`neon.branch_id` must be the production branch) before anything is written. Until then `drizzle.config.ts` knows only `dev` and `test` | owner, after PR #13 |
 | D56 | Ownership as a contract flag rule: when creative work or campaign data is stated as owned by the agency or shared, the rules raise "Ownership not solely with the client" (term to negotiate) with the quoted passage. "Ownership … unclear" stays for ownership mentioned but left open, and "not stated" stays an open question. Seeded case: Oltenvia's campaign data shared between client and agency. Day-rate roles are grouped, compared and filtered on a normalised name (case and surrounding spaces ignored) and shown as most records state them | owner, after PR #15 |
+| D57 | Models (after PR #16): Haiku for both calls, `LLM_MODEL=claude-haiku-5-5` with `LLM_MODEL_FLAGS` unset (optional, falls back to `LLM_MODEL`). Basis: both models found every expected flag their prompt could name in every saved run, on four synthetic documents; summary and limits in `docs/extraction-checks/README.md`. The seed's recordings are re-recorded once with Haiku for both and the updated flags prompt | owner, after PR #16 |
+| D58 | Remaining work, in order: 13 deployment, demo reset and project README (slice 14 merged into it); 10 contract tracker; 12 negotiation and e-auction log as one slice (revised-offer rounds, auction rounds, savings against each agency's first offer, the full clarifications log; DS4 merged into it), where text sent to a bidder never contains another bidder's figures; 11 reporting dashboard and exports; DS3 blind scoring and score locking last | owner, after PR #16 |
 
 ## Verification commands (every slice)
 
@@ -290,8 +290,10 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | DS2 | Evaluation workspace | ☑ | #12 |
 | 08 | Tender setup and draft brief | ☑ | #16 |
 | 09 | Live extraction and live suggestions | ☑ | #14 |
+| 13 | Deployment, demo reset and project README (plan written; waiting for the owner's answers) | ☐ | |
 | 10 | Contract tracker | ☐ | |
-| 11 | Dashboard, report and exports | ☐ | |
-| 12 | E-auction log | ☐ | |
-| 13 | Demo reset | ☐ | |
-| 14 | Project README and final demo run | ☐ | |
+| 12 | Negotiation and e-auction log (with the clarifications log) | ☐ | |
+| 11 | Reporting dashboard and exports | ☐ | |
+| DS3 | Blind scoring and score locking | ☐ | |
+
+Remaining rows are in the order of work (D58). Slice 14 (project README) is merged into 13; DS4 (negotiation rounds and the clarifications log) into 12.
