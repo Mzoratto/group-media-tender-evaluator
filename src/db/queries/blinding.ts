@@ -1,8 +1,8 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { agencies, offers, tenders, users } from "@/db/schema";
-import { makeBlinder, NO_BLINDING, viewerIsBlinded, type Bidder, type Blinder } from "@/domain/blinding";
+import { agencies, criteria, offers, scores, tenders, users } from "@/db/schema";
+import { BLINDED_ROLES, makeBlinder, NO_BLINDING, viewerIsBlinded, type Bidder, type Blinder } from "@/domain/blinding";
 import { getCurrentUser } from "@/lib/current-user";
 
 // Who sees which tender blind (DS3, D53/D54), for the acting user. Pages apply `blinder.deep` to the data they render;
@@ -67,3 +67,21 @@ export const getBlindersByTender = cache(async (): Promise<Map<string, Blinder>>
   const bidders = await readBidders(ids);
   return new Map(ids.map((id) => [id, makeBlinder(bidders.get(id) ?? [])]));
 });
+
+export type ScoreBeforeBlinding = { offerId: string; agencyName: string; criterionName: string; scorerName: string; score: number; updatedAt: Date };
+
+/**
+ * Quality scores given by someone who sees the names (procurement, Legal). While blind mode is on they cannot give one
+ * (owner, after PR #23), so every row here was given before blind mode was switched on: procurement sees them listed.
+ */
+export async function getScoresBeforeBlinding(tenderId: string): Promise<ScoreBeforeBlinding[]> {
+  return db
+    .select({ offerId: scores.offerId, agencyName: agencies.name, criterionName: criteria.name, scorerName: users.name, score: scores.score, updatedAt: scores.updatedAt })
+    .from(scores)
+    .innerJoin(criteria, eq(criteria.id, scores.criterionId))
+    .innerJoin(users, eq(users.id, scores.scorerId))
+    .innerJoin(offers, eq(offers.id, scores.offerId))
+    .innerJoin(agencies, eq(agencies.id, offers.agencyId))
+    .where(and(eq(scores.tenderId, tenderId), eq(criteria.kind, "quality"), notInArray(users.role, [...BLINDED_ROLES])))
+    .orderBy(asc(offers.receivedOn), asc(offers.id), asc(criteria.sort));
+}

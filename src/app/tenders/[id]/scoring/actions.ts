@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { liveLabel } from "@/db/mutations/create-offer";
 import { recordLlmCalls } from "@/db/mutations/llm-calls";
-import { lockScores, parseUnlockReason, requireScoresOpen, scoresLocked, setBlindMode, unlockScores } from "@/db/mutations/blind-scoring";
+import { lockScores, parseUnlockReason, requireMayScore, setBlindMode, unlockScores } from "@/db/mutations/blind-scoring";
 import { resolveSuggestion, submitScore } from "@/db/mutations/scoring";
 import { setScoreTolerance } from "@/db/mutations/tender-settings";
 import { agencies, criteria, offerFields, offers, scoreSuggestions } from "@/db/schema";
@@ -163,15 +163,17 @@ export async function suggestScore(target: { tenderId: string; offerId: string; 
   let recorded = false;
   let user: { id: string } | null = null;
   try {
-    user = await getCurrentUser();
-    // D54: no new suggestion on locked scores; checked before the model call, and again where it is saved.
-    if (await scoresLocked(target.tenderId)) throw new Error("Quality scores are locked: no score changes until procurement unlocks them, with a reason.");
+    const current = await getCurrentUser();
+    user = current;
+    const actor = { id: current.id, name: current.name, role: current.role };
+    // The lock and the blind rule, checked before the model call (no call wasted) and again where the result is saved.
+    await db.transaction((tx) => requireMayScore(tx, target, actor));
     const provider = metered(getLlmProvider(), (call) => calls.push(call));
     const input = await suggestionContext(target);
     reserveLlmCalls(1);
     const { output, model } = await provider.suggestScore(input);
     await db.transaction(async (tx) => {
-      await requireScoresOpen(tx, target.tenderId);
+      await requireMayScore(tx, target, actor);
       await tx.insert(scoreSuggestions).values({
         tenderId: target.tenderId,
         offerId: target.offerId,

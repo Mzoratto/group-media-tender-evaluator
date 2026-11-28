@@ -14,6 +14,17 @@ export function viewerIsBlinded(state: BlindState, role: string): boolean {
   return state.blindMode && !state.scoresLocked && BLINDED_ROLES.includes(role);
 }
 
+export const BLIND_QUALITY_REASON =
+  "While blind scoring is on, quality criteria are scored by the blinded scorers (marketing, media, brand and CRM). You see the bidders' names, so you score commercial criteria only.";
+
+/**
+ * While blind mode is on and scores are open, someone who sees the names (procurement, Legal) cannot score a quality
+ * criterion; commercial criteria stay open to procurement (owner, after PR #23).
+ */
+export function blindBarsScore(state: BlindState, criterionKind: string, role: string): boolean {
+  return state.blindMode && !state.scoresLocked && criterionKind === "quality" && !BLINDED_ROLES.includes(role);
+}
+
 /** A bidder's label by position: A..Z, then AA, AB... */
 export function bidderLabel(index: number): string {
   let n = index;

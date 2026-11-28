@@ -2,10 +2,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { type Actor } from "@/db/audit";
+import { CRITERIA_LOCK_MESSAGE, lockScores, unlockScores } from "@/db/mutations/blind-scoring";
 import { createTender, updateTender } from "@/db/mutations/tender-setup";
 import { getBenchmarkRecords } from "@/db/queries/benchmarks";
 import { getCostInputs } from "@/db/queries/tenders";
-import { getTenderSetup } from "@/db/queries/tender-setup";
+import { getNewTenderDefaults, getTenderSetup } from "@/db/queries/tender-setup";
 import { agencies, auditLog, criteria, offerFields, offers, scores, tenderFxRates, tenderReferenceCpms, tenders } from "@/db/schema";
 import { resolveDatabaseUrls } from "@/db/target";
 import { referenceCpmSnapshot } from "@/domain/reference-cpm";
@@ -181,5 +182,37 @@ describe("updateTender", () => {
     await db.insert(scores).values({ tenderId: id, offerId: offer.id, criterionId: team?.id ?? "", scorerId: actor.id, score: 3, comment: "Integration test score." });
     const withoutTeam = { ...withoutPoland, criteria: (setup?.criteria ?? []).filter((c) => c.id !== team?.id).map((c) => (c.name === "Data, tools & reporting" ? { ...c, weight: 30 } : c)) };
     expect(await updateTender(id, withoutTeam, actor, TODAY, true)).toEqual({ ok: false, errors: { criteria: '"Team & local market expertise" has scores and cannot be removed.' } });
+  });
+});
+
+describe("locked quality scores freeze criteria and weights (owner, after PR #23)", () => {
+  it("refuses a weight change while locked, keeps the rest of the setup editable, and reopens on unlock with a reason", async () => {
+    const id = await create("DEMO-2099-05");
+    const procurement = { ...actor, role: "procurement" };
+    await lockScores(id, procurement);
+    const setup = await getTenderSetup(id);
+    const reweighted = (setup?.criteria ?? []).map((c) => (c.name === "Commercial terms" ? { ...c, weight: 15 } : c.name === "Data, tools & reporting" ? { ...c, weight: 10 } : c));
+
+    const edited = input("DEMO-2099-05");
+    expect(await updateTender(id, { ...edited, criteria: reweighted }, actor, TODAY, false)).toEqual({ ok: false, errors: { criteria: CRITERIA_LOCK_MESSAGE } });
+    const unchanged = await db.select({ name: criteria.name, weight: criteria.weight }).from(criteria).where(eq(criteria.tenderId, id));
+    expect(unchanged.find((c) => c.name === "Commercial terms")?.weight).toBe(10);
+
+    // The same criteria as stored: a budget change still saves.
+    const budgetOnly = { ...edited, criteria: setup?.criteria ?? [], countries: edited.countries.map((c) => (c.code === "SK" ? { ...c, budget: "900000.00" } : c)) };
+    expect(await updateTender(id, budgetOnly, actor, TODAY, false)).toMatchObject({ ok: true });
+
+    await unlockScores(id, "Criteria need a correction before scoring.", procurement);
+    expect(await updateTender(id, { ...budgetOnly, criteria: reweighted }, actor, TODAY, false)).toMatchObject({ ok: true });
+    const after = await db.select({ name: criteria.name, weight: criteria.weight }).from(criteria).where(eq(criteria.tenderId, id));
+    expect(after.find((c) => c.name === "Commercial terms")?.weight).toBe(15);
+  });
+});
+
+describe("getNewTenderDefaults", () => {
+  it("suggests each currency's rate from the latest real tender that has it, so a euro-only tender hides none", async () => {
+    // The seed's tenders share a creation time; the completed tender (euro markets only) has no CZK, PLN or RON rate.
+    const { fx } = await getNewTenderDefaults(2099);
+    expect(Object.fromEntries(Object.entries(fx).map(([c, r]) => [c, r?.rate]))).toEqual({ CZK: "25.000000", PLN: "4.300000", RON: "5.000000" });
   });
 });

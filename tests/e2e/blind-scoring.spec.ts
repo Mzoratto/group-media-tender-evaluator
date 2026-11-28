@@ -83,6 +83,13 @@ test("a quality scorer sees no agency name on a blind tender until the scores ar
   await expect(page.getByRole("status").filter({ hasText: "Blind scoring on, as Petra Valentová." })).toBeVisible();
   await page.goto(`${base}/offers`);
   await expect(page.getByRole("note", { name: "Blind scoring" })).toContainText("A bidder that offers for a single country may still be recognised from its country.");
+  // Procurement cannot score a quality criterion while blind: the control is disabled and says why; commercial stays open.
+  await page.goto(`${base}/scoring`);
+  const barred = page.getByRole("row", { name: /^Strategic & media approach/ }).getByRole("button", { name: "Add your score" }).first();
+  await expect(barred).toBeDisabled();
+  await expect(barred).toHaveAccessibleDescription(/quality criteria are scored by the blinded scorers/);
+  await expect(page.getByRole("row", { name: /^Commercial terms/ }).getByText(/^Your score: \d \(change\)$/).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Scored before blinding" })).toContainText("None: every quality score came from a blinded scorer.");
   // Controls: the same checks find the names for procurement, so they can fail.
   expect(namesIn(await rawHtml(page, `${base}/offers`))).toContain("ombrevale media network");
   expect(namesIn(await xlsxText(page))).toContain("ombrevale media network");
@@ -109,6 +116,12 @@ test("a quality scorer sees no agency name on a blind tender until the scores ar
   await page.getByRole("button", { name: "Lock scores" }).click();
   // The controls switch to the locked state (the lock button gives way to the unlock form).
   await expect(page.getByRole("main")).toContainText("Locked by Petra Valentová on");
+  // Locked scores freeze the criteria and weights: the Setup tab says why and points to unlock.
+  await page.goto(`${base}/setup`);
+  const criteriaNote = page.getByRole("note").filter({ hasText: "criteria and weights cannot change" });
+  await expect(criteriaNote.getByRole("link", { name: "Unlock the scores on the Scoring tab" })).toHaveAttribute("href", `${base}/scoring#controls-heading`);
+  await expect(page.getByRole("list", { name: "Evaluation criteria (locked)" })).toContainText("Commercial terms");
+  await expect(page.getByRole("button", { name: "Add a criterion" })).toHaveCount(0);
   await chooseUser(page, TOMASZ);
   expect(namesIn(await rawHtml(page, `${base}/offers`))).toContain("ombrevale media network");
   await page.goto(`${base}/scoring`);
@@ -129,4 +142,8 @@ test("unlocking needs a reason and is audited", async ({ page }) => {
   await expect(page.getByRole("main")).toContainText("Scorers can add and change scores.");
   await page.goto(`/audit?tender=${MAIN_TENDER_ID}`);
   await expect(page.getByRole("main")).toContainText("One scorer had not finished; reopening for two days.");
+  // Unlocking reopens the criteria and weights on the Setup tab.
+  await page.goto(`${base}/setup`);
+  await expect(page.getByRole("list", { name: "Evaluation criteria (locked)" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add a criterion" })).toBeVisible();
 });

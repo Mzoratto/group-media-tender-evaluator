@@ -8,6 +8,7 @@ import { criteria, offerFields, offers, scores, tenderChannelSplits, tenderCount
 import { CHANNELS, dec } from "@/domain/calc";
 import { insufficientPairs, referenceCpmSnapshot, type ReferenceCpm } from "@/domain/reference-cpm";
 import type { TenderCountryInput, TenderErrors, TenderInput } from "@/domain/tender-input";
+import { CRITERIA_LOCK_MESSAGE, scoresLockedFor } from "./blind-scoring";
 
 // Tender setup (slice 08). Inputs are validated (src/domain/tender-input.ts). Every write runs in one transaction
 // with its audit rows; every refusal is decided before the first write, so nothing is half-saved.
@@ -141,6 +142,14 @@ export async function updateTender(tenderId: string, input: TenderInput, actor: 
         const blocked = droppedCriteria.filter((c) => scored.some((s) => s.id === c.id));
         if (blocked.length > 0) return { ok: false, errors: { criteria: `${blocked.map((c) => `"${c.name}"`).join(", ")} ${blocked.length === 1 ? "has" : "have"} scores and cannot be removed.` } };
       }
+      // Locked quality scores freeze the criteria and their weights too (owner, after PR #23); other setup stays open.
+      const criteriaWouldChange =
+        droppedCriteria.length > 0 ||
+        input.criteria.some((c, sort) => {
+          const row = c.id ? known.get(c.id) : undefined;
+          return !row || row.name !== c.name || row.description !== c.description || row.kind !== c.kind || row.method !== c.method || row.weight !== c.weight || row.sort !== sort;
+        });
+      if (criteriaWouldChange && (await scoresLockedFor(tx, tenderId))) return { ok: false, errors: { criteria: CRITERIA_LOCK_MESSAGE } };
 
       const changes: AuditChange[] = [];
       const note = (entity: string, entityId: string, field: string, oldValue: unknown, newValue: unknown) => changes.push({ tenderId, entity, entityId, field, oldValue, newValue });

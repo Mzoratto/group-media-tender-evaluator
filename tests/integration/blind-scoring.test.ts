@@ -2,6 +2,8 @@ import { and, eq, gte } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { lockScores, setBlindMode, unlockScores } from "@/db/mutations/blind-scoring";
+import { getScoresBeforeBlinding } from "@/db/queries/blinding";
+import { BLIND_QUALITY_REASON } from "@/domain/blinding";
 import { proposeOption } from "@/db/mutations/memo-proposal";
 import { resolveSuggestion, submitScore } from "@/db/mutations/scoring";
 import { auditLog, criteria, tenders } from "@/db/schema";
@@ -23,12 +25,15 @@ const user = (key: string) => {
 const petra = user("petra");
 const tomasz = user("tomasz");
 const ana = user("ana");
+const martin = user("martin");
 
-const strategy = async () => {
-  const [c] = await db.select({ id: criteria.id }).from(criteria).where(and(eq(criteria.tenderId, MAIN_TENDER_ID), eq(criteria.name, "Strategic & media approach")));
-  if (!c) throw new Error("strategy criterion missing");
+const criterionNamed = async (name: string) => {
+  const [c] = await db.select({ id: criteria.id }).from(criteria).where(and(eq(criteria.tenderId, MAIN_TENDER_ID), eq(criteria.name, name)));
+  if (!c) throw new Error(`${name} criterion missing`);
   return c.id;
 };
+
+const strategy = () => criterionNamed("Strategic & media approach");
 
 beforeAll(async () => {
   await resetDemo(urls.direct);
@@ -38,6 +43,11 @@ afterAll(async () => {
 });
 
 describe("blind mode", () => {
+  it("before it is on, procurement may still score a quality criterion", async () => {
+    const score = { tenderId: MAIN_TENDER_ID, offerId: offerId("oltenvia"), criterionId: await strategy(), score: "3", comment: "Seen at the pitch, before blinding." };
+    expect(await submitScore(score, petra)).toEqual({ changed: true });
+  });
+
   it("is set by procurement only, and audited", async () => {
     await expect(setBlindMode(MAIN_TENDER_ID, true, tomasz)).rejects.toThrow(/procurement role/);
     const since = await dbNow();
@@ -47,6 +57,23 @@ describe("blind mode", () => {
     expect(t.blindMode).toBe(true);
     const rows = await db.select().from(auditLog).where(and(eq(auditLog.tenderId, MAIN_TENDER_ID), eq(auditLog.field, "blind_mode"), gte(auditLog.at, since)));
     expect(rows.map((r) => [r.oldValue, r.newValue, r.userName])).toEqual([[false, true, petra.name]]);
+  });
+
+  it("while on, someone who sees the names cannot score a quality criterion; procurement keeps commercial criteria", async () => {
+    const quality = { tenderId: MAIN_TENDER_ID, offerId: offerId("ombrevale"), criterionId: await strategy(), score: "4", comment: "Strong group plan across markets." };
+    await expect(submitScore(quality, petra)).rejects.toThrow(BLIND_QUALITY_REASON);
+    await expect(
+      resolveSuggestion({ tenderId: MAIN_TENDER_ID, suggestionId: seedUuid("suggestion:tessaride:strategy"), mode: "accept", score: "", comment: "Agree with the suggestion." }, martin),
+    ).rejects.toThrow(BLIND_QUALITY_REASON);
+
+    const commercial = { tenderId: MAIN_TENDER_ID, offerId: offerId("ombrevale"), criterionId: await criterionNamed("Commercial terms"), score: "3", comment: "Rebates retained; otherwise standard terms." };
+    expect(await submitScore(commercial, petra)).toEqual({ changed: true });
+    expect(await submitScore(quality, tomasz)).toEqual({ changed: true });
+  });
+
+  it("lists the quality scores given before blinding by someone who sees the names", async () => {
+    const rows = await getScoresBeforeBlinding(MAIN_TENDER_ID);
+    expect(rows.map((r) => [r.agencyName, r.criterionName, r.scorerName, r.score])).toEqual([["Oltenvia Media", "Strategic & media approach", petra.name, 3]]);
   });
 });
 
