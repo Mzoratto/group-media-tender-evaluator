@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { ContractList, type ContractItem } from "@/components/contract-list";
+import { CountrySwitch } from "@/components/country-switch";
 import { listContracts } from "@/db/queries/contracts";
 import { DEADLINE_BUCKETS, formatCalendarDate, type DeadlineBucket } from "@/domain/calc";
 import { BUCKET_LABELS, contractTimeline } from "@/domain/contracts";
+import { COUNTRY_CODES } from "@/domain/countries";
+import { resolveCountryView, withCountry } from "@/lib/country-view";
+import { getCurrentUser } from "@/lib/current-user";
 import { todayInPrague } from "@/lib/today";
 
 // Contract tracker (slice 10): signed contracts ordered by notice deadline, the last day to give notice. "All" groups
 // them under their window, the urgent ones first; the other tabs show one window. Counted from today in Prague.
+// The country filter (D40 semantics, slice 11) narrows every list and count; `?country=` stays on every link.
 
 const WINDOWS = ["all", "passed", "within_90", "within_180"] as const;
 type Window = (typeof WINDOWS)[number];
@@ -23,14 +28,16 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
   const added = one(query.added);
   const archivedId = one(query.archivedId);
   const today = todayInPrague();
+  const [all, user] = await Promise.all([listContracts(), getCurrentUser()]);
+  const view = resolveCountryView(query.country, user.homeCountry, COUNTRY_CODES);
 
   // Archived contracts never count in the windows; the archived view lists them apart.
-  const all = await listContracts();
   const items: ContractItem[] = all
     .map((c) => ({ ...c, timeline: contractTimeline(c, today) }))
     .sort((a, b) => a.timeline.deadline.localeCompare(b.timeline.deadline) || a.supplier.localeCompare(b.supplier));
-  const active = items.filter((c) => !c.archived);
-  const archived = items.filter((c) => c.archived);
+  const shown = view.country ? items.filter((c) => c.countryCode === view.country) : items;
+  const active = shown.filter((c) => !c.archived);
+  const archived = shown.filter((c) => c.archived);
   const inBucket = (b: DeadlineBucket) => active.filter((c) => c.timeline.bucket === b);
   const counts: Record<Window, number> = { all: active.length, passed: inBucket("passed").length, within_90: inBucket("within_90").length, within_180: inBucket("within_180").length };
   const tabLabel: Record<Window, string> = { all: "All", passed: BUCKET_LABELS.passed, within_90: BUCKET_LABELS.within_90, within_180: BUCKET_LABELS.within_180 };
@@ -39,7 +46,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
     if (w !== "all") params.set("window", w);
     if (withArchived) params.set("archived", "1");
     const s = params.toString();
-    return s ? `/contracts?${s}` : "/contracts";
+    return withCountry(s ? `/contracts?${s}` : "/contracts", view.param);
   };
   const addedContract = added ? items.find((c) => c.id === added) : undefined;
   const archivedContract = archivedId ? items.find((c) => c.id === archivedId) : undefined;
@@ -59,6 +66,13 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
         </Link>
       </div>
 
+      <CountrySwitch countries={[...COUNTRY_CODES]} homeCountry={user.homeCountry} />
+      {view.note && (
+        <p role="status" className="text-sm text-muted">
+          {one(query.country)} is not a country code: showing all countries.
+        </p>
+      )}
+
       {addedContract && (
         <p role="status" className="rounded-control bg-ok-bg px-3 py-2 text-sm font-bold text-ok-fg">
           Added {addedContract.supplier}. {addedContract.timeline.summary}.
@@ -67,7 +81,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
       {archivedContract && (
         <p role="status" className="rounded-control bg-ok-bg px-3 py-2 text-sm font-bold text-ok-fg">
           Archived {archivedContract.supplier}. It no longer counts in the windows;{" "}
-          <Link href={`/contracts/${archivedContract.id}`} className="underline">
+          <Link href={withCountry(`/contracts/${archivedContract.id}`, view.param)} className="underline">
             open it to restore it
           </Link>
           .

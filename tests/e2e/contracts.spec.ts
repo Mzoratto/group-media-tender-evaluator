@@ -82,3 +82,48 @@ test("contracts: other roles see the form disabled, with who can change it", asy
   await expect(page.getByRole("button", { name: "Archive contract" })).toBeDisabled();
   await chooseUser(page, "Petra Valentová · Group Procurement Specialist");
 });
+
+test("contracts: the country filter narrows the list, the window counts and the sidebar count", async ({ page }) => {
+  const main = page.getByRole("main");
+  const countries = page.getByRole("navigation", { name: "Country view" });
+  const windows = page.getByRole("navigation", { name: "Notice deadline window" });
+  const sidebarContracts = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Contracts/ });
+
+  // A group user (no home country) sees all ten by default and with ?country=all.
+  await page.goto("/contracts");
+  await chooseUser(page, "Petra Valentová · Group Procurement Specialist");
+  await page.goto("/contracts");
+  await expect(countries.getByRole("link", { name: "All countries" })).toHaveAttribute("aria-current", "true");
+  await expect(windows.getByRole("link", { name: /^All/ })).toContainText("10");
+  await expect(sidebarContracts).toContainText("10");
+  await page.goto("/contracts?country=all");
+  await expect(countries.getByRole("link", { name: "All countries" })).toHaveAttribute("aria-current", "true");
+  await expect(windows.getByRole("link", { name: /^All/ })).toContainText("10");
+  await expect(sidebarContracts).toContainText("10");
+
+  // Poland: Skelloway (passed) and Ashkelmo only; the window tabs and the sidebar count follow, links keep the filter.
+  await countries.getByRole("link", { name: "Poland" }).click();
+  await expect(page).toHaveURL(/country=PL/);
+  await expect(countries.getByRole("link", { name: "Poland" })).toHaveAttribute("aria-current", "true");
+  await expect(main.getByRole("link", { name: "Skelloway Data Systems", exact: true })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Ashkelmo Sponsorship Partners", exact: true })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Brindlequay Creative", exact: true })).toHaveCount(0);
+  await expect(main.getByRole("table").getByRole("link", { name: /^Edit / })).toHaveCount(2);
+  await expect(windows.getByRole("link", { name: /^All/ })).toContainText("2");
+  await expect(windows.getByRole("link", { name: /Notice deadline passed/ })).toContainText("1");
+  await expect(windows.getByRole("link", { name: /Within 90 days/ })).toContainText("0");
+  await expect(sidebarContracts).toContainText("2");
+  await windows.getByRole("link", { name: /Notice deadline passed/ }).click();
+  await expect(page).toHaveURL(/window=passed/);
+  await expect(page).toHaveURL(/country=PL/);
+  await page.getByRole("link", { name: "Show archived contracts" }).click();
+  await expect(page).toHaveURL(/country=PL/);
+
+  // Zofia (home Poland) gets Poland by default, and the sidebar count with it.
+  await chooseUser(page, "Zofia Brzezińska · Marketing Manager Poland");
+  await page.goto("/contracts");
+  await expect(countries.getByRole("link", { name: "Poland" })).toHaveAttribute("aria-current", "true");
+  await expect(windows.getByRole("link", { name: /^All/ })).toContainText("2");
+  await expect(sidebarContracts).toContainText("2");
+  await chooseUser(page, "Petra Valentová · Group Procurement Specialist");
+});
