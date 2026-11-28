@@ -47,9 +47,10 @@ test("a recorded flag the rules also raise agrees: no disagreement, and it can b
   await expect(page.getByRole("heading", { name: "Oltenvia Media", level: 2 })).toBeVisible();
   await expect(disagreements(page)).toHaveCount(0);
   await page.goto(`/tenders/${MAIN_TENDER_ID}/compliance?country=all`);
-  const suggestion = page.getByRole("region", { name: "Flag suggestions for Oltenvia Media" }).getByRole("form", { name: /Ownership not solely with the client/ });
-  await expect(suggestion).toContainText("campaign data is shared between the client and the agency");
-  await expect(suggestion.getByRole("button", { name: "Confirm", exact: true })).toBeEnabled();
+  const region = page.getByRole("region", { name: "Flag suggestions for Oltenvia Media" });
+  await expect(region).toContainText("Suggestion: Ownership not solely with the client");
+  await expect(region).toContainText("campaign data is shared between the client and the agency");
+  await expect(region.getByRole("form", { name: /Ownership not solely with the client/ }).getByRole("button", { name: "Confirm", exact: true })).toBeEnabled();
 });
 
 test("the review screen lists the two disagreements above the field list, each with the field it contradicts", async ({ page }) => {
