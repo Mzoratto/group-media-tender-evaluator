@@ -52,6 +52,8 @@ test("the cost toggle switches every column between normalised annual cost and t
 
 test("every value in the matrix links to its quoted passage, or to its formula and rate", async ({ page }) => {
   await page.goto(base);
+  // count() does not wait: the matrix must be on screen first (a cold database can take a few seconds).
+  await expect(matrix(page).getByRole("row", { name: /^Weighted score/ })).toBeVisible();
   const cells = matrix(page).locator("tbody td");
   const count = await cells.count();
   expect(count).toBeGreaterThan(40);

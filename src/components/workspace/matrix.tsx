@@ -7,6 +7,7 @@ import { countryName } from "@/domain/countries";
 import { describeFieldValue } from "@/domain/field-display";
 import { countryHeadline, offerHeadline } from "@/domain/offer-summary";
 import { sectionWeights } from "@/domain/workspace";
+import { provenanceText } from "@/domain/provenance";
 import { matrixMinWidth } from "@/lib/matrix-width";
 import { fieldOf, priceFieldOf, weightedOf, type SourceLinks, type Workspace, type WorkspaceOffer } from "./model";
 import { DrawerTrigger } from "./offer-drawer";
@@ -19,6 +20,17 @@ export const bidderCode = (name: string): string => name.slice(0, 2).toUpperCase
 
 export const bidderSub = (o: Pick<WorkspaceOffer, "scope" | "countries" | "homeCountry">): string =>
   o.scope === "group" ? `Group-wide network · ${o.countries.length} ${o.countries.length === 1 ? "country" : "countries"}` : `Local agency · ${countryName(o.homeCountry ?? "")}`;
+
+/** D28: which source produced the offer's fields and which its flags, as two short lines. */
+export function Provenance({ o, className }: { o: WorkspaceOffer; className: string }) {
+  const text = provenanceText(o.summary.extractionLabel, o.summary.provenance);
+  return (
+    <span className={`block text-xs ${className}`}>
+      <span className="block">{text.fields}</span>
+      <span className="block">{text.flags}</span>
+    </span>
+  );
+}
 
 /** "Effectively equal on score" with the gap, for offers within the score tolerance (D24); never a rank. */
 export function scoreNote(ws: Workspace, o: WorkspaceOffer): string | null {
@@ -281,7 +293,21 @@ export function Matrix({ ws, links }: { ws: Workspace; links: SourceLinks }) {
             ))}
           </Row>
         </Section>
-        <tbody>
+        <tbody className="divide-y divide-line">
+          {/* D28: which model produced each offer's fields and which its flag suggestions. */}
+          <tr>
+            <th scope="row" className="sticky left-0 z-10 w-36 bg-card px-4 py-3.5 text-left align-top font-bold sm:w-40">
+              Extracted by
+              <span className="block text-xs font-normal text-muted">The source of the fields and of the flags</span>
+            </th>
+            {ws.offers.map((o) => (
+              <td key={o.offerId} className={cell}>
+                <Link href={links.offer(o.offerId)} className="block underline decoration-input-line underline-offset-4 hover:decoration-ink">
+                  <Provenance o={o} className="text-muted" />
+                </Link>
+              </td>
+            ))}
+          </tr>
           <tr className="bg-subtle">
             <th scope="row" className="sticky left-0 z-10 bg-subtle px-4 py-3.5 text-left font-extrabold">
               Offer detail

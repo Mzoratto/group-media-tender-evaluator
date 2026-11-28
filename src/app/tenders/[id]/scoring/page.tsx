@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { SourceQuote } from "@/components/field-status";
 import { ScoreBadge } from "@/components/award-badges";
 import { FlagBadge } from "@/components/flag-badge";
-import { ScoreForm, SuggestionForm } from "@/components/score-forms";
+import { ScoreForm, SuggestScoreForm, SuggestionForm } from "@/components/score-forms";
 import { ScoreToleranceForm } from "@/components/settings-forms";
 import {
   compareAwardOptions,
@@ -20,10 +20,11 @@ import { getCostInputs } from "@/db/queries/tenders";
 import { awardScenarios, dec, formatDecimal, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { getCurrentUser } from "@/lib/current-user";
+import { getLlmMode } from "@/lib/mode";
 import { matrixMinWidth } from "@/lib/matrix-width";
 import { getCountryView } from "@/lib/tender-country-view";
 import { scenarioOffers } from "@/lib/tender-costs";
-import { saveScore, settleSuggestion, updateScoreTolerance } from "./actions";
+import { saveScore, settleSuggestion, suggestScore, updateScoreTolerance } from "./actions";
 
 function Weighted({ w }: { w: CountryScore["weighted"] | { value: null; missing: string[] } }) {
   if (w.value) return <span className="text-base font-extrabold tabular-nums">{formatScore(w.value)}</span>;
@@ -65,12 +66,15 @@ function HandScoreCell({
   offer,
   tenderId,
   user,
+  live,
 }: {
   cell: HandCell;
   criterion: ScoringCriterion;
   offer: OfferScoring;
   tenderId: string;
   user: { id: string; role: string };
+  /** Live LLM mode: offers "Suggest score" where no suggestion is waiting (slice 09). */
+  live: boolean;
 }) {
   const mine = cell.entries.find((e) => e.scorerId === user.id) ?? null;
   const s = cell.suggestion;
@@ -108,6 +112,13 @@ function HandScoreCell({
               />
             ))}
         </div>
+      )}
+
+      {live && s?.status !== "pending" && user.role !== "legal" && (
+        <SuggestScoreForm
+          label={`Suggest a score: ${label}`}
+          action={suggestScore.bind(null, { tenderId, offerId: offer.offerId, criterionId: criterion.id })}
+        />
       )}
 
       {cell.entries.length > 0 && (
@@ -174,6 +185,7 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
   const matrixOffers = inView ? scoring.offers.filter((o) => o.countries.includes(inView)) : scoring.offers;
   // An offer's overall score and its hand scores belong to the offer as a whole (D4), not to one country.
   const offerCell = inView ? "offer" : undefined;
+  const live = getLlmMode().mode === "live";
 
   return (
     <div className="space-y-8">
@@ -312,10 +324,10 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
                       ) : inView ? (
                         <div data-scope="offer" className="space-y-1">
                           <p className="label-caps text-muted">Whole offer · scored once per agency</p>
-                          <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} />
+                          <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} />
                         </div>
                       ) : (
-                        <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} />
+                        <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} />
                       )}
                     </td>
                   ))}

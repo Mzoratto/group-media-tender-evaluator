@@ -58,3 +58,41 @@ export const reviewItems = pgTable(
     check("review_items_status_check", sql`${t.status} in ('needs_legal_review', 'reviewed_by_legal')`),
   ],
 );
+
+/**
+ * A contract flag suggested by the flags model (slice 09, D29). The code rules stay the source of flags; a person
+ * confirms or dismisses each suggestion with a reason (audited). Whether it agrees with the fields is computed.
+ */
+export const offerFlagSuggestions = pgTable(
+  "offer_flag_suggestions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenderId: uuid("tender_id")
+      .notNull()
+      .references(() => tenders.id, { onDelete: "cascade" }),
+    offerId: uuid("offer_id")
+      .notNull()
+      .references(() => offers.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    countryCode: text("country_code"),
+    quote: text("quote"),
+    location: text("location"),
+    /** verified: quote found in the document; unverified: not found; not_stated: a flag about silence, no quote. */
+    verification: text("verification").notNull(),
+    /** The model's one-sentence reason. */
+    reason: text("reason").notNull(),
+    model: text("model"),
+    sourceLabel: text("source_label").notNull(),
+    status: text("status").notNull().default("pending"),
+    /** The person's reason for confirming or dismissing. */
+    decisionReason: text("decision_reason"),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("offer_flag_suggestions_offer_idx").on(t.offerId),
+    check("offer_flag_suggestions_status_check", sql`${t.status} in ('pending', 'confirmed', 'dismissed')`),
+    check("offer_flag_suggestions_verification_check", sql`${t.verification} in ('verified', 'unverified', 'not_stated')`),
+    check("offer_flag_suggestions_decision_check", sql`(${t.status} = 'pending') = (${t.decidedBy} is null)`),
+  ],
+);

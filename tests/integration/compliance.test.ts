@@ -48,7 +48,8 @@ describe("seeded flags", () => {
     const compliance = await getTenderCompliance(MAIN_TENDER_ID);
     const flag = compliance?.offers.find((o) => o.agencyName === "Ombrevale Media Network")?.flags.find((f) => f.type === "retained_rebate");
     expect(flag).toMatchObject({ location: "p. 4", key: "retained_rebate:group" });
-    expect(flag?.quote).toMatch(/^7\.4 Volume-related incentives/);
+    // Clause 7.4's wording, verbatim (the recorded quote may or may not include the clause number).
+    expect(flag?.quote).toMatch(/^(7\.4 )?Volume-related incentives received from media owners are retained by the Agency/);
   });
 
   it("disappear when the field is corrected: Tessaride notice to 90 days", async () => {

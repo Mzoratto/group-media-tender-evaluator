@@ -71,6 +71,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   checklist_item: "Checklist item",
   score: "Score",
   score_suggestion: "Score suggestion",
+  flag_suggestion: "Flag suggestion",
   memo: "Decision memo",
   user: "User profile",
 };

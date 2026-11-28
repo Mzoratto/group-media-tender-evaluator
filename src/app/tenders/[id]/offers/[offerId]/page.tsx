@@ -4,21 +4,24 @@ import { connection } from "next/server";
 import { BenchmarkBadges } from "@/components/benchmark-badge";
 import { ReviewPill, SourceQuote, VerificationPill } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
+import { Disagreements } from "@/components/flag-suggestions";
 import { CountryNote, ScopeBlock, scopeLabel, type Scope } from "@/components/scope";
 import { LegalReviewForm } from "@/components/legal-review-form";
 import { ConfirmForm, CorrectionForm } from "@/components/review-forms";
 import { getReviewItems, offerFlags, waitsForLegal } from "@/db/queries/compliance";
 import { getBenchmarkBadges, getBenchmarkRecords } from "@/db/queries/benchmarks";
 import { getOfferReview, type ReviewField } from "@/db/queries/offers";
+import { getFlagSuggestions } from "@/db/queries/flag-suggestions";
 import { getTenderHeader } from "@/db/queries/tenders";
 import { getCurrentUser } from "@/lib/current-user";
 import { withCountry } from "@/lib/country-view";
 import { getCountryView } from "@/lib/tender-country-view";
-import { updateReviewStatus } from "../../compliance/actions";
+import { decideFlagSuggestionAction, updateReviewStatus } from "../../compliance/actions";
 import { countryCurrency, countryName } from "@/domain/countries";
 import { describeFieldValue } from "@/domain/field-display";
 import { fieldFormDefaults, fieldFormKind } from "@/domain/field-input";
 import { verifyQuote, type TextBlock } from "@/domain/quote-check";
+import { provenanceText } from "@/domain/provenance";
 import { DocumentScroller } from "@/components/document-scroller";
 import { confirmField, correctField } from "./actions";
 
@@ -81,12 +84,13 @@ function DocumentPanel({ fileName, blocks, field }: { fileName: string; blocks: 
 export default async function OfferReviewPage({ params, searchParams }: PageProps<"/tenders/[id]/offers/[offerId]">) {
   await connection();
   const { id, offerId } = await params;
-  const [review, tender, reviews, user] = await Promise.all([
+  const [review, tender, reviews, user, , suggestions] = await Promise.all([
     getOfferReview(id, offerId),
     getTenderHeader(id),
     getReviewItems(id),
     getCurrentUser(),
     getBenchmarkRecords(),
+    getFlagSuggestions(id),
   ]);
   if (!review || !tender) notFound();
   const query = await searchParams;
@@ -97,6 +101,11 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
   // In a country view: that country's fields and the whole-offer ones (D41), never another country's.
   const fields = review.fields.filter((f) => !inView || f.countryCode === null || f.countryCode === inView);
   const needsReview = fields.filter((f) => f.reviewStatus === "pending").length;
+  const provenance = provenanceText(review.extractionLabel, review.provenance);
+  // D29: pending suggestions the fields do not reflect, in this view, sit above the field list until resolved.
+  const disagreements = (suggestions.get(offerId) ?? []).filter(
+    (s) => s.status === "pending" && s.agreement.status === "disagrees" && (!inView || s.countryCode === null || s.countryCode === inView),
+  );
 
   const flags = offerFlags(review, tender, reviews);
   const benchmarks = await getBenchmarkBadges(id, [review]);
@@ -140,8 +149,10 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
           {inView
             ? `${covers ? countryName(inView) : `Does not cover ${countryName(inView)}`} · the offer covers ${review.countries.length} ${review.countries.length === 1 ? "country" : "countries"}`
             : review.countries.map(countryName).join(", ")}{" "}
-          · received {review.receivedOn} · Fields: {review.extractionLabel}
+          · received {review.receivedOn}
         </p>
+        <p className="text-xs text-muted">{provenance.fields}</p>
+        <p className="text-xs text-muted">{provenance.flags}</p>
         <p className="text-sm">
           <span className={needsReview > 0 ? "pill pill-warn" : "pill pill-ok"}>
             {needsReview > 0 ? `${needsReview} of ${fields.length} fields need review` : `All ${fields.length} fields reviewed`}
@@ -169,6 +180,13 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
           </span>
         )}
       </p>
+
+      <Disagreements
+        agencyName={review.agencyName}
+        suggestions={disagreements}
+        actionFor={(s) => decideFlagSuggestionAction.bind(null, { tenderId: id, offerId, suggestionId: s.id })}
+        fieldHref={(fieldId) => link(`${base}?show=all&field=${fieldId}`)}
+      />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_minmax(0,1fr)]">
         <nav aria-label="Fields" className="space-y-2">

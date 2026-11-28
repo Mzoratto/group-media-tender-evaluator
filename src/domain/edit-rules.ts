@@ -85,6 +85,14 @@ export function parseReviewNote(input: string): Parsed<string | null> {
   return { ok: true, value: note === "" ? null : note };
 }
 
+/** Confirming or dismissing an LLM flag suggestion (D29) needs a reason of 10–500 characters. */
+export function parseDecisionReason(input: string): Parsed<string> {
+  const reason = input.trim();
+  if (reason.length < 10) return { ok: false, error: "Write a reason of at least 10 characters." };
+  if (reason.length > 500) return { ok: false, error: "Keep the reason under 500 characters." };
+  return { ok: true, value: reason };
+}
+
 /** A person's score (slice 05): whole number 1–5 and a comment of 10–1000 characters. */
 export function parseScore(score: string, comment: string): ParsedFields<{ score: number; comment: string }, "score" | "comment"> {
   const errors: Partial<Record<"score" | "comment", string>> = {};

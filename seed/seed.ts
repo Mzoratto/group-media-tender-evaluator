@@ -1,4 +1,4 @@
-import { getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
+import { and, getTableColumns, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { syncOffersToBenchmark } from "@/db/benchmark-feed";
@@ -196,6 +196,10 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
             countries: o.offer.countries,
             receivedOn: clock.daysAgo(o.offer.receivedDaysAgo),
             extractionLabel: o.offer.extractionLabel,
+            fieldsModel: o.offer.fieldsModel,
+            flagsModel: o.offer.flagsModel,
+            flagsLabel: o.offer.flagsLabel,
+            source: "seed" as const,
           })),
         )
         .onConflictDoUpdate({ target: t.offers.id, set: excludedExcept(t.offers, ["id"]) });
@@ -204,6 +208,20 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
         .insert(t.offerDocuments)
         .values(offers.map((o) => ({ ...o.document, offerId: o.offer.id })))
         .onConflictDoUpdate({ target: t.offerDocuments.id, set: excludedExcept(t.offerDocuments, ["id"]) });
+
+      // A seeded offer's fields and flag suggestions are exactly the seed's: rows a previous extraction had and
+      // this one does not (a recording that left a field out) go, so nothing stale stays on screen.
+      const seededOfferIds = offers.map((o) => o.offer.id);
+      const fieldIds = offers.flatMap((o) => o.fields.map((f) => f.id));
+      await tx.delete(t.offerFields).where(and(inArray(t.offerFields.offerId, seededOfferIds), notInArray(t.offerFields.id, fieldIds)));
+      const suggestionIds = offers.flatMap((o) => o.flagSuggestions.map((s) => s.id));
+      await tx
+        .delete(t.offerFlagSuggestions)
+        .where(
+          suggestionIds.length > 0
+            ? and(inArray(t.offerFlagSuggestions.offerId, seededOfferIds), notInArray(t.offerFlagSuggestions.id, suggestionIds))
+            : inArray(t.offerFlagSuggestions.offerId, seededOfferIds),
+        );
 
       // D8: the buyer confirmed cost fields and verified terms the day after each offer arrived.
       const reviewedAt = (o: (typeof offers)[number]) => new Date(now.getTime() - (o.offer.receivedDaysAgo - 1) * 86_400_000);
@@ -221,6 +239,33 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
           ),
         )
         .onConflictDoUpdate({ target: t.offerFields.id, set: excludedExcept(t.offerFields, ["id"]) });
+
+      // Flag suggestions from the flags model (recordings) or the planted sample, back to pending (D20).
+      const flagSuggestionRows = offers.flatMap((o) =>
+        o.flagSuggestions.map((s) => ({
+          id: s.id,
+          tenderId: o.tenderId,
+          offerId: o.offer.id,
+          type: s.type,
+          countryCode: s.countryCode,
+          quote: s.quote,
+          location: s.location,
+          verification: s.verification,
+          reason: s.reason,
+          model: o.offer.flagsModel,
+          sourceLabel: o.offer.flagsLabel ?? o.offer.extractionLabel,
+          status: "pending" as const,
+          decisionReason: null,
+          decidedBy: null,
+          decidedAt: null,
+        })),
+      );
+      if (flagSuggestionRows.length > 0) {
+        await tx
+          .insert(t.offerFlagSuggestions)
+          .values(flagSuggestionRows)
+          .onConflictDoUpdate({ target: t.offerFlagSuggestions.id, set: excludedExcept(t.offerFlagSuggestions, ["id"]) });
+      }
       // Seeded fields are back in their seed state; the price database follows them (slice 07).
       await syncOffersToBenchmark(
         tx,
@@ -302,6 +347,7 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
     agencies: offers.length,
     offerDocuments: offers.length,
     offerFields: offers.reduce((n, o) => n + o.fields.length, 0),
+    offerFlagSuggestions: offers.reduce((n, o) => n + o.flagSuggestions.length, 0),
     checklistItems: checklist.length,
     criteria: tenderSeeds.length * CRITERIA.length,
     scores: scores.length,

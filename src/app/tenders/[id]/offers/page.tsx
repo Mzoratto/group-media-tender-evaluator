@@ -18,6 +18,7 @@ import { getCountryView } from "@/lib/tender-country-view";
 import { describeFieldValue } from "@/domain/field-display";
 import { CHANNELS } from "@/domain/calc";
 import { FIELD_LABELS, GROUP_FIELD_ORDER } from "@/domain/offer-fields";
+import { provenanceText } from "@/domain/provenance";
 
 /** A matrix row: its label and how to find the field in one offer. */
 type Row = { id: string; label: string; pick: (o: OfferSummary) => ReviewField | undefined };
@@ -181,7 +182,14 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
   };
 
   if (offers.length === 0) {
-    return <p className="rounded-card border border-dashed border-input-line bg-card p-6 text-sm text-muted">No offers received yet.</p>;
+    return (
+      <div className="space-y-3">
+        <p className="rounded-card border border-dashed border-input-line bg-card p-6 text-sm text-muted">No offers received yet.</p>
+        <Link href={`/tenders/${id}/offers/new`} className="btn btn-secondary">
+          Add an offer
+        </Link>
+      </div>
+    );
   }
 
   const pricing = (country: string) => {
@@ -203,9 +211,14 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
     <div className="space-y-8">
       <CountryNote note={view.note} />
       <section aria-labelledby="received-heading" className="space-y-3">
-        <h2 id="received-heading" className="text-lg font-black tracking-tight">
-          Offers and extraction review
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="received-heading" className="text-lg font-black tracking-tight">
+            Offers and extraction review
+          </h2>
+          <Link href={`/tenders/${id}/offers/new`} className="btn btn-secondary">
+            Add an offer
+          </Link>
+        </div>
         <p className="max-w-3xl text-sm text-muted">
           Every value comes with the passage it was read from. Code checks that each quote is really in the document; a person confirms or
           corrects every field. Only reviewed values should be relied on. Prices are set against the group median from the{" "}
@@ -231,13 +244,15 @@ export default async function OffersPage({ params, searchParams }: PageProps<"/t
             const fields = o.fields.filter((f) => relevant(f.countryCode));
             const toReview = fields.filter((f) => f.reviewStatus === "pending").length;
             const offerFlagCount = (flags.get(o.offerId) ?? []).filter((f) => relevant(f.countryCode)).length;
+            const provenance = provenanceText(o.extractionLabel, o.provenance);
             return (
               <li key={o.offerId} className="card flex flex-col gap-2 p-5">
                 <h3 className="text-base font-extrabold">{o.agencyName}</h3>
                 <p className="text-xs text-muted">
                   {o.agencyScope === "group" ? "Group-wide network" : `Local agency · ${countryName(o.countries[0] ?? "")}`} · received {o.receivedOn}
                 </p>
-                <p className="text-xs text-muted">Fields: {o.extractionLabel}</p>
+                <p className="text-xs text-muted">{provenance.fields}</p>
+                <p className="text-xs text-muted">{provenance.flags}</p>
                 <p className="text-sm font-medium">{inView ? countryHeadline(o.fields, inView) : offerHeadline(o.fields, o.countries)}</p>
                 <p className="text-sm">
                   <span className={toReview > 0 ? "pill pill-warn" : "pill pill-ok"}>

@@ -35,6 +35,11 @@ function subject(r: AuditRow): string {
   if (r.entity === "score" || r.entity === "score_suggestion") {
     return `${label} · ${r.agencyName ?? "removed offer"} · ${r.criterionName ?? "removed criterion"}`;
   }
+  if (r.entity === "flag_suggestion") {
+    // entityId: "<offer id>:<flag type>:<suggestion id>"
+    const [, flagType] = r.entityId.split(":");
+    return `${label} · ${r.agencyName ?? "removed offer"} · ${FLAG_LABELS[flagType as FlagType] ?? flagType}`;
+  }
   return label;
 }
 

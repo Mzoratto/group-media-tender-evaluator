@@ -93,7 +93,8 @@ describe("offer fields feed the benchmark database", () => {
     const badges = await getBenchmarkBadges(MAIN_TENDER_ID, comparison);
     expect(badges.get(wrzosmarkVideo)?.map((b) => b.text)).toEqual([`10.0% below the group median CPM for online video in Poland (n = 5, ${year})`]);
     const rateCard = badges.get(offerFieldId(offerId("ombrevale"), null, "rate_card"))?.map((b) => b.text);
-    expect(rateCard).toContain("Group median day rate for Programmatic specialist (EUR): insufficient data (n = 2)");
+    // The role is named as the seeded extraction has it (the recording keeps the document's lower case).
+    expect(rateCard?.some((t) => /^Group median day rate for programmatic specialist \(EUR\): insufficient data \(n = 2\)$/i.test(t))).toBe(true);
     expect(badges.get(wrzosmarkFee)?.map((b) => b.text)).toEqual([
       `Fee 5.17% of media cost (600,000.00 PLN a year): 65.6% above the group median fee share in Poland (n = 4, ${year})`,
     ]);

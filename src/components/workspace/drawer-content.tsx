@@ -6,7 +6,7 @@ import { formatDecimal, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { describeFieldValue } from "@/domain/field-display";
 import { countryHeadline, offerHeadline } from "@/domain/offer-summary";
-import { costNote, bidderSub, scoreNote } from "./matrix";
+import { costNote, bidderSub, Provenance, scoreNote } from "./matrix";
 import { fieldOf, priceFieldOf, weightedOf, type SourceLinks, type Workspace, type WorkspaceOffer } from "./model";
 import { DrawerClose } from "./offer-drawer";
 
@@ -50,6 +50,7 @@ export function DrawerContent({ ws, o, links }: { ws: Workspace; o: WorkspaceOff
             {o.agencyName}
           </h2>
           <p className="text-xs text-on-carbon-muted">{bidderSub(o)}</p>
+          <Provenance o={o} className="mt-1 text-on-carbon-muted" />
           {note && <p className="mt-2 text-xs font-bold text-on-carbon">{note}</p>}
         </div>
         <DrawerClose className="btn shrink-0 bg-carbon-raised text-on-carbon" />

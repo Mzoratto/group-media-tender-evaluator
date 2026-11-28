@@ -130,7 +130,9 @@ export async function getScoring(tenderId: string): Promise<TenderScoring | null
       const entries = scoreRows
         .filter(({ s }) => s.offerId === o.offerId && s.criterionId === c.id)
         .map(({ s, name }) => ({ scorerId: s.scorerId, scorerName: name, score: s.score, comment: s.comment, updatedAt: s.updatedAt, fromSuggestion: s.suggestionId !== null }));
-      const sug = suggestionRows.find(({ s }) => s.offerId === o.offerId && s.criterionId === c.id);
+      // A live "Suggest score" may add a new pending suggestion after an earlier one was resolved: show the open one.
+      const cellSuggestions = suggestionRows.filter(({ s }) => s.offerId === o.offerId && s.criterionId === c.id);
+      const sug = cellSuggestions.find(({ s }) => s.status === "pending") ?? cellSuggestions[0];
       hand[c.id] = {
         aggregate: aggregateScores(entries.map((e) => e.score)),
         entries,

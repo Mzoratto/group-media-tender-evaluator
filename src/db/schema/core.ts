@@ -199,9 +199,20 @@ export const offers = pgTable(
       .references(() => agencies.id),
     countries: text("countries").array().notNull(),
     receivedOn: date("received_on").notNull(),
+    /** Where the fields came from, as shown on screen ("saved (hand-prepared)", "live: claude-… on …"). */
     extractionLabel: text("extraction_label").notNull(),
+    /** D28: the model that produced the fields and the one that produced the flag suggestions; null when none did. */
+    fieldsModel: text("fields_model"),
+    flagsModel: text("flags_model"),
+    /** Where the flag suggestions came from; null when there are none (flags then come from the code rules only). */
+    flagsLabel: text("flags_label"),
+    /** seed: seeded demo offer; upload or paste: created in live mode (slice 09). */
+    source: text("source").notNull().default("seed"),
   },
-  (t) => [unique("offers_tender_agency_unique").on(t.tenderId, t.agencyId)],
+  (t) => [
+    unique("offers_tender_agency_unique").on(t.tenderId, t.agencyId),
+    check("offers_source_check", sql`${t.source} in ('seed', 'upload', 'paste')`),
+  ],
 );
 
 /** The offer document as text (D19): the file bytes are not stored, only located text blocks. */
