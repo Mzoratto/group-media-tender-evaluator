@@ -27,11 +27,15 @@ const TABS: [string, string][] = [
 const switcher = (page: Page) => page.getByRole("navigation", { name: "Country view" });
 const active = (page: Page) => switcher(page).locator('[aria-current="true"]');
 
-/** The main content without the unfiltered, labelled blocks (D41, D45: group level, whole offer, whole tender) and without the switch. */
+/**
+ * The main content without the unfiltered, labelled blocks (D41, D45: group level, whole offer, whole tender), without
+ * the switch, and without the tender switcher: it names other tenders (DEMO-2027-03 is "… Slovakia and Croatia"),
+ * not this tender's figures.
+ */
 async function filteredText(page: Page): Promise<string> {
   return page.evaluate(() => {
     const main = document.querySelector("main")?.cloneNode(true) as HTMLElement;
-    main.querySelectorAll("[data-scope], nav[aria-label=\"Country view\"]").forEach((el) => el.remove());
+    main.querySelectorAll("[data-scope], nav[aria-label=\"Country view\"], nav[aria-label=\"Tenders\"]").forEach((el) => el.remove());
     return main.innerText;
   });
 }
