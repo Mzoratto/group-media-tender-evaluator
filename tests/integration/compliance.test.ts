@@ -40,8 +40,16 @@ describe("seeded flags", () => {
       "Ombrevale Media Network": ["auto_renewal", "retained_rebate"],
       "Tessaride Collective": ["notice_too_long", "payment_terms_not_stated"],
       "Wrzosmark Media": ["missing_audit_rights", "unclear_ip_ownership"],
-      "Oltenvia Media": ["payment_terms_worse"],
+      // Campaign data shared between client and agency: a term to negotiate (rule added after PR #15).
+      "Oltenvia Media": ["ownership_not_client", "payment_terms_worse"],
     });
+  });
+
+  it("carry the passage for Oltenvia's shared campaign data", async () => {
+    const compliance = await getTenderCompliance(MAIN_TENDER_ID);
+    const flag = compliance?.offers.find((o) => o.agencyName === "Oltenvia Media")?.flags.find((f) => f.type === "ownership_not_client");
+    expect(flag).toMatchObject({ kind: "term", location: "p. 2", detail: "Campaign data is shared between the client and the agency" });
+    expect(flag?.quote).toBe("Creative work belongs to the client; campaign data is shared between the client and the agency.");
   });
 
   it("carry the clause 7.4 quote for Ombrevale's retained rebate", async () => {

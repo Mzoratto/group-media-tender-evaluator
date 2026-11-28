@@ -12,6 +12,7 @@ export const FLAG_FIELD: Record<FlagType, string> = {
   auto_renewal: "termination",
   notice_too_long: "termination",
   unclear_ip_ownership: "ip_ownership",
+  ownership_not_client: "ip_ownership",
   payment_terms_worse: "payment_days",
   payment_terms_not_stated: "payment_days",
 };

@@ -10,6 +10,7 @@ export const FLAG_LABELS: Record<FlagType, string> = {
   auto_renewal: "Automatic renewal",
   notice_too_long: "Notice period longer than requested",
   unclear_ip_ownership: "Ownership of creative work or data unclear",
+  ownership_not_client: "Ownership not solely with the client",
   payment_terms_worse: "Payment terms shorter than requested",
   payment_terms_not_stated: "Payment terms not stated",
 };

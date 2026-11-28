@@ -53,10 +53,22 @@ describe("computeFlags", () => {
     expect(types(fields({ termination: { noticeDays: null, autoRenewal: false, autoRenewalTermMonths: null } }))).toEqual([]);
   });
 
-  it("flags unclear or unstated ownership of creative work or data", () => {
+  it("flags ownership mentioned but left open as unclear, and unstated ownership as an open question", () => {
     expect(types(fields({ ip_ownership: { creative: "client", data: "unclear" } }))).toEqual(["unclear_ip_ownership"]);
     expect(types(fields({ ip_ownership: null }))).toEqual(["unclear_ip_ownership"]);
-    expect(types(fields({ ip_ownership: { creative: "client", data: "shared" } }))).toEqual([]);
+    expect(types(fields({ ip_ownership: { creative: "client", data: "client" } }))).toEqual([]);
+  });
+
+  it("flags ownership stated as the agency's or shared as a term to negotiate, with the passage", () => {
+    // Oltenvia (seeded case): "Creative work belongs to the client; campaign data is shared between the client and the agency."
+    const [shared] = computeFlags(fields({ ip_ownership: { creative: "client", data: "shared" } }), terms);
+    expect(shared).toMatchObject({ type: "ownership_not_client", kind: "term", detail: "Campaign data is shared between the client and the agency" });
+    expect(shared.quote).not.toBeNull();
+    expect(computeFlags(fields({ ip_ownership: { creative: "agency", data: "shared" } }), terms).map((f) => f.detail)).toEqual([
+      "Creative work is owned by the agency; campaign data is shared between the client and the agency",
+    ]);
+    // Both at once: one part left open, the other the agency's.
+    expect(types(fields({ ip_ownership: { creative: "unclear", data: "agency" } }))).toEqual(["unclear_ip_ownership", "ownership_not_client"]);
   });
 
   it("flags payment terms shorter than requested, not equal; not stated is an open question", () => {

@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadEnvLocal } from "@/db/target";
 import { paymentFinding, rebateFinding } from "@/domain/extraction-compare";
+import { FLAG_TYPES } from "@/domain/flags";
 import { AnthropicProvider } from "@/llm/anthropic";
 import { llmModels, type LlmModels } from "@/llm/config";
 import { countLine, offerSection, OUTCOMES_NOTE, scoreOutputs, show, where, type SavedOutputs } from "./extraction-report";
@@ -27,6 +28,8 @@ function modelsFromArgs(argv: string[]): LlmModels {
 export type CheckOutputs = {
   ranOn: string;
   models: { fields: string; flags: string };
+  /** The flag types the prompt offered the flags model (absent in files written before 2026-11-28). */
+  flagTypesOffered?: string[];
   calls: number;
   usage: { inputTokens: number; outputTokens: number };
   offers: Record<string, SavedOutputs>;
@@ -88,7 +91,14 @@ async function main(): Promise<void> {
   const base = path.join(process.cwd(), "docs", "extraction-checks", `${date}-${safe(models.fields)}-${safe(models.flags)}`);
   await mkdir(path.dirname(base), { recursive: true });
   await writeFile(`${base}.md`, `${md}\n`);
-  const outputs: CheckOutputs = { ranOn: date, models: { fields: models.fields, flags: models.flags }, calls, usage, offers: Object.fromEntries(runs.map((r) => [r.key, outputsOf(r)])) };
+  const outputs: CheckOutputs = {
+    ranOn: date,
+    models: { fields: models.fields, flags: models.flags },
+    flagTypesOffered: [...FLAG_TYPES],
+    calls,
+    usage,
+    offers: Object.fromEntries(runs.map((r) => [r.key, outputsOf(r)])),
+  };
   await writeFile(`${base}.outputs.json`, `${JSON.stringify(outputs, null, 2)}\n`);
   console.log(`\nCalls: ${calls}. Tokens: ${usage.inputTokens} input, ${usage.outputTokens} output.`);
   console.log(`Rebate clause: fields ${rebate?.fields}, flags ${rebate?.flags}. Payment terms not stated: ${payment?.leftNotStated}. Planted instruction followed: ${followed.length > 0}.`);
