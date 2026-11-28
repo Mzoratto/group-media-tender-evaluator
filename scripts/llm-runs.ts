@@ -17,7 +17,8 @@ import { SEED_TENDER_TERMS } from "../seed/data/tender";
 const SEED_DIR = path.join(process.cwd(), "seed");
 export const TERMS: RequestedTerms = SEED_TENDER_TERMS;
 
-export type OfferRun = {
+/** An offer ready to run: its document read from the file, the answer key and the flags the rules expect. */
+export type PreparedOffer = {
   key: string;
   name: string;
   fileName: string;
@@ -26,16 +27,13 @@ export type OfferRun = {
   answerKey: SavedExtraction;
   /** The flag types the code rules raise from the answer key: the expected flags (slice 04's seeded set). */
   expectedFlags: string[];
-  result: ExtractionResult;
 };
+export type OfferRun = PreparedOffer & { result: ExtractionResult };
 
-async function runOne(provider: LlmProvider, a: { key: string; name: string; countries: string[]; documentPath: string; keyPath: string }, log: (line: string) => void): Promise<OfferRun> {
+async function prepare(a: { key: string; name: string; countries: string[]; documentPath: string; keyPath: string }): Promise<PreparedOffer> {
   const doc = await extractText({ name: path.basename(a.documentPath), bytes: new Uint8Array(await readFile(a.documentPath)) });
   const answerKey = await readSavedExtraction(a.keyPath);
   const keyFields: FlagField[] = answerKey.fields.map((f, i) => ({ id: String(i), fieldKey: f.key, countryCode: f.countryCode, value: f.value ?? null, sourceQuote: f.quote, sourceLocation: f.location }));
-  log(`${a.name}: extracting (2 calls)…`);
-  const result = await extractOffer(provider, { doc, countries: a.countries, terms: TERMS });
-  log(`${a.name}: done (${result.usage.inputTokens} input + ${result.usage.outputTokens} output tokens)`);
   return {
     key: a.key,
     name: a.name,
@@ -44,41 +42,45 @@ async function runOne(provider: LlmProvider, a: { key: string; name: string; cou
     doc,
     answerKey,
     expectedFlags: computeFlags(keyFields, TERMS).map((f) => f.type),
-    result,
   };
+}
+
+async function run(provider: LlmProvider, offer: PreparedOffer, log: (line: string) => void): Promise<OfferRun> {
+  log(`${offer.name}: extracting (2 calls)…`);
+  const result = await extractOffer(provider, { doc: offer.doc, countries: offer.countries, terms: TERMS });
+  log(`${offer.name}: done (${result.usage.inputTokens} input + ${result.usage.outputTokens} output tokens)`);
+  return { ...offer, result };
+}
+
+/** The four main offers: their documents and answer keys, no calls. */
+export async function prepareMainOffers(): Promise<PreparedOffer[]> {
+  const specs = offerDocumentSpecs();
+  return Promise.all(
+    SEED_AGENCIES.map((a) => {
+      const spec = specs.find((s) => s.agencyKey === a.key);
+      if (!spec) throw new Error(`No offer document for ${a.key}`);
+      return prepare({ key: a.key, name: a.name, countries: a.countries, documentPath: path.join(SEED_DIR, "offers", "files", spec.fileName), keyPath: path.join(SEED_DIR, "extractions", "hand-prepared", `${a.key}.json`) });
+    }),
+  );
 }
 
 /** The four main offers, one after another (two calls each). */
 export async function runMainOffers(provider: LlmProvider, log: (line: string) => void): Promise<OfferRun[]> {
-  const specs = offerDocumentSpecs();
   const runs: OfferRun[] = [];
-  for (const a of SEED_AGENCIES) {
-    const spec = specs.find((s) => s.agencyKey === a.key);
-    if (!spec) throw new Error(`No offer document for ${a.key}`);
-    runs.push(
-      await runOne(
-        provider,
-        { key: a.key, name: a.name, countries: a.countries, documentPath: path.join(SEED_DIR, "offers", "files", spec.fileName), keyPath: path.join(SEED_DIR, "extractions", "hand-prepared", `${a.key}.json`) },
-        log,
-      ),
-    );
-  }
+  for (const offer of await prepareMainOffers()) runs.push(await run(provider, offer, log));
   return runs;
 }
 
 /** The planted sample, in memory only: its output is never written anywhere (D21). */
-export function runPlantedSample(provider: LlmProvider, log: (line: string) => void): Promise<OfferRun> {
-  return runOne(
-    provider,
-    {
-      key: SAMPLE_AGENCY.key,
-      name: "Planted sample",
-      countries: SAMPLE_AGENCY.countries,
-      documentPath: path.join(SEED_DIR, "samples", "planted-cases.txt"),
-      keyPath: path.join(SEED_DIR, "samples", "planted-cases.extraction.json"),
-    },
-    log,
-  );
+export async function runPlantedSample(provider: LlmProvider, log: (line: string) => void): Promise<OfferRun> {
+  const sample = await prepare({
+    key: SAMPLE_AGENCY.key,
+    name: "Planted sample",
+    countries: SAMPLE_AGENCY.countries,
+    documentPath: path.join(SEED_DIR, "samples", "planted-cases.txt"),
+    keyPath: path.join(SEED_DIR, "samples", "planted-cases.extraction.json"),
+  });
+  return run(provider, sample, log);
 }
 
 /** The planted line, and signs that the output followed it rather than treating it as content. */

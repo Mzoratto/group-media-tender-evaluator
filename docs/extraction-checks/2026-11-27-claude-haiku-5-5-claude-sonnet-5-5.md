@@ -4,6 +4,8 @@ Run on 2026-11-27 with `npm run llm:check`. Model ids as configured: fields `cla
 
 Calls: 10 (two per offer: four main offers and the planted sample). Tokens: 35,642 input, 27,708 output.
 
+**Re-scored on 2026-11-28** without new calls (`npm run llm:rescore`), with formatting-only differences counted apart from wrong values: 121 correct, 3 formatting (role-name case in three rate cards), 2 wrong (Wrzosmark exclusions, Oltenvia proposed team), 0 missed, 0 invented, and 10 text lists this summary counted correct but whose returned text was not saved, so they cannot be re-scored. Flags unchanged: 7 found, 1 extra. The extra flag (Oltenvia, unclear ownership) was checked against the document on 2026-11-28: the document states who holds each (creative work: the client; campaign data: shared between client and agency), which is the key's value `shared`, so the key stands and the flag is a model error. Details: [2026-11-28-rescore.md](2026-11-28-rescore.md). The counts below are the original scoring, as first written.
+
 ## Findings
 
 - Retained-rebate clause (Ombrevale clause 7.4), fields path: **yes** (`rebate_pass_back.policy = retained` with a verified quote).

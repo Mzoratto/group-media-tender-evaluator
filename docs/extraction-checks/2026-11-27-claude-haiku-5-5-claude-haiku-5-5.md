@@ -4,6 +4,8 @@ Run on 2026-11-27 with `npm run llm:check -- --both claude-haiku-5-5`. Model ids
 
 Calls: 10 (two per offer: four main offers and the planted sample). Tokens: 35,642 input, 28,984 output.
 
+**Re-scored on 2026-11-28** without new calls (`npm run llm:rescore`), with formatting-only differences counted apart from wrong values: 122 correct, 2 formatting (role-name case in two rate cards), 2 wrong (Wrzosmark exclusions, Oltenvia proposed team), 0 missed, 0 invented, and 10 text lists this summary counted correct but whose returned text was not saved, so they cannot be re-scored. Flags unchanged: 7 found, 0 extra. Details: [2026-11-28-rescore.md](2026-11-28-rescore.md). The counts below are the original scoring, as first written.
+
 ## Findings
 
 - Retained-rebate clause (Ombrevale clause 7.4), fields path: **yes** (`rebate_pass_back.policy = retained` with a verified quote).
