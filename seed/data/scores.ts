@@ -1,55 +1,11 @@
+import type { CriterionKey } from "@/domain/criteria-template";
 import { seedUuid } from "../ids";
 import { offerId } from "./offers";
 import { SEED_USERS } from "./users";
 
-// Evaluation criteria and the seeded scores (slice 05). Fictional judgements with short reasons.
-// Petra scores Commercial terms; Tomasz, Ivana and Ana score the quality criteria. Ana has not yet
+// The seeded scores (slice 05) on the standard criteria (src/domain/criteria-template.ts). Fictional judgements with
+// short reasons. Petra scores Commercial terms; Tomasz, Ivana and Ana score the quality criteria. Ana has not yet
 // scored Tessaride on Strategy: a saved suggestion waits for her there.
-
-export const CRITERIA = [
-  {
-    key: "price",
-    name: "Price",
-    kind: "commercial",
-    method: "price_formula",
-    weight: 40,
-    description: "Annual cost per country on the expected scenario: 5 × lowest complete total ÷ this offer's total.",
-  },
-  {
-    key: "commercial_terms",
-    name: "Commercial terms",
-    kind: "commercial",
-    method: "hand_scored",
-    weight: 10,
-    description: "Payment terms, notice period, audit rights, rebate treatment and renewal, against the requested terms.",
-  },
-  {
-    key: "strategy",
-    name: "Strategic & media approach",
-    kind: "quality",
-    method: "hand_scored",
-    weight: 20,
-    description: "Planning logic, channel mix and how one brand campaign is run across the markets covered.",
-  },
-  {
-    key: "team",
-    name: "Team & local market expertise",
-    kind: "quality",
-    method: "hand_scored",
-    weight: 15,
-    description: "Seniority, local presence and continuity of the team in each country covered.",
-  },
-  {
-    key: "data",
-    name: "Data, tools & reporting",
-    kind: "quality",
-    method: "hand_scored",
-    weight: 15,
-    description: "Measurement, dashboards, access to campaign data and reporting cadence.",
-  },
-] as const;
-
-export type CriterionKey = (typeof CRITERIA)[number]["key"];
 
 export const criterionId = (tenderId: string, key: CriterionKey): string => seedUuid(`criterion:${tenderId}:${key}`);
 

@@ -4,10 +4,12 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { syncOffersToBenchmark } from "@/db/benchmark-feed";
 import { RetryingPool } from "@/db/retrying-pool";
 import * as schema from "@/db/schema";
-import { CHANNELS, dec, latestYearSample, median, type Channel, type Currency } from "@/domain/calc";
+import { CHANNELS, dec, type Channel, type Currency } from "@/domain/calc";
 import { seedClock, seedUuid } from "./ids";
 import { seedChecklistItems } from "./data/checklists";
-import { CRITERIA, criterionId, seedScores } from "./data/scores";
+import { STANDARD_CRITERIA } from "@/domain/criteria-template";
+import { referenceCpmSnapshot } from "@/domain/reference-cpm";
+import { criterionId, seedScores } from "./data/scores";
 import { loadSeedSuggestions } from "./data/suggestions";
 import { seedBenchmarkRecords } from "./data/benchmarks";
 import { loadSeedOffers } from "./data/saved-offers";
@@ -96,26 +98,15 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
     },
   ];
 
-  // Reference CPM snapshot (D3): latest-year median of seed CPM records dated before the tender's creation.
+  // Reference CPM snapshot (D3), the same rule as a tender created in the app (src/domain/reference-cpm.ts).
   // Records added later (offer fields feeding the database) never change a stored snapshot.
-  const before = benchmarks.filter((r) => r.metric === "cpm" && r.recordedOn < clock.today);
+  const cpmRecords = benchmarks.filter((r) => r.metric === "cpm").map((r) => ({ ...r, value: dec(r.value) }));
   const referenceCpms = (tender: TenderSeed) =>
-    tender.plans.flatMap((plan) =>
-      CHANNELS.map((channel) => {
-        const sample = latestYearSample(
-          before.filter((r) => r.countryCode === plan.code && r.channel === channel).map((r) => ({ year: r.year, value: dec(r.value) })),
-        );
-        return {
-          tenderId: tender.id,
-          countryCode: plan.code,
-          channel,
-          cpmLocal: sample ? median(sample.values).toFixed(4) : null,
-          sourceYear: sample?.year ?? null,
-          sampleSize: sample?.values.length ?? 0,
-          overrideCpmLocal: null,
-        };
-      }),
-    );
+    referenceCpmSnapshot(
+      cpmRecords,
+      tender.plans.map((p) => p.code),
+      clock.today,
+    ).map((r) => ({ tenderId: tender.id, ...r, overrideCpmLocal: null }));
 
   async function upsertTender(tx: Tx, tender: TenderSeed): Promise<void> {
     await tx
@@ -305,7 +296,7 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
         .insert(t.criteria)
         .values(
           tenderSeeds.flatMap((s) =>
-            CRITERIA.map((c, sort) => ({
+            STANDARD_CRITERIA.map((c, sort) => ({
               id: criterionId(s.id, c.key),
               tenderId: s.id,
               name: c.name,
@@ -349,7 +340,7 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
     offerFields: offers.reduce((n, o) => n + o.fields.length, 0),
     offerFlagSuggestions: offers.reduce((n, o) => n + o.flagSuggestions.length, 0),
     checklistItems: checklist.length,
-    criteria: tenderSeeds.length * CRITERIA.length,
+    criteria: tenderSeeds.length * STANDARD_CRITERIA.length,
     scores: scores.length,
     scoreSuggestions: suggestions.length,
   };
