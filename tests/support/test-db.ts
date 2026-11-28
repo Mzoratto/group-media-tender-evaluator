@@ -1,8 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { RetryingPool } from "../../src/db/retrying-pool";
-import { resolveDatabaseUrls } from "../../src/db/target";
-import { resetDemo } from "../../seed/reset";
+import { loadEnvLocal, resolveDatabaseUrls } from "../../src/db/target";
 
 /**
  * Puts the Neon "test" branch back to the seeded state with the demo reset (D25): every demo table emptied and
@@ -11,6 +10,10 @@ import { resetDemo } from "../../seed/reset";
  * having run first. resolveDatabaseUrls refuses to run if the test URLs equal the dev/demo URLs.
  */
 export async function resetTestDatabase(): Promise<void> {
+  // The seed loads src/db/index.ts, which reads DATABASE_URL when it loads; global setup runs before any test
+  // environment is applied. As the scripts do: .env.local into process.env first (values already set win), then import.
+  loadEnvLocal();
+  const { resetDemo } = await import("../../seed/reset");
   await resetDemo(resolveDatabaseUrls("test").direct);
 }
 
