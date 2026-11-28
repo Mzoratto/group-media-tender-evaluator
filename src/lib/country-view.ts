@@ -32,3 +32,11 @@ export function withCountry(href: string, param: string | null): string {
   else params.append("country", param);
   return `${path}?${params.toString()}`;
 }
+
+/**
+ * An explicit country choice coming back from a form (a server action's bound argument, which the client could
+ * alter): "all" or one of `codes`, else null. Only these ever reach a redirect URL.
+ */
+export function explicitCountryParam(raw: unknown, codes: readonly string[]): string | null {
+  return raw === "all" || (typeof raw === "string" && codes.includes(raw)) ? raw : null;
+}

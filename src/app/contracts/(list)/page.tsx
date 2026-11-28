@@ -61,7 +61,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
             {formatCalendarDate(today)} (Prague).
           </p>
         </div>
-        <Link href="/contracts/new" className="btn btn-primary">
+        <Link href={withCountry("/contracts/new", view.param)} className="btn btn-primary">
           Add contract
         </Link>
       </div>
@@ -114,7 +114,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                 <h2 id={`bucket-${b}`} className="text-base font-extrabold">
                   {BUCKET_LABELS[b]} <span className="text-muted">· {list.length}</span>
                 </h2>
-                <ContractList items={list} label={BUCKET_LABELS[b]} highlightId={added} />
+                <ContractList items={list} label={BUCKET_LABELS[b]} highlightId={added} countryParam={view.param} />
               </section>
             );
           })
@@ -122,7 +122,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
       ) : inBucket(window).length === 0 ? (
         <p className="card border-dashed p-6 text-sm text-muted">No contracts with a notice deadline in this window.</p>
       ) : (
-        <ContractList items={inBucket(window)} label={tabLabel[window]} highlightId={added} />
+        <ContractList items={inBucket(window)} label={tabLabel[window]} highlightId={added} countryParam={view.param} />
       )}
 
       <section aria-labelledby="archived-contracts" className="space-y-3 border-t border-line pt-5">
@@ -138,7 +138,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
           (archived.length === 0 ? (
             <p className="text-sm text-muted">No archived contracts.</p>
           ) : (
-            <ContractList items={archived} label="Archived contracts" />
+            <ContractList items={archived} label="Archived contracts" countryParam={view.param} />
           ))}
       </section>
     </div>

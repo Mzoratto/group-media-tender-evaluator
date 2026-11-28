@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createContract, setContractArchived, updateContract } from "@/db/mutations/contracts";
 import { readContractForm, validateContractInput } from "@/domain/contracts";
+import { COUNTRY_CODES } from "@/domain/countries";
+import { explicitCountryParam, withCountry } from "@/lib/country-view";
 import { getCurrentUser } from "@/lib/current-user";
 import type { FormState } from "@/lib/form-state";
 import { todayInPrague } from "@/lib/today";
@@ -18,7 +20,8 @@ async function actor() {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : "Nothing was saved.");
 
-export async function createContractAction(_prev: FormState, formData: FormData): Promise<FormState> {
+/** `country`: the list's explicit country choice (bound by the page), so the redirect returns to the same view. */
+export async function createContractAction(country: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = validateContractInput(readContractForm(formData), todayInPrague());
   if (!parsed.ok) return { status: "error", errors: parsed.errors };
   let id: string;
@@ -29,7 +32,7 @@ export async function createContractAction(_prev: FormState, formData: FormData)
   }
   // The sidebar count changes too.
   revalidatePath("/", "layout");
-  redirect(`/contracts?added=${id}`);
+  redirect(withCountry(`/contracts?added=${id}`, explicitCountryParam(country, COUNTRY_CODES)));
 }
 
 export async function updateContractAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -46,8 +49,9 @@ export async function updateContractAction(id: string, _prev: FormState, formDat
   }
 }
 
-export async function setContractArchivedAction(id: string, archived: boolean): Promise<void> {
+export async function setContractArchivedAction(id: string, archived: boolean, country: string | null): Promise<void> {
   await setContractArchived(id, archived, await actor());
   revalidatePath("/", "layout");
-  redirect(archived ? `/contracts?archivedId=${id}` : `/contracts/${id}?restored=1`);
+  const param = explicitCountryParam(country, COUNTRY_CODES);
+  redirect(withCountry(archived ? `/contracts?archivedId=${id}` : `/contracts/${id}?restored=1`, param));
 }

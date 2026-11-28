@@ -127,3 +127,41 @@ test("contracts: the country filter narrows the list, the window counts and the 
   await expect(sidebarContracts).toContainText("2");
   await chooseUser(page, "Petra Valentová · Group Procurement Specialist");
 });
+
+test("contracts: adding and archiving return to the country view the user was in", async ({ page }) => {
+  await page.goto("/tenders");
+  await chooseUser(page, "Petra Valentová · Group Procurement Specialist");
+  await page.goto("/contracts?country=PL");
+  const poland = page.getByRole("navigation", { name: "Country view" }).getByRole("link", { name: "Poland" });
+
+  await page.getByRole("link", { name: "Add contract" }).click();
+  await expect(page).toHaveURL(/\/contracts\/new\?country=PL$/);
+  const form = page.getByRole("form", { name: "New contract" });
+  await form.getByLabel("Supplier").fill("E2E Polish Supplier");
+  await form.getByLabel("Country").selectOption({ label: "Poland (PLN)" });
+  await form.getByLabel("Category").selectOption({ label: "Production" });
+  await form.getByLabel("Annual value (PLN)").fill("120000");
+  await form.getByLabel("PLN per EUR").fill("4.3");
+  await form.getByLabel("Start date").fill("2026-01-01");
+  await form.getByLabel("End date").fill("2099-12-31");
+  await form.getByLabel("Notice period (days)").fill("30");
+  await form.getByRole("button", { name: "Add contract" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Added E2E Polish Supplier.");
+  await expect(page).toHaveURL(/[?&]added=[0-9a-f-]+/);
+  await expect(page).toHaveURL(/[?&]country=PL/);
+  await expect(poland).toHaveAttribute("aria-current", "true");
+
+  await page.getByRole("link", { name: "E2E Polish Supplier", exact: true }).first().click();
+  await expect(page).toHaveURL(/country=PL/);
+  await page.getByRole("button", { name: "Archive contract" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Archived E2E Polish Supplier.");
+  await expect(page).toHaveURL(/[?&]archivedId=[0-9a-f-]+/);
+  await expect(page).toHaveURL(/[?&]country=PL/);
+  await expect(poland).toHaveAttribute("aria-current", "true");
+
+  // Restoring from the notice keeps the view too.
+  await page.getByRole("main").getByRole("status").getByRole("link").click();
+  await page.getByRole("button", { name: "Restore contract" }).click();
+  await expect(page).toHaveURL(/[?&]restored=1/);
+  await expect(page).toHaveURL(/[?&]country=PL/);
+});
