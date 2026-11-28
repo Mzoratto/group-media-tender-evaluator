@@ -9,8 +9,10 @@ import { Matrix } from "@/components/workspace/matrix";
 import { sourceLinks, type Workspace, type WorkspaceOffer } from "@/components/workspace/model";
 import { OfferDrawers } from "@/components/workspace/offer-drawer";
 import { SummaryCard } from "@/components/workspace/summary-card";
+import { getClarificationCounts } from "@/db/queries/clarifications";
 import { getReviewItems, offerFlags } from "@/db/queries/compliance";
 import { getOfferComparison } from "@/db/queries/offers";
+import { getNegotiation } from "@/db/queries/negotiation";
 import { compareNetworkScores, getScoring } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
 import { awardScenarios, bestMixSaving, offerCosts } from "@/domain/calc";
@@ -30,17 +32,19 @@ export default async function WorkspacePage({ params, searchParams }: PageProps<
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const [inputs, scoring, view, summaries, reviews] = await Promise.all([
+  const [inputs, scoring, view, summaries, reviews, clarificationCounts] = await Promise.all([
     getCostInputs(id),
     getScoring(id),
     getCountryView(id, query.country),
     getOfferComparison(id),
     getReviewItems(id),
+    getClarificationCounts(id),
   ]);
   if (!inputs || !scoring) notFound();
   const { tender } = inputs;
   const scenario = resolveScenario(query.scenario, tender);
   const country = view.country;
+  const negotiation = (await getNegotiation(id, country)) ?? [];
   const results = awardScenarios(scenarioOffers(inputs, scenario.factor), inputs.countries, tender.coordinationCostEur);
 
   // Flags per offer (whole tender, for the counts' filter) and the offers shown in this view.
@@ -63,6 +67,7 @@ export default async function WorkspacePage({ params, searchParams }: PageProps<
           scoring: scoring.offers.find((s) => s.offerId === o.offerId),
           flags: (flagsByOffer.get(o.offerId) ?? []).filter((f) => here(f.countryCode)),
           fieldsToReview: summary.fields.filter((f) => f.reviewStatus === "pending" && here(f.countryCode)).length,
+          negotiation: negotiation.find((n) => n.offerId === o.offerId),
         },
       ];
     });
@@ -97,9 +102,9 @@ export default async function WorkspacePage({ params, searchParams }: PageProps<
     <div className="space-y-4">
       <CountryNote note={view.note} />
       <SummaryCard ws={ws} links={links} />
-      <ControlBar ws={ws} clarifications={0} />
+      <ControlBar ws={ws} clarifications={clarificationCounts.unanswered} />
       {ws.tab === "clarifications" ? (
-        <Clarifications reference={tender.reference} />
+        <Clarifications tenderId={id} reference={tender.reference} country={country} countryParam={view.param} ask={one(query.ask) || undefined} />
       ) : (
         <section aria-labelledby="offers-heading">
           {offers.length === 0 ? (

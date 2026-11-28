@@ -2,13 +2,60 @@ import Link from "next/link";
 import { SourceQuote } from "@/components/field-status";
 import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
 import { LocalAndEur } from "@/components/local-and-eur";
-import { formatDecimal, formatMoney, formatScore } from "@/domain/calc";
+import { plural, savingText } from "@/components/negotiation-figures";
+import { ScopeBlock } from "@/components/scope";
+import { formatCalendarDate, formatDecimal, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { describeFieldValue } from "@/domain/field-display";
 import { countryHeadline, offerHeadline } from "@/domain/offer-summary";
 import { costNote, bidderSub, Provenance, scoreNote } from "./matrix";
 import { fieldOf, priceFieldOf, weightedOf, type SourceLinks, type Workspace, type WorkspaceOffer } from "./model";
 import { DrawerClose } from "./offer-drawer";
+
+/** The latest round, the saving against the agency's own first offer and the revised figures waiting (slice 12). */
+function NegotiationSection({ ws, o, links }: { ws: Workspace; o: WorkspaceOffer; links: SourceLinks }) {
+  const n = o.negotiation;
+  if (!n) return null;
+  const latest = n.rounds.at(-1);
+  // In a country view: that country's pending figures and the whole offer's.
+  const pending = n.revisions.filter((r) => r.status === "pending" && (ws.country === null || r.countryCode === null || r.countryCode === ws.country)).length;
+  const saving = n.figures.saving;
+  const where = ws.country ? ` in ${countryName(ws.country)}` : "";
+  return (
+    <section className="space-y-2">
+      <Heading>Negotiation</Heading>
+      {/* A round is stated once per offer (D41): in a country view it is labelled "Whole offer". */}
+      <ScopeBlock scope="offer" active={ws.country !== null}>
+        {latest ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-bold">Round {latest.roundNo}</span>
+            <span className="text-muted">requested on {formatCalendarDate(latest.requestedOn)}</span>
+            {latest.replyReceivedOn ? (
+              <span className="pill pill-ok">Reply received {formatCalendarDate(latest.replyReceivedOn)}</span>
+            ) : (
+              <span className="pill pill-warn">Awaiting reply</span>
+            )}
+          </p>
+        ) : (
+          <p className="text-sm text-muted">No negotiation rounds yet.</p>
+        )}
+      </ScopeBlock>
+      <p className="text-sm">
+        {!n.figures.hasConfirmed
+          ? "No confirmed revisions yet."
+          : saving.comparable
+            ? `Saving against the first offer${where} · expected scenario: ${savingText(saving)}`
+            : `Saving against the first offer${where} · expected scenario: ${saving.reason}`}
+      </p>
+      {pending > 0 && <p className="pill pill-warn">{plural(pending, "revised figure")} pending confirmation</p>}
+      <p>
+        <Link href={links.negotiation(o.offerId)} className="text-sm underline">
+          Open Negotiation
+        </Link>
+      </p>
+    </section>
+  );
+}
 
 const TERMS: [string, string][] = [
   ["pricing_model", "Pricing model"],
@@ -89,6 +136,8 @@ export function DrawerContent({ ws, o, links }: { ws: Workspace; o: WorkspaceOff
             Open the passage in the offer review
           </Link>
         </section>
+
+        <NegotiationSection ws={ws} o={o} links={links} />
 
         <section className="space-y-3" data-scope={ws.country ? "offer" : undefined}>
           <Heading>Terms{ws.country ? " · whole offer" : ""}</Heading>
