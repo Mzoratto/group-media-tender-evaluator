@@ -1,7 +1,8 @@
 import type Decimal from "decimal.js";
 import { latestYearSample, median, quartiles } from "@/domain/calc";
 import { countryOrder } from "@/domain/countries";
-import { BENCHMARK_METRICS, type BenchmarkMetric, type StoredBenchmark } from "./benchmark";
+import { BENCHMARK_METRICS, roleKey, type BenchmarkMetric, type StoredBenchmark } from "./benchmark";
+import { statedRole } from "./benchmark-filters";
 
 // Rate benchmarks page (D52): one row per like-for-like group, with the same scopes as the median comparisons
 // (D37): CPM by country, channel and currency; fee shares by country (group level apart); day rates by role and
@@ -28,10 +29,8 @@ function keyOf(r: StoredBenchmark): { key: string; countryCode: string | null; c
       return { key: `cpm|${r.countryCode}|${r.channel}|${r.currency}`, countryCode: r.countryCode, channel: r.channel, role: null, currency: r.currency };
     case "fee_pct":
       return { key: `fee_pct|${r.countryCode ?? "group"}`, countryCode: r.countryCode, channel: null, role: null, currency: null };
-    case "day_rate": {
-      const role = (r.role ?? "").trim();
-      return { key: `day_rate|${role.toLowerCase()}|${r.currency}`, countryCode: null, channel: null, role, currency: r.currency };
-    }
+    case "day_rate":
+      return { key: `day_rate|${roleKey(r.role)}|${r.currency}`, countryCode: null, channel: null, role: (r.role ?? "").trim(), currency: r.currency };
     case "commission_pct":
       return { key: "commission_pct", countryCode: null, channel: null, role: null, currency: null };
   }
@@ -50,7 +49,9 @@ export function summariseBenchmarks(records: StoredBenchmark[]): BenchmarkGroup[
   for (const { meta, metric, records: rs } of groups.values()) {
     const sample = latestYearSample(rs);
     if (!sample) continue;
-    const head = { metric, countryCode: meta.countryCode, channel: meta.channel, role: meta.role, currency: meta.currency, year: sample.year, n: sample.values.length };
+    // A day-rate group shows the role as most of its records state it.
+    const role = metric === "day_rate" ? statedRole(rs.map((r) => r.role ?? "")) : meta.role;
+    const head = { metric, countryCode: meta.countryCode, channel: meta.channel, role, currency: meta.currency, year: sample.year, n: sample.values.length };
     if (sample.values.length >= 5) out.push({ ...head, status: "quartiles", ...quartiles(sample.values) });
     else if (sample.values.length >= 3) out.push({ ...head, status: "median", median: median(sample.values) });
     else out.push({ ...head, status: "insufficient" });

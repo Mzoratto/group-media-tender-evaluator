@@ -2,7 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import type Decimal from "decimal.js";
 import { getBenchmarkRecords, listBenchmarks, type BenchmarkRow } from "@/db/queries/benchmarks";
-import { BENCHMARK_METRICS, METRIC_LABELS, type BenchmarkMetric } from "@/domain/benchmark";
+import { BENCHMARK_METRICS, METRIC_LABELS, roleKey, type BenchmarkMetric } from "@/domain/benchmark";
+import { roleOptions } from "@/domain/benchmark-filters";
 import { summariseBenchmarks, type BenchmarkGroup } from "@/domain/benchmark-summary";
 import { CHANNEL_LABELS, CHANNELS, formatDecimal, type Channel } from "@/domain/calc";
 import { countryName, countryOrder } from "@/domain/countries";
@@ -78,7 +79,7 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
   };
   const [all, rows] = await Promise.all([getBenchmarkRecords(), listBenchmarks(filters)]);
   const countries = [...new Set(all.flatMap((r) => (r.countryCode ? [r.countryCode] : [])))].sort((a, b) => countryOrder(a) - countryOrder(b));
-  const roles = [...new Set(all.flatMap((r) => (r.role ? [r.role] : [])))].sort();
+  const roles = roleOptions(all);
   const years = [...new Set(all.map((r) => r.year))].sort((a, b) => b - a);
   const groups = summariseBenchmarks(rows);
   // The records sit behind a closed disclosure; a page link opens it on that page (owner, after PR #11).
@@ -119,8 +120,8 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
           id="bm-item"
           label="Channel or role"
           name="item"
-          value={filters.channelOrRole}
-          options={[...CHANNELS.map((c): [string, string] => [c, CHANNEL_LABELS[c]]), ...roles.map((r): [string, string] => [r, r])]}
+          value={filters.channelOrRole && !(CHANNELS as readonly string[]).includes(filters.channelOrRole) ? roleKey(filters.channelOrRole) : filters.channelOrRole}
+          options={[...CHANNELS.map((c): [string, string] => [c, CHANNEL_LABELS[c]]), ...roles]}
         />
         <Filter id="bm-year" label="Year" name="year" value={filters.year ? String(filters.year) : ""} options={years.map((y) => [String(y), String(y)])} />
         <Filter
