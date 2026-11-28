@@ -32,7 +32,7 @@ The seeded tender is DEMO-2027-01, "2027 group media buying for a multi-market b
    - a switch between low, expected and high volumes.
 4. **Award scenarios, `T/scenarios`**: each group-wide network alone versus the best mix. Differences under the tolerance read "effectively equal", never as a winner.
 5. **Scoring, `T/scoring`**: one model suggestion waits for a person to accept or change it, with a required comment.
-6. **Memo, `T/memo`**: the decision memo stays "Not approved" until a named approver approves it. The person who made the procurement proposal cannot approve it (four eyes). Switch the acting user at the bottom of the sidebar.
+6. **Memo, `T/memo`**: the decision memo stays "Not approved" until a named approver approves it. The procurement proposal can be saved only once procurement has locked the quality scores ("Lock scores" on the Scoring tab), and the person who made it cannot approve it (four eyes). Switch the acting user at the bottom of the sidebar.
 
 More to look at:
 - **`T/compliance`**: contract flags and Legal review.
@@ -42,6 +42,7 @@ More to look at:
 - **`/tenders/36f10b95-6164-552b-a745-6b10b85f307c/memo`**: a finished tender, DEMO-2027-03, Slovakia and Croatia, with two offers. Every field is confirmed and every score given. One negotiation round lowered Adrivale Media's Slovak fee, and that revised figure is confirmed. Petra Valentová proposed the award and Martin Krejčí approved it.
 - **`/`**: the dashboard. The finished tender's saving against its baseline and its negotiation saving appear as two separate figures.
 - **`/benchmarks`**: rate benchmarks.
+- **`/agencies`**: every agency that sent an offer, with its quoted pricing, annual cost and weighted score.
 - **`/contracts`**: signed contracts by notice deadline, including one whose deadline passed and which now renews automatically.
 - **`/audit`**: every change, with who made it and when.
 - **`/tenders/new`**: tender setup and the draft brief.
@@ -59,6 +60,7 @@ More to look at:
 | Scoring | Scoring | Structured evaluation with stakeholders: weighted criteria, required comments, spread between scorers |
 | Contract flags and checklists | Compliance, Checklists | Negotiation and contract support with Legal: terms to negotiate, items sent to Legal review |
 | Rate benchmarks | Rate benchmarks | A group price-benchmarking database fed by confirmed offer prices |
+| Agency overview | Agencies | Supplier overview: every agency that sent an offer, with its quoted pricing, annual cost and weighted score, each linked to its source page |
 | Decision memo | Memo | Decision support: computed evidence kept apart from the person's proposal, then named approval |
 | Audit log | Audit log | Traceability: every change, by whom and when |
 | Contract tracker | Contracts | Renewal management: notice deadlines (end date minus notice period) in windows of 90 and 180 days, automatic renewals stated in words |
@@ -68,7 +70,7 @@ More to look at:
 | Dashboard and reports | Dashboard (start page), Reports | Spend reporting from signed contracts by country and category, savings against each tender's baseline once an award is approved, negotiation savings per offer, tenders in progress and notice windows; the same for a chosen period as a printable report and an XLSX export |
 | Blind scoring and score locking | Scoring tab | Fair evaluation: in blind mode, marketing, media and brand/CRM scorers see "Bidder A", "Bidder B"… on every page and in every export, with no offer documents, until procurement locks the quality scores. A locked tender takes no score changes; unlocking needs a reason. The procurement proposal waits for the lock. Every change is audited |
 
-Every slice of [the plan](docs/plans/tender-evaluator/README.md#progress) is built.
+The plan's slices are all built; what was planned and dropped is listed under [Planned and not built](#planned-and-not-built).
 
 ## How the numbers are made
 
@@ -126,25 +128,37 @@ There is no login. The acting user is picked from eight fictional people at the 
 ## Run it locally
 
 You need:
-- Node 24 and npm;
-- a [Neon](https://neon.tech) project with three branches: `production` (the deployed demo), `dev` (local development) and `test` (automated tests only).
+- git, Node 24 (`.nvmrc`) and npm;
+- a [Neon](https://neon.tech) project with three branches: `production` (the deployed demo, the default branch), `dev` (local development) and `test` (automated tests only). Create the project in the Neon console, then the two extra branches there (Branches → New branch, from the default branch) or with `npx neonctl branches create --name dev` and `--name test`;
+- **your branch ids in `src/db/branches.ts`.** The seed, the demo reset and the production commands ask the database which branch a connection is on and refuse to write unless it is the expected one. The ids in that file are the author's branches, so on your own project replace all three with yours (`npx neonctl branches list`, or each branch's page in the console). Otherwise `npm run db:seed` stops with "Refusing to write: the connection is on an unknown branch".
 
 ```sh
+git clone https://github.com/Mzoratto/group-media-tender-evaluator.git
+cd group-media-tender-evaluator
 npm ci
-cp .env.example .env.local     # then fill in the dev and test branch URLs; each variable is explained there
-npm run db:migrate              # dev branch
+cp .env.example .env.local     # then fill in the dev and test branch URLs; the file says where to find each one
+npm run db:migrate              # dev branch: creates the tables
 npm run db:seed                 # dev branch: the fictional tenders, offers and users
 npm run dev                     # http://localhost:3000
 ```
 
-Tests (they migrate the `test` branch and reset it to the seed before they run):
+A production build, served the way the end-to-end tests serve it:
+
+```sh
+npm run build
+npm start                       # http://localhost:3000
+```
+
+`npm start` prints a warning that `next start` does not work with the standalone output. It serves the app all the same; the standalone server is what the `Dockerfile` runs (see "Running the container yourself" below).
+
+Tests (they migrate the `test` branch and reset it to the seed before they run; they need `TEST_DATABASE_URL` and `TEST_DATABASE_URL_UNPOOLED`):
 
 ```sh
 PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium   # once; the browser goes into node_modules
 npm run typecheck
 npm run lint
 npm test              # unit and integration
-npm run test:e2e      # the demo path in a browser, against a production build
+npm run test:e2e      # the demo path in a browser, against a production build it makes itself (stop `npm run dev` first)
 ```
 
 `npm run demo:reset` puts the dev branch back to the seeded state.
@@ -229,6 +243,16 @@ docker run --rm -p 3000:3000 -e DATABASE_URL -e DATABASE_URL_UNPOOLED -e CRON_SE
 
 `-e NAME` passes the variable from your shell. If you use `--env-file` instead, write the values without quotes: Docker does not strip them.
 
+## Planned and not built
+
+From [the plan](docs/plans/tender-evaluator/README.md#progress) and its slice files:
+- **A per-tender XLSX export** (`/api/export/tender/[id]`, slice 11): dropped, not requested. The period report's XLSX export is built.
+- **A "next step" column for tenders in progress** on the dashboard (slice 11): dropped. The stage label already names what is pending.
+- **A screen recording of a live upload** (above): a placeholder, for the author to record.
+- **The author's contact** (below): to be added.
+
+The [plan's non-goals](docs/plans/tender-evaluator/README.md#non-goals) were never planned: authentication, legal judgement, VAT and live exchange rates, a bidding engine, storing uploaded files, and CI.
+
 ## Known limitations
 
 - **No authentication** (see the role switcher above).
@@ -236,6 +260,7 @@ docker run --rm -p 3000:3000 -e DATABASE_URL -e DATABASE_URL_UNPOOLED -e CRON_SE
 - **Text extraction only:** no OCR, so scanned PDFs are not read.
 - **The model-call limit is per server process and in memory**, so it resets when the process restarts.
 - **Rate benchmarks compare medians per year,** and only for like-for-like records.
+- **Rate benchmarks rest on a handful of records,** often three to six per rate, so a comparison moves as records are added. When the finished tender DEMO-2027-03 joined the seed, Ombrevale's account-director day rate went from 4.8% above the median (n = 3) to 7.4% above (n = 4) with no change to the offer itself. That is why every comparison shows its sample size.
 - **The memo's PDF is the browser's print-to-PDF,** so its layout depends on the browser.
 - **The extraction checks used synthetic documents** (see above).
 - **The e-auction is a log** of an auction run in an external tool: there is no bidding engine.
