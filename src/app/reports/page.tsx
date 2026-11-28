@@ -35,7 +35,7 @@ function PeriodPicker({ today, period, from, to, countryParam }: { today: string
       <h2 id="period-picker" className="text-sm font-extrabold">
         Choose a period
       </h2>
-      <div className="grid items-start gap-5 md:grid-cols-3">
+      <div className="grid items-start gap-5 lg:grid-cols-3">
         <form method="get" action="/reports" aria-label="Month" className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <label htmlFor="period-month" className="label-caps block text-muted">
