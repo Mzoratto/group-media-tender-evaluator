@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { LogRevisionForm, OpenRoundForm, ReplyForm, RevisionDecision, type FieldChoice, type OriginChoice } from "@/components/negotiation-forms";
 import { plural, SavingBlock } from "@/components/negotiation-figures";
 import { CountryNote, ScopeBlock, scopeLabel } from "@/components/scope";
+import { getBlinding } from "@/db/queries/blinding";
 import { getClarificationPrefill, getNegotiation, type OfferNegotiation, type RevisionView, type RoundView } from "@/db/queries/negotiation";
 import { formatCalendarDate } from "@/domain/calc";
 import { countryCurrency, countryName } from "@/domain/countries";
@@ -55,13 +56,16 @@ export default async function NegotiationPage({ params, searchParams }: PageProp
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const [view, user] = await Promise.all([getCountryView(id, query.country), getCurrentUser()]);
+  const [view, user, { blinder }] = await Promise.all([getCountryView(id, query.country), getCurrentUser(), getBlinding(id)]);
   const country = view.country;
-  const [all, prefill] = await Promise.all([
+  const [rawAll, rawPrefill] = await Promise.all([
     getNegotiation(id, country),
     one(query.clarification) ? getClarificationPrefill(id, one(query.clarification)) : Promise.resolve(null),
   ]);
-  if (!all) notFound();
+  if (!rawAll) notFound();
+  // Blind scoring (D53): rounds, request texts, revisions and the prefill are blinded once here.
+  const all = blinder.deep(rawAll);
+  const prefill = blinder.deep(rawPrefill);
   const offers = all.filter((o) => country === null || o.countries.includes(country));
   const today = todayInPrague();
   const page = { tenderId: id, countryParam: view.param };

@@ -237,6 +237,11 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   // Petra (procurement) proposes an option with reasons; it sits apart from the computed evidence.
   await chooseUser(page, "Petra Valentová · Group Procurement Specialist");
   await page.reload();
+  // DS3 (D54): a proposal needs locked quality scores; the memo says so and links to the Scoring tab.
+  await memo.getByRole("region", { name: "Procurement proposal" }).getByRole("link", { name: "Lock them on the Scoring tab" }).click();
+  await page.getByRole("button", { name: "Lock scores" }).click();
+  await expect(page.getByRole("main")).toContainText("Locked by Petra Valentová on");
+  await page.getByRole("link", { name: "Memo", exact: true }).click();
   const proposal = memo.getByRole("region", { name: "Procurement proposal" });
   await proposal.getByLabel("Proposed option").selectOption({ label: "Tessaride Collective alone" });
   await proposal.getByLabel("Reasons (required)").fill("One agency to manage with buyers in every market; 0.52% above the cheapest single network.");

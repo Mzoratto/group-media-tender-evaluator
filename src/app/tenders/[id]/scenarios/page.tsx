@@ -5,6 +5,7 @@ import { CountryNote, ScopeBlock } from "@/components/scope";
 import { LocalAndEur } from "@/components/local-and-eur";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CoordinationCostForm, NearTieToleranceForm, ScenarioPctForm } from "@/components/settings-forms";
+import { getBlinding } from "@/db/queries/blinding";
 import { compareAwardOptions, getScoring, optionIdOf, scoreOfScenario } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
 import { awardScenarios, bestMixSaving, formatMoney, formatScore } from "@/domain/calc";
@@ -17,8 +18,11 @@ export default async function ScenariosPage({ params, searchParams }: PageProps<
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const [inputs, scoring, view] = await Promise.all([getCostInputs(id), getScoring(id), getCountryView(id, query.country)]);
-  if (!inputs) notFound();
+  const [rawInputs, rawScoring, view, { blinder }] = await Promise.all([getCostInputs(id), getScoring(id), getCountryView(id, query.country), getBlinding(id)]);
+  if (!rawInputs) notFound();
+  // Blind scoring (D53): option labels are built from blinded agency names, so nothing below needs blinding again.
+  const inputs = blinder.deep(rawInputs);
+  const scoring = blinder.deep(rawScoring);
   const { tender } = inputs;
   const resolved = resolveScenario(query.scenario, tender);
   const inView = view.country;

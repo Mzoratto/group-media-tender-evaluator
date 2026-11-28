@@ -1,3 +1,4 @@
+import { getBlinding } from "@/db/queries/blinding";
 import { checkOfferTarget, createOfferFromExtraction, type CreateOfferInput, type OfferTarget } from "@/db/mutations/create-offer";
 import { recordLlmCalls } from "@/db/mutations/llm-calls";
 import { getOfferReview } from "@/db/queries/offers";
@@ -15,7 +16,7 @@ import type { LlmProvider } from "@/llm/provider";
 import { getCurrentUser } from "@/lib/current-user";
 import { getLlmMode } from "@/lib/mode";
 import { todayInPrague } from "@/lib/today";
-import type { StepId, UploadEvent } from "../events";
+import { BLIND_ADD_REFUSAL, type StepId, type UploadEvent } from "../events";
 
 // Live upload (slice 09): validate, read the text locally, two LLM calls, quote checks, save as pending. Progress is
 // streamed as newline-delimited JSON so the form can mark each step done as it finishes. A route handler reads the
@@ -71,6 +72,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   if (mode !== "live") return refuse(`Live mode is off. It needs: ${missing.join(", ")}`);
   const tender = await getTenderHeader(id);
   if (!tender) return refuse("This tender does not exist.");
+  if ((await getBlinding(id)).viewerBlinded) return refuse(BLIND_ADD_REFUSAL);
 
   // The body is read in full by formData(); refuse an oversized upload before reading it (form overhead allowed).
   if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES + 1024 * 1024) return refuse("The file is too large. The limit is 10 MB.", "file");

@@ -6,6 +6,7 @@ import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
 import { FlagSuggestionList } from "@/components/flag-suggestions";
 import { CountryNote } from "@/components/scope";
 import { LegalReviewForm } from "@/components/legal-review-form";
+import { getBlinding } from "@/db/queries/blinding";
 import { getTenderCompliance, waitsForLegal, type ReviewView } from "@/db/queries/compliance";
 import { getFlagSuggestions } from "@/db/queries/flag-suggestions";
 import { COMPLIANCE_COPY, FLAG_KIND_LABELS, TOPIC_LABELS } from "@/domain/compliance-copy";
@@ -23,13 +24,17 @@ function ReviewNote({ review }: { review: ReviewView | null }) {
 export default async function CompliancePage({ params, searchParams }: PageProps<"/tenders/[id]/compliance">) {
   await connection();
   const { id } = await params;
-  const [compliance, user, view, suggestions] = await Promise.all([
+  const [rawCompliance, user, view, rawSuggestions, { blinder }] = await Promise.all([
     getTenderCompliance(id),
     getCurrentUser(),
     getCountryView(id, (await searchParams).country),
     getFlagSuggestions(id),
+    getBlinding(id),
   ]);
-  if (!compliance) notFound();
+  if (!rawCompliance) notFound();
+  // Blind scoring (D53): flags, quotes, notes and suggestion reasoning are blinded once here.
+  const compliance = blinder.deep(rawCompliance);
+  const suggestions = blinder.deep(rawSuggestions);
   const isLegal = user.role === "legal";
   const inView = view.country;
   // Country view (D41, D45): that country's flags and checklist items; flags without a country are the offer's own ("Whole offer").

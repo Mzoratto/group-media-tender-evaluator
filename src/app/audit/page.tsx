@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { listAudit, listAuditTenders, type AuditRow } from "@/db/queries/audit";
+import { getBlindersByTender } from "@/db/queries/blinding";
 import { CHANNEL_LABELS, type Channel } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { AUDIT_ENTITY_LABELS, AUDIT_FIELD_LABELS } from "@/domain/labels";
@@ -63,10 +64,14 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
   const query = await searchParams;
   const tenderId = one(query.tender) || undefined;
   const entity = one(query.entity) || undefined;
-  const [tenders, result] = await Promise.all([
+  const [tenders, listed, blinders] = await Promise.all([
     listAuditTenders(),
     listAudit({ tenderId, entity, page: Number(one(query.page) ?? "1") || 1 }),
+    getBlindersByTender(),
   ]);
+  // Blind scoring (DS3): each entry of a tender the viewer sees blind is rewritten with that tender's blinder, so the
+  // subject label, note and old/new values carry no agency name. Entries without a tender stay as they are.
+  const result = { ...listed, rows: listed.rows.map((r) => (r.tenderId ? (blinders.get(r.tenderId)?.deep(r) ?? r) : r)) };
   const pageHref = (page: number): string => {
     const params = new URLSearchParams();
     if (tenderId) params.set("tender", tenderId);

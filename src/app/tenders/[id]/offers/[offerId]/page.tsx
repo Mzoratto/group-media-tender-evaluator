@@ -1,3 +1,4 @@
+import { getBlinding } from "@/db/queries/blinding";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -87,7 +88,7 @@ function DocumentPanel({ fileName, blocks, field }: { fileName: string; blocks: 
 export default async function OfferReviewPage({ params, searchParams }: PageProps<"/tenders/[id]/offers/[offerId]">) {
   await connection();
   const { id, offerId } = await params;
-  const [review, tender, reviews, user, , suggestions, llmUsage] = await Promise.all([
+  const [rawReview, rawTender, rawReviews, user, , rawSuggestions, llmUsage, { blinder, viewerBlinded }] = await Promise.all([
     getOfferReview(id, offerId),
     getTenderHeader(id),
     getReviewItems(id),
@@ -95,8 +96,14 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
     getBenchmarkRecords(),
     getFlagSuggestions(id),
     getOfferLlmUsage(offerId),
+    getBlinding(id),
   ]);
-  if (!review || !tender) notFound();
+  if (!rawReview || !rawTender) notFound();
+  // Blind scoring (D53): the document (its file name and text) never reaches a blinded viewer; the rest is blinded once.
+  const review = blinder.deep(viewerBlinded ? { ...rawReview, document: null } : rawReview);
+  const tender = blinder.deep(rawTender);
+  const reviews = blinder.deep(rawReviews);
+  const suggestions = blinder.deep(rawSuggestions);
   const query = await searchParams;
   const str = (k: string): string => (typeof query[k] === "string" ? (query[k] as string) : "");
   const view = await getCountryView(id, query.country);
@@ -113,7 +120,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
   );
 
   const flags = offerFlags(review, tender, reviews);
-  const benchmarks = await getBenchmarkBadges(id, [review]);
+  const benchmarks = blinder.deep(await getBenchmarkBadges(id, [rawReview]));
   const flagsOf = (f: ReviewField) => flags.filter((x) => x.sourceFieldId === f.id);
   const forLegal = fields.filter((f) => flagsOf(f).some((x) => waitsForLegal(x.review)));
   const isLegal = user.role === "legal";
@@ -135,7 +142,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
   const link = (href: string) => withCountry(href, view.param);
   // After PR #20: figures that feed the cost model are confirmed or corrected by procurement only; others comment.
   const costLocked = selected ? feedsCostModel(selected.fieldKey) && user.role !== "procurement" : false;
-  const comments = selected ? await getFieldComments(selected.id) : [];
+  const comments = selected ? blinder.deep(await getFieldComments(selected.id)) : [];
   const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Prague" });
   const target = { tenderId: id, offerId, fieldId: selected?.id ?? "", show, country: inView, countryParam: view.param } as const;
   // In a country view, fields without a country are the offer's own terms ("Whole offer"), except fees quoted once for the whole group.
@@ -280,7 +287,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
               </div>
             ))}
             <SourceQuote quote={selected.sourceQuote} location={selected.sourceLocation} />
-            {selected.sourceLocation && (
+            {selected.sourceLocation && !viewerBlinded && (
               <a href={`#${anchor(selected.sourceLocation)}`} className="text-xs font-medium underline">
                 Show the passage in the document
               </a>
@@ -352,7 +359,9 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
 
         <div className="lg:col-span-2 xl:col-span-1">
           <ScopeBlock scope="offer" active={inView !== null}>
-            {review.document ? (
+            {viewerBlinded ? (
+              <p className="text-sm text-muted">The offer document is hidden during blind scoring.</p>
+            ) : review.document ? (
               <DocumentPanel fileName={review.document.fileName} blocks={review.document.blocks} field={selected} />
             ) : (
               <p className="text-sm text-muted">No document text stored for this offer.</p>

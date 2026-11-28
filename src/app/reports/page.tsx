@@ -4,7 +4,9 @@ import { CountrySwitch } from "@/components/country-switch";
 import { PrintButton } from "@/components/memo-approval";
 import { ReportSections } from "@/components/report-sections";
 import { CountryNote } from "@/components/scope";
+import { getBlindersByTender } from "@/db/queries/blinding";
 import { getReport } from "@/db/queries/report";
+import { blindReport } from "@/db/queries/report-blinding";
 import { COUNTRY_CODES } from "@/domain/countries";
 import { quarterOf } from "@/domain/report";
 import { DEMO_LABEL, reportMeta, reportPeriod } from "@/domain/report-sheets";
@@ -98,7 +100,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const input = { period: first(query.period), from: first(query.from), to: first(query.to) };
   const parsed = reportPeriod(input, today);
   const period = parsed.ok ? parsed.value : null;
-  const report = period ? await getReport({ period, country: view.country, today }) : null;
+  const report = period ? blindReport(await getReport({ period, country: view.country, today }), await getBlindersByTender()) : null;
   const meta = period ? reportMeta({ period, now: new Date(), user, country: view.country }) : null;
 
   // The export gets the same period and the same countries, stated explicitly.

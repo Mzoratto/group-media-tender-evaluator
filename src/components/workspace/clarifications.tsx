@@ -2,6 +2,7 @@ import Link from "next/link";
 import { answerClarificationAction, addClarificationAction } from "@/app/tenders/[id]/actions";
 import { ClarificationAnswerForm, ClarificationQuestionForm } from "@/components/clarification-forms";
 import { scopeLabel } from "@/components/scope";
+import { getBlinding } from "@/db/queries/blinding";
 import { getAskPrefill, getClarificationLog, getClarificationOffers, type ClarificationEntry } from "@/db/queries/clarifications";
 import { formatCalendarDate } from "@/domain/calc";
 import {
@@ -120,7 +121,17 @@ function Entry({ c, tenderId, country, countryParam, role, bidders, today }: Ent
 }
 
 export async function Clarifications({ tenderId, reference, country, countryParam, ask }: Props) {
-  const [log, offers, user, prefill] = await Promise.all([getClarificationLog(tenderId), getClarificationOffers(tenderId), getCurrentUser(), getAskPrefill(tenderId, ask)]);
+  const [rawLog, rawOffers, user, rawPrefill, { blinder }] = await Promise.all([
+    getClarificationLog(tenderId),
+    getClarificationOffers(tenderId),
+    getCurrentUser(),
+    getAskPrefill(tenderId, ask),
+    getBlinding(tenderId),
+  ]);
+  // Blind scoring (D53): the log, the bidders and the prefill reach the page and the client forms blinded.
+  const log = blinder.deep(rawLog);
+  const offers = blinder.deep(rawOffers);
+  const prefill = blinder.deep(rawPrefill);
   const today = todayInPrague();
   const shown = log.filter((c) => inCountryView(c, country));
   const unanswered = log.filter((c) => c.answer === null).length;

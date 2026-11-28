@@ -1,5 +1,8 @@
 // The newline-delimited JSON events the upload route streams to the form (one JSON object per line).
 
+/** Blind scoring (D53): a blinded scorer adding an offer would learn who already bid, so the page and the route refuse. */
+export const BLIND_ADD_REFUSAL = "Offers are added by procurement while blind scoring is on.";
+
 export type StepId = "text" | "fields" | "flags" | "quotes" | "save";
 
 export type UploadSummary = {

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { AddParticipantForm, CloseAuctionForm, CreateAuctionForm, RecordRoundForm } from "@/components/auction-forms";
 import { CountryNote, ScopeBlock } from "@/components/scope";
+import { getBlinding } from "@/db/queries/blinding";
 import { getAuction, getAuctionCurrencies, getAdmittedAgencies, type AuctionView } from "@/db/queries/auction";
 import { getTenderHeader } from "@/db/queries/tenders";
 import { formatCalendarDate, formatDecimal, formatMoney, formatPct } from "@/domain/calc";
@@ -162,15 +163,20 @@ function BidMatrix({ auction }: { auction: AuctionView }) {
 export default async function AuctionPage({ params, searchParams }: PageProps<"/tenders/[id]/auction">) {
   await connection();
   const { id } = await params;
-  const [tender, auction, user, view, currencies, admitted] = await Promise.all([
+  const [rawTender, rawAuction, user, view, currencies, rawAdmitted, { blinder }] = await Promise.all([
     getTenderHeader(id),
     getAuction(id),
     getCurrentUser(),
     getCountryView(id, (await searchParams).country),
     getAuctionCurrencies(id),
     getAdmittedAgencies(id),
+    getBlinding(id),
   ]);
-  if (!tender) notFound();
+  if (!rawTender) notFound();
+  // Blind scoring (D53): participants, bids and the agencies offered to the participant form are blinded once here.
+  const tender = blinder.deep(rawTender);
+  const auction = blinder.deep(rawAuction);
+  const admitted = blinder.deep(rawAdmitted);
   const canEdit = user.role === "procurement";
   const target = auction ? { tenderId: id, auctionId: auction.id } : null;
   const latestRound = auction?.rounds.at(-1) ?? 0;

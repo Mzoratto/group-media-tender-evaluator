@@ -36,6 +36,11 @@ test("the proposer cannot approve; another approver can, and the memo names both
   await expect(memo).toBeVisible();
 
   await actAs(page, "Martin Krejčí · Group Procurement Lead");
+  // DS3 (D54): a proposal needs locked quality scores; the memo links to the Scoring tab to lock them.
+  await memo.getByRole("region", { name: "Procurement proposal" }).getByRole("link", { name: "Lock them on the Scoring tab" }).click();
+  await page.getByRole("button", { name: "Lock scores" }).click();
+  await expect(page.getByRole("main")).toContainText("Locked by Martin Krejčí on");
+  await page.getByRole("link", { name: "Memo", exact: true }).click();
   const proposal = memo.getByRole("region", { name: "Procurement proposal" });
   await expect(proposal).toContainText("No procurement proposal yet.");
   // With no proposal yet, the form is open.

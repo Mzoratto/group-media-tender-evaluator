@@ -11,6 +11,7 @@ import { OfferDrawers } from "@/components/workspace/offer-drawer";
 import { SummaryCard } from "@/components/workspace/summary-card";
 import { getClarificationCounts } from "@/db/queries/clarifications";
 import { getReviewItems, offerFlags } from "@/db/queries/compliance";
+import { getBlinding } from "@/db/queries/blinding";
 import { getOfferComparison } from "@/db/queries/offers";
 import { getNegotiation } from "@/db/queries/negotiation";
 import { compareNetworkScores, getScoring } from "@/db/queries/scoring";
@@ -32,19 +33,25 @@ export default async function WorkspacePage({ params, searchParams }: PageProps<
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const [inputs, scoring, view, summaries, reviews, clarificationCounts] = await Promise.all([
+  const [rawInputs, rawScoring, view, rawSummaries, rawReviews, clarificationCounts, { blinder }] = await Promise.all([
     getCostInputs(id),
     getScoring(id),
     getCountryView(id, query.country),
     getOfferComparison(id),
     getReviewItems(id),
     getClarificationCounts(id),
+    getBlinding(id),
   ]);
-  if (!inputs || !scoring) notFound();
+  if (!rawInputs || !rawScoring) notFound();
+  // Blind scoring (D53): every value read is blinded once here, before anything is derived or rendered.
+  const inputs = blinder.deep(rawInputs);
+  const scoring = blinder.deep(rawScoring);
+  const summaries = blinder.deep(rawSummaries);
+  const reviews = blinder.deep(rawReviews);
   const { tender } = inputs;
   const scenario = resolveScenario(query.scenario, tender);
   const country = view.country;
-  const negotiation = (await getNegotiation(id, country)) ?? [];
+  const negotiation = blinder.deep((await getNegotiation(id, country)) ?? []);
   const results = awardScenarios(scenarioOffers(inputs, scenario.factor), inputs.countries, tender.coordinationCostEur);
 
   // Flags per offer (whole tender, for the counts' filter) and the offers shown in this view.
