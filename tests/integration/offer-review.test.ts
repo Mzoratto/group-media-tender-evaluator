@@ -15,6 +15,7 @@ import { SAMPLE_TENDER_ID } from "../../seed/data/sample-tender";
 import { MAIN_TENDER_ID } from "../../seed/data/tender";
 import { SEED_USERS } from "../../seed/data/users";
 import { seedUuid } from "../../seed/ids";
+import { dbNow } from "../support/db-clock";
 
 const urls = resolveDatabaseUrls("test", { ...process.env, DATABASE_URL: "dev-not-used", DATABASE_URL_UNPOOLED: "dev-not-used" });
 
@@ -85,7 +86,7 @@ describe("getOfferReview", () => {
 describe("confirmOfferField", () => {
   it("confirms a pending field and writes one audit row", async () => {
     const id = offerFieldId(ombrevale, null, "proposed_team");
-    const since = new Date();
+    const since = await dbNow();
     expect(await confirmOfferField(id, actor)).toEqual({ changed: true });
     expect(await field(id)).toMatchObject({ reviewStatus: "confirmed", reviewedBy: actor.id });
     const rows = await auditFor(id, since);
@@ -104,7 +105,7 @@ describe("confirmOfferField", () => {
 describe("correctOfferField", () => {
   it("stores the corrected value with its reason, keeps what was extracted, and audits both", async () => {
     const id = offerFieldId(tessaride, null, "payment_days");
-    const since = new Date();
+    const since = await dbNow();
     expect(await correctOfferField(id, { value: 45, reason: "Confirmed by e-mail from the agency" }, actor)).toEqual({ changed: true });
     expect(await field(id)).toMatchObject({ value: 45, extractedValue: null, reviewStatus: "corrected", correctionReason: "Confirmed by e-mail from the agency" });
     const rows = await auditFor(id, since);
@@ -131,7 +132,7 @@ describe("correctOfferField", () => {
   it("notes when the buyer chooses a commission tier mode the offer did not state", async () => {
     const id = offerFieldId(ombrevale, "SK", "commission");
     await db.update(offerFields).set({ value: { mode: "not_stated", tiers: [{ upTo: "1000000", ratePct: "4.5" }, { upTo: null, ratePct: "3.0" }] } }).where(eq(offerFields.id, id));
-    const since = new Date();
+    const since = await dbNow();
     await correctOfferField(
       id,
       { value: { mode: "whole_volume", tiers: [{ upTo: "1000000", ratePct: "4.5" }, { upTo: null, ratePct: "3.0" }] }, reason: "Agency confirmed in the clarification round" },

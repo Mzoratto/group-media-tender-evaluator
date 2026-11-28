@@ -10,6 +10,7 @@ import { seedDatabase } from "../../seed/seed";
 import { offerFieldId, offerId } from "../../seed/data/offers";
 import { MAIN_TENDER_ID } from "../../seed/data/tender";
 import { SEED_USERS } from "../../seed/data/users";
+import { dbNow } from "../support/db-clock";
 
 // Runs on the Neon "test" branch; re-seeds afterwards to restore what it changes.
 const urls = resolveDatabaseUrls("test", { ...process.env, DATABASE_URL: "dev-not-used", DATABASE_URL_UNPOOLED: "dev-not-used" });
@@ -62,7 +63,7 @@ describe("seeded flags", () => {
 
   it("disappear when the field is corrected: Tessaride notice to 90 days", async () => {
     const id = offerFieldId(offerId("tessaride"), null, "termination");
-    const since = new Date();
+    const since = await dbNow();
     await correctOfferField(id, { value: { noticeDays: 90, autoRenewal: false, autoRenewalTermMonths: null }, reason: "Agency accepted 90 days" }, petra);
     expect((await flagTypes())["Tessaride Collective"]).toEqual(["payment_terms_not_stated"]);
     const rows = await db.select().from(auditLog).where(and(eq(auditLog.entityId, id), gte(auditLog.at, since)));
@@ -74,7 +75,7 @@ describe("setReviewStatus", () => {
   const subject = { tenderId: MAIN_TENDER_ID, offerId: offerId("ombrevale"), subjectType: "flag" as const, subjectKey: "retained_rebate:group" };
 
   it("lets anyone send a flag to Legal, and audits it", async () => {
-    const since = new Date();
+    const since = await dbNow();
     await setReviewStatus({ ...subject, status: "needs_legal_review", note: "Clause 7.4 keeps all rebates" }, petra);
     const compliance = await getTenderCompliance(MAIN_TENDER_ID);
     const flag = compliance?.offers.find((o) => o.offerId === subject.offerId)?.flags.find((f) => f.key === subject.subjectKey);
@@ -110,7 +111,7 @@ describe("checklists", () => {
 
   it("can be added, edited and archived by Legal only, each change audited", async () => {
     await expect(addChecklistItem({ countryCode: "CZ", topic: "sponsorship", text: "Check shirt sponsorship approvals" }, petra)).rejects.toThrow(/Legal role/);
-    const since = new Date();
+    const since = await dbNow();
     const { id } = await addChecklistItem({ countryCode: "CZ", topic: "sponsorship", text: "Check shirt sponsorship approvals" }, laura);
     await editChecklistItem(id, "Check shirt and stadium sponsorship approvals", laura);
     await setChecklistArchived(id, true, laura);

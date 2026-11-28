@@ -15,6 +15,7 @@ import { dec, offerCosts, scenarioFactor } from "@/domain/calc";
 import { offerId } from "../../seed/data/offers";
 import { MAIN_TENDER_ID, SEED_FX_SOURCE } from "../../seed/data/tender";
 import { SEED_USERS } from "../../seed/data/users";
+import { dbNow } from "../support/db-clock";
 
 // Runs on the Neon "test" branch. Every test restores the seed values it changes.
 const martin = SEED_USERS.find((u) => u.key === "martin");
@@ -37,7 +38,7 @@ afterAll(async () => {
 
 describe("setCoordinationCost", () => {
   it("writes one audit row with the user, old and new value", async () => {
-    const since = new Date();
+    const since = await dbNow();
     expect(await setCoordinationCost(MAIN_TENDER_ID, "15000.00", actor)).toEqual({ changed: true });
     const rows = await auditSince(since);
     expect(rows).toHaveLength(1);
@@ -54,7 +55,7 @@ describe("setCoordinationCost", () => {
 
   it("writes nothing when the value does not change", async () => {
     await setCoordinationCost(MAIN_TENDER_ID, "15000.00", actor);
-    const since = new Date();
+    const since = await dbNow();
     expect(await setCoordinationCost(MAIN_TENDER_ID, "15000.00", actor)).toEqual({ changed: false });
     expect(await auditSince(since)).toHaveLength(0);
   });
@@ -62,7 +63,7 @@ describe("setCoordinationCost", () => {
 
 describe("setScenarioPercentages", () => {
   it("audits each changed percentage separately", async () => {
-    const since = new Date();
+    const since = await dbNow();
     await setScenarioPercentages(MAIN_TENDER_ID, { low: "-25.00", high: "20.00" }, actor);
     const rows = await auditSince(since);
     expect(rows.map((r) => [r.field, r.oldValue, r.newValue])).toEqual([["scenario_low_pct", "-20.00", "-25.00"]]);
@@ -74,7 +75,7 @@ describe("setFxRate", () => {
     const before = await getCostInputs(MAIN_TENDER_ID);
     const original = before?.fx.CZK;
     if (!before || !original) throw new Error("seeded tender missing");
-    const since = new Date();
+    const since = await dbNow();
     try {
       await setFxRate(MAIN_TENDER_ID, "CZK", { rate: "24.000000", date: original.date, source: "Treasury check" }, actor);
       const rows = await auditSince(since);
@@ -106,7 +107,7 @@ describe("setFxRate", () => {
 
 describe("setNearTieTolerance", () => {
   it("is audited like other edits", async () => {
-    const since = new Date();
+    const since = await dbNow();
     await setNearTieTolerance(MAIN_TENDER_ID, "0.50", actor);
     const rows = await auditSince(since);
     expect(rows.map((r) => [r.field, r.oldValue, r.newValue, r.userName])).toEqual([
@@ -117,7 +118,7 @@ describe("setNearTieTolerance", () => {
 
 describe("setReferenceCpmOverride", () => {
   it("overrides and restores the benchmark median, audited both ways", async () => {
-    const since = new Date();
+    const since = await dbNow();
     try {
       await setReferenceCpmOverride(MAIN_TENDER_ID, "CZ", "tv", "110.0000", actor);
       const overridden = await getCostInputs(MAIN_TENDER_ID);
