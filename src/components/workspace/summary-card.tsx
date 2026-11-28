@@ -47,6 +47,8 @@ export function SummaryCard({ ws, links }: { ws: Workspace; links: SourceLinks }
   const firstReceived = [...ws.received.map((o) => o.receivedOn)].sort()[0];
   const total = ws.criteria.reduce((n, c) => n + c.weight, 0) || 1;
   const { work } = ws;
+  // A new tender (slice 08) has no offers: nothing is incomplete yet.
+  const empty = ws.received.length === 0 ? "No offers yet" : "Incomplete";
   return (
     <section aria-labelledby="summary-card-heading" className="card space-y-4 p-5">
       <h2 id="summary-card-heading" className="sr-only">
@@ -55,10 +57,10 @@ export function SummaryCard({ ws, links }: { ws: Workspace; links: SourceLinks }
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <ScopeBlock scope="tender" active={ws.country !== null}>
           <div className="grid gap-y-3 rounded-control border border-line bg-subtle py-2.5 sm:grid-cols-3 sm:divide-x sm:divide-line">
-            <Tile label="Lowest network total" href={links.scenarios()} value={lowest?.totalEur ? formatMoney(lowest.totalEur, "EUR") : "Incomplete"}>
+            <Tile label="Lowest network total" href={links.scenarios()} value={lowest?.totalEur ? formatMoney(lowest.totalEur, "EUR") : empty}>
               {ws.networks?.kind === "near_tie" ? `Effectively equal: ${formatPct(ws.networks.diffPct, 2)} apart` : ws.scenario.name}
             </Tile>
-            <Tile label="Best mix against it" href={links.scenarios()} value={ws.saving ? formatMoney(ws.saving.savingEur.abs(), "EUR") : "Incomplete"}>
+            <Tile label="Best mix against it" href={links.scenarios()} value={ws.saving ? formatMoney(ws.saving.savingEur.abs(), "EUR") : empty}>
               {ws.saving ? `${formatPct(ws.saving.savingPct.abs(), 2)} ${ws.saving.savingEur.isNegative() ? "above" : "below"} it` : null}
             </Tile>
             <Tile label="Offers received" href={links.offers()} value={String(ws.received.length)}>

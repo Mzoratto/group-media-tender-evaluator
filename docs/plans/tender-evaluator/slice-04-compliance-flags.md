@@ -21,7 +21,7 @@ Legal and Compliance workflow:
 - `/compliance/checklists`: an editable checklist per country for gambling advertising and sponsorship, maintained by users with role `legal`. Seeded with clearly marked placeholder items ("Placeholder: confirm current rules on …"). No real legal rules.
 - Per tender and offer, each flag and each applicable checklist item can be marked "Needs Legal review" or "Reviewed by Legal" with a note. The app never states whether something is legal.
 
-Seeded result: Ombrevale: retained rebate, auto-renewal. Tessaride: notice too long (120 > 90), payment terms not stated. Wrzosmark: unclear IP ownership, missing audit rights. Oltenvia: payment terms worse (30 < 60).
+Seeded result: Ombrevale: retained rebate, auto-renewal. Tessaride: notice too long (120 > 90), payment terms not stated. Wrzosmark: unclear IP ownership, missing audit rights. Oltenvia: payment terms worse (30 < 60); ownership not solely with the client (campaign data shared between client and agency; rule added after PR #15: ownership stated as the agency's or shared is a term to negotiate, "unclear" stays for ownership mentioned but left open).
 
 **Flag source (D29, decided after PR #4):** the rules above are the source of contract flags. LLM flag suggestions and disagreements arrive in slice 09 in their own table; this slice's `offer_flags` holds rule flags only.
 

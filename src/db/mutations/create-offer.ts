@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { recordChanges, type Actor } from "@/db/audit";
+import { isUniqueViolation } from "@/db/errors";
 import { agencies, offerDocuments, offerFields, offerFlagSuggestions, offers, tenderCountries, tenders } from "@/db/schema";
 import { countryName, countryOrder } from "@/domain/countries";
 import type { ExtractedDocument, TextBlock } from "@/domain/quote-check";
@@ -32,16 +33,6 @@ export type CreatedOffer = {
 export const liveLabel = (model: string, day: string): string => `live: ${model} on ${day}`;
 
 const AGENCY_NAME_MAX = 80;
-
-/** Drizzle wraps the pg error; its `cause` chain carries the code and the constraint name. */
-function isUniqueViolation(error: unknown, constraint: string): boolean {
-  let e: unknown = error;
-  while (e && typeof e === "object") {
-    if ("code" in e && e.code === "23505" && "constraint" in e && e.constraint === constraint) return true;
-    e = "cause" in e ? e.cause : null;
-  }
-  return false;
-}
 
 async function resolveAgency(input: OfferTargetInput, tenderCodes: string[]): Promise<{ id: string | null; agency: NewAgency }> {
   if (input.agency.kind === "existing") {

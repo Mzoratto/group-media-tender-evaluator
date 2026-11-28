@@ -55,6 +55,11 @@ body {
   outline: 2px solid var(--color-carbon);
   outline-offset: 2px;
 }
+/* A date input moves focus between its day, month and year parts inside it: outline the input meanwhile. */
+input[type="date"]:focus-within {
+  outline: 2px solid var(--color-carbon);
+  outline-offset: 2px;
+}
 .on-carbon :focus-visible {
   outline-color: var(--color-accent);
 }

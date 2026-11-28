@@ -10,9 +10,11 @@ import type { FlagType } from "@/domain/flags";
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
+/** Long values (a draft brief) are kept whole in the log and shortened here. */
 function showValue(value: unknown): string {
   if (value === null || value === undefined) return "none";
-  return typeof value === "string" ? value : JSON.stringify(value);
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text.length > 300 ? `${text.slice(0, 300)}… (${text.length.toLocaleString("en-GB")} characters)` : text;
 }
 
 /** "Exchange rate · CZK", "Reference CPM · Czech Republic · TV", "Offer field · Wrzosmark Media · Audit rights". */
@@ -21,6 +23,9 @@ function subject(r: AuditRow): string {
   const parts = r.entityId.split(":").slice(1);
   if (r.entity === "tender_fx_rate") return `${label} · ${parts[0]}`;
   if (r.entity === "tender_reference_cpm") return `${label} · ${countryName(parts[0])} · ${CHANNEL_LABELS[parts[1] as Channel] ?? parts[1]}`;
+  if (r.entity === "tender_country") return `${label} · ${countryName(parts[0])}`;
+  if (r.entity === "tender_channel_split") return `${label} · ${countryName(parts[0])} · ${CHANNEL_LABELS[parts[1] as Channel] ?? parts[1]}`;
+  if (r.entity === "criterion") return `${label} · ${r.criterionName ?? "removed criterion"}`;
   if (r.entity === "offer_field" && r.fieldKey) {
     const country = r.fieldCountry ? ` · ${countryName(r.fieldCountry)}` : "";
     return `${label} · ${r.agencyName ?? "removed offer"} · ${FIELD_LABELS[r.fieldKey] ?? r.fieldKey}${country}`;

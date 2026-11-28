@@ -10,7 +10,8 @@ import { getCurrentUser } from "@/lib/current-user";
 import { getCountryView } from "@/lib/tender-country-view";
 import { approve, propose } from "./actions";
 
-const PRINT_LIMIT = 5;
+/** Items per list on paper, so the memo stays on one A4 page; the rest is counted ("+N more (see app)"). */
+const PRINT_LIMIT = 4;
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Prague" });
 const money = (v: string | null): string => (v ? formatMoney(dec(v), "EUR") : "incomplete");
 const LEGAL: Record<string, string> = {

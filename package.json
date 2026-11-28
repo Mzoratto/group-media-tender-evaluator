@@ -19,7 +19,8 @@
     "llm:models": "tsx scripts/llm-models.ts",
     "llm:check": "tsx scripts/llm-check.ts",
     "llm:record": "tsx scripts/llm-record.ts",
-    "llm:rescore": "tsx scripts/llm-rescore.ts"
+    "llm:rescore": "tsx scripts/llm-rescore.ts",
+    "llm:flags": "tsx scripts/llm-flags.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

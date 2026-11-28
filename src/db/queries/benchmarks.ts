@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { benchmarkRecords, offerFields, offers, tenders } from "@/db/schema";
 import { getCostInputs } from "@/db/queries/tenders";
 import { compareWithGroup, comparisonText, pointsFromField, type BenchmarkMetric, type StoredBenchmark } from "@/domain/benchmark";
+import { matchesFilters, type BenchmarkFilters } from "@/domain/benchmark-filters";
 import { dec, offerCosts, scenarioFactor, ZERO, type OfferCosts } from "@/domain/calc";
 import { countryOrder } from "@/domain/countries";
 
@@ -48,21 +49,11 @@ export const getBenchmarkRecords = cache(async (): Promise<BenchmarkRow[]> => {
   }));
 });
 
-/** `country: "group"` selects group-level records (no country). */
-export type BenchmarkFilters = { metric?: string; country?: string; channelOrRole?: string; year?: number; kind?: string };
-
 /** The records matching the filters; an empty filter matches everything. Group-level records match no single country. */
 export async function listBenchmarks(filters: BenchmarkFilters): Promise<BenchmarkRow[]> {
   const rows = await getBenchmarkRecords();
   return rows
-    .filter(
-      (r) =>
-        (!filters.metric || r.metric === filters.metric) &&
-        (!filters.country || r.countryCode === (filters.country === "group" ? null : filters.country)) &&
-        (!filters.channelOrRole || r.channel === filters.channelOrRole || r.role === filters.channelOrRole) &&
-        (!filters.year || r.year === filters.year) &&
-        (!filters.kind || r.kind === filters.kind),
-    )
+    .filter((r) => matchesFilters(r, filters))
     .sort(
       (a, b) =>
         a.metric.localeCompare(b.metric) ||

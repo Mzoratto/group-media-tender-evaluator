@@ -6,6 +6,8 @@ Calls: 10 (two per offer: four main offers and the planted sample). Tokens: 35,6
 
 **Re-scored on 2026-11-28** without new calls (`npm run llm:rescore`), with formatting-only differences counted apart from wrong values: 122 correct, 2 formatting (role-name case in two rate cards), 2 wrong (Wrzosmark exclusions, Oltenvia proposed team), 0 missed, 0 invented, and 10 text lists this summary counted correct but whose returned text was not saved, so they cannot be re-scored. Flags unchanged: 7 found, 0 extra. Details: [2026-11-28-rescore.md](2026-11-28-rescore.md). The counts below are the original scoring, as first written.
 
+**Ownership rule, 2026-11-28:** the code rules now raise "Ownership not solely with the client" for Oltenvia's shared campaign data, so the expected flags are 8. This run's prompt could not name that type: against all 8 it has 7 found, 1 missed, 0 extra; against the 7 its prompt could name, 7 found, 0 missed, 0 extra. Three further Haiku flags-only runs and Sonnet's runs side by side: the flags model comparison in [2026-11-28-rescore.md](2026-11-28-rescore.md).
+
 ## Findings
 
 - Retained-rebate clause (Ombrevale clause 7.4), fields path: **yes** (`rebate_pass_back.policy = retained` with a verified quote).

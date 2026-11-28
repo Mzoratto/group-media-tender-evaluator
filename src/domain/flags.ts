@@ -10,6 +10,7 @@ export const FLAG_TYPES = [
   "auto_renewal",
   "notice_too_long",
   "unclear_ip_ownership",
+  "ownership_not_client",
   "payment_terms_worse",
   "payment_terms_not_stated",
 ] as const;
@@ -79,9 +80,15 @@ export function computeFlags(fields: readonly FlagField[], terms: RequestedTerms
   const ipField = group("ip_ownership");
   const ip = (ipField?.value ?? null) as FieldValues["ip_ownership"] | null;
   if (ip === null) raise("unclear_ip_ownership", ipField, "The offer does not say who owns creative work and data", "open_question");
-  else if (ip.creative === "unclear" || ip.data === "unclear") {
-    const unclear = [ip.creative === "unclear" && "creative work", ip.data === "unclear" && "data"].filter(Boolean).join(" and ");
-    raise("unclear_ip_ownership", ipField, `Ownership of ${unclear} is unclear`);
+  else {
+    // Unclear: ownership is mentioned but left open. Stated as the agency's or shared: a term to negotiate.
+    if (ip.creative === "unclear" || ip.data === "unclear") {
+      const unclear = [ip.creative === "unclear" && "creative work", ip.data === "unclear" && "data"].filter(Boolean).join(" and ");
+      raise("unclear_ip_ownership", ipField, `Ownership of ${unclear} is unclear`);
+    }
+    const holder = (owner: string): string | null => (owner === "agency" ? "owned by the agency" : owner === "shared" ? "shared between the client and the agency" : null);
+    const notClient = [holder(ip.creative) && `creative work is ${holder(ip.creative)}`, holder(ip.data) && `campaign data is ${holder(ip.data)}`].filter(Boolean).join("; ");
+    if (notClient) raise("ownership_not_client", ipField, `${notClient.charAt(0).toUpperCase()}${notClient.slice(1)}`);
   }
 
   const paymentField = group("payment_days");

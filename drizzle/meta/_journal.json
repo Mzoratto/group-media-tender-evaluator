@@ -120,6 +120,13 @@
       "when": 1795841680922,
       "tag": "0016_llm_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795846057967,
+      "tag": "0017_tender_brief",
+      "breakpoints": true
     }
   ]
 }

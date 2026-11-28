@@ -129,7 +129,9 @@ export function pointsFromField(
   }
 }
 
-const sameRole = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+/** A role as compared and grouped: the same role however it is capitalised or spaced ("Media planner", "media planner "). */
+export const roleKey = (role: string | null): string => (role ?? "").trim().toLowerCase();
+const sameRole = (a: string | null, b: string | null) => roleKey(a) === roleKey(b);
 
 /**
  * Like with like (D18, D37): CPMs by country, channel and local currency; fee shares by country, and group-level

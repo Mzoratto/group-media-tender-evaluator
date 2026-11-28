@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { STANDARD_CRITERIA, type CriterionKey } from "@/domain/criteria-template";
 import { seedUuid } from "../ids";
 import { offerId } from "./offers";
-import { CRITERIA, criterionId } from "./scores";
+import { criterionId } from "./scores";
 import { MAIN_TENDER_ID } from "./tender";
 
 // Saved score suggestions (slice 05): what the suggestion step would return, written by hand while the
@@ -12,7 +13,7 @@ import { MAIN_TENDER_ID } from "./tender";
 const fileSchema = z.object({
   label: z.string().min(1),
   agency: z.enum(["ombrevale", "tessaride", "wrzosmark", "oltenvia"]),
-  criterion: z.enum(CRITERIA.map((c) => c.key) as [string, ...string[]]),
+  criterion: z.enum(STANDARD_CRITERIA.map((c) => c.key) as [string, ...string[]]),
   suggestedScore: z.number().int().min(1).max(5),
   reasoning: z.string().min(10),
 });
@@ -24,7 +25,7 @@ export async function loadSeedSuggestions() {
     FILES.map(async (file) => {
       const raw: unknown = JSON.parse(await readFile(path.join(process.cwd(), "seed", "suggestions", file), "utf8"));
       const s = fileSchema.parse(raw);
-      const key = s.criterion as (typeof CRITERIA)[number]["key"];
+      const key = s.criterion as CriterionKey;
       return {
         id: seedUuid(`suggestion:${s.agency}:${s.criterion}`),
         tenderId: MAIN_TENDER_ID,

@@ -7,7 +7,7 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 export type ParsedFields<T, K extends string> = { ok: true; value: T } | { ok: false; errors: Partial<Record<K, string>> };
 
 /** Accepts "1234.5", "1234,5" and spaces as typed; never thousands separators. */
-function parseDecimal(input: string, maxDecimals: number): Decimal | null {
+export function parseDecimal(input: string, maxDecimals: number): Decimal | null {
   const cleaned = input.replace(/[\s\u00a0\u202f]/g, "");
   const normalised = cleaned.includes(".") ? cleaned : cleaned.replace(",", ".");
   const pattern = new RegExp(`^-?\\d+(\\.\\d{1,${maxDecimals}})?$`);
@@ -30,7 +30,7 @@ export function parseScenarioPercentages(low: string, high: string): ParsedField
   return { ok: true, value: { low: l.toFixed(2), high: h.toFixed(2) } };
 }
 
-function isCalendarDate(value: string): boolean {
+export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
@@ -91,6 +91,14 @@ export function parseDecisionReason(input: string): Parsed<string> {
   if (reason.length < 10) return { ok: false, error: "Write a reason of at least 10 characters." };
   if (reason.length > 500) return { ok: false, error: "Keep the reason under 500 characters." };
   return { ok: true, value: reason };
+}
+
+/** The draft brief (slice 08): markdown the buyer edits; up to 50,000 characters. */
+export function parseBriefMarkdown(input: string): Parsed<string> {
+  const text = input.replace(/\r\n/g, "\n").trimEnd();
+  if (text.trim().length === 0) return { ok: false, error: "The brief cannot be empty. Generate the draft again or write it." };
+  if (text.length > 50_000) return { ok: false, error: "Keep the brief under 50,000 characters." };
+  return { ok: true, value: text };
 }
 
 /** A person's score (slice 05): whole number 1–5 and a comment of 10–1000 characters. */

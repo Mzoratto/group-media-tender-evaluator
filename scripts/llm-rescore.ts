@@ -1,7 +1,10 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { matchValue, paymentFinding, rebateFinding, type FieldRow, type FlagRow } from "@/domain/extraction-compare";
+import { compareFlags, matchValue, paymentFinding, rebateFinding, type FieldRow, type FlagRow } from "@/domain/extraction-compare";
+import { FLAG_TYPES } from "@/domain/flags";
+import { checkFlags } from "@/llm/extraction";
 import type { CheckOutputs } from "./llm-check";
+import type { FlagsRunOutputs } from "./llm-flags";
 import { countLine, offerSection, OUTCOMES_NOTE, scoreOutputs, type ReportRow, type SavedOutputs, type ScoredOffer } from "./extraction-report";
 import { prepareMainOffers, type PreparedOffer } from "./llm-runs";
 
@@ -17,12 +20,26 @@ import { prepareMainOffers, type PreparedOffer } from "./llm-runs";
 const DIR = path.join(process.cwd(), "docs", "extraction-checks");
 const RECORDED = path.join(process.cwd(), "seed", "extractions", "recorded");
 
-type RunReport = { title: string; source: string; complete: boolean; offers: ScoredOffer[]; findings: string[] };
+/**
+ * The flag types offered to the model by every run saved before the ownership rule (2026-11-28): all but
+ * ownership_not_client. Runs saved since record the list they were offered (flagTypesOffered).
+ */
+const OFFERED_BEFORE_OWNERSHIP_RULE: readonly string[] = FLAG_TYPES.filter((t) => t !== "ownership_not_client");
+
+type RunReport = { title: string; source: string; complete: boolean; flagsModel: string; offered: readonly string[]; offers: ScoredOffer[]; findings: string[] };
+/** A run of the flags call only (npm run llm:flags). */
+type FlagsRun = { title: string; source: string; flagsModel: string; offered: readonly string[]; offers: { name: string; flags: FlagRow[]; expected: string[] }[] };
 
 const isTextList = (v: unknown): boolean => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string");
 const yes = (b: boolean) => (b ? "yes" : "no");
 
-function completeRun(title: string, source: string, offers: PreparedOffer[], outputs: Record<string, SavedOutputs>): RunReport {
+function completeRun(
+  title: string,
+  source: string,
+  offers: PreparedOffer[],
+  outputs: Record<string, SavedOutputs>,
+  flags: { model: string; offered: readonly string[] },
+): RunReport {
   const scored = offers.map((o) => {
     const out = outputs[o.key];
     if (!out) throw new Error(`${source}: no outputs for ${o.key}`);
@@ -36,11 +53,27 @@ function completeRun(title: string, source: string, offers: PreparedOffer[], out
     title,
     source,
     complete: true,
+    flagsModel: flags.model,
+    offered: flags.offered,
     offers: scored,
     findings: [
       `Retained-rebate clause, fields path: ${rebate ? yes(rebate.fields) : "n/a"}; flags path: ${rebate ? yes(rebate.flags) : "n/a"}.`,
       `Tessaride payment terms left as "not stated": ${payment ? yes(payment.leftNotStated) : "n/a"}.`,
     ],
+  };
+}
+
+function flagsOnlyRun(out: FlagsRunOutputs, source: string, offers: PreparedOffer[]): FlagsRun {
+  return {
+    title: `Flags only: ${out.models.flags}, run ${out.run} on ${out.ranOn}`,
+    source,
+    flagsModel: out.models.flags,
+    offered: out.flagTypesOffered,
+    offers: offers.map((o) => {
+      const saved = out.offers[o.key];
+      if (!saved) throw new Error(`${source}: no outputs for ${o.key}`);
+      return { name: o.name, expected: o.expectedFlags, flags: compareFlags(o.expectedFlags, checkFlags(o.doc, o.countries, saved.flags).kept) };
+    }),
   };
 }
 
@@ -81,12 +114,14 @@ function partialRun(md: string, file: string, offers: PreparedOffer[]): RunRepor
     });
     // Invented fields the key does not have.
     for (const [id, row] of saved) if (!offer.answerKey.fields.some((k) => `${k.key}|${k.countryCode ?? ""}` === id)) fields.push(row);
-    const flags: FlagRow[] = lines
-      .filter((l) => /^\| [a-z_]+ \| (found|missed|extra) \| /.test(l))
+    // The summary lists every flag the run returned (found or extra); compare them with today's expected set.
+    const returned = lines
+      .filter((l) => /^\| [a-z_]+ \| (found|extra) \| /.test(l))
       .map((l) => {
-        const [type, outcome, quote] = cells(l);
-        return { type, outcome: outcome as FlagRow["outcome"], quote: quote as FlagRow["quote"] };
+        const [type, , quote] = cells(l);
+        return { type, verification: quote as FlagRow["quote"] };
       });
+    const flags = compareFlags(offer.expectedFlags, returned);
     const quotes = /Quotes: (.+?)\.$/m.exec(section)?.[1] ?? "not saved";
     return { name, fields, flags, quotes: `${quotes} (as first reported)`, dropped: [] };
   });
@@ -94,7 +129,8 @@ function partialRun(md: string, file: string, offers: PreparedOffer[]): RunRepor
     .split("\n")
     .filter((l) => l.startsWith("- "))
     .map((l) => `${l.slice(2)} (as first reported; the scoring rule does not affect it)`);
-  return { title, source: path.relative(process.cwd(), file), complete: false, offers: scored, findings };
+  const flagsModel = /\+ (\S+) \(flags\)/.exec(title)?.[1] ?? "unknown";
+  return { title, source: path.relative(process.cwd(), file), complete: false, flagsModel, offered: OFFERED_BEFORE_OWNERSHIP_RULE, offers: scored, findings };
 }
 
 function runSection(r: RunReport): string[] {
@@ -112,29 +148,50 @@ function runSection(r: RunReport): string[] {
   ];
 }
 
+/** "7 found, 1 missed, 1 extra"; with `offered`, only the expected flags the run's prompt could name. */
+function flagCounts(rows: readonly FlagRow[], offered?: readonly string[]): string {
+  const counted = offered ? rows.filter((r) => r.outcome !== "missed" || offered.includes(r.type)) : rows;
+  const n = (o: FlagRow["outcome"]) => counted.filter((f) => f.outcome === o).length;
+  return `${n("found")} found, ${n("missed")} missed, ${n("extra")} extra`;
+}
+
 async function main(): Promise<void> {
   const offers = await prepareMainOffers();
   const runs: RunReport[] = [];
+  const flagsRuns: FlagsRun[] = [];
 
   // The recordings the seed uses (npm run llm:record), complete.
   const recorded: Record<string, SavedOutputs> = {};
   let recordedModels = "";
+  let recordedFlagsModel = "";
   for (const o of offers) {
     const file = JSON.parse(await readFile(path.join(RECORDED, `${o.key}.json`), "utf8")) as SavedOutputs & { fieldsModel: string; flagsModel: string; recordedOn: string };
     recorded[o.key] = { fields: file.fields, flags: file.flags };
     recordedModels = `${file.fieldsModel} (fields) + ${file.flagsModel} (flags), recorded on ${file.recordedOn}`;
+    recordedFlagsModel = file.flagsModel;
   }
-  runs.push(completeRun(`Recorded run: ${recordedModels}`, "seed/extractions/recorded/*.json", offers, recorded));
+  runs.push(completeRun(`Recorded run: ${recordedModels}`, "seed/extractions/recorded/*.json", offers, recorded, { model: recordedFlagsModel, offered: OFFERED_BEFORE_OWNERSHIP_RULE }));
 
   const files = (await readdir(DIR)).sort();
   for (const name of files.filter((f) => f.endsWith(".outputs.json"))) {
-    const out = JSON.parse(await readFile(path.join(DIR, name), "utf8")) as CheckOutputs;
-    runs.push(completeRun(`Extraction check: ${out.models.fields} (fields) + ${out.models.flags} (flags), run on ${out.ranOn}`, `docs/extraction-checks/${name}`, offers, out.offers));
+    const out = JSON.parse(await readFile(path.join(DIR, name), "utf8")) as CheckOutputs | FlagsRunOutputs;
+    const source = `docs/extraction-checks/${name}`;
+    if ("kind" in out && out.kind === "flags-only") flagsRuns.push(flagsOnlyRun(out, source, offers));
+    else {
+      const check = out as CheckOutputs;
+      const offered = check.flagTypesOffered ?? OFFERED_BEFORE_OWNERSHIP_RULE;
+      runs.push(completeRun(`Extraction check: ${check.models.fields} (fields) + ${check.models.flags} (flags), run on ${check.ranOn}`, source, offers, check.offers, { model: check.models.flags, offered }));
+    }
   }
   for (const name of files.filter((f) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(f) && !f.endsWith("-rescore.md") && !files.includes(f.replace(/\.md$/, ".outputs.json")))) {
     runs.push(partialRun(await readFile(path.join(DIR, name), "utf8"), path.join(DIR, name), offers));
   }
 
+  const flagRows = [
+    ...runs.map((r) => ({ title: r.title, model: r.flagsModel, offered: r.offered, rows: r.offers.flatMap((o) => o.flags) })),
+    ...flagsRuns.map((r) => ({ title: r.title, model: r.flagsModel, offered: r.offered, rows: r.offers.flatMap((o) => o.flags) })),
+  ].sort((a, b) => a.model.localeCompare(b.model) || a.title.localeCompare(b.title));
+  const expectedTotal = offers.reduce((n, o) => n + new Set(o.expectedFlags).size, 0);
   const date = new Date().toISOString().slice(0, 10);
   const md = [
     "# Extraction checks, re-scored",
@@ -145,21 +202,34 @@ async function main(): Promise<void> {
     "",
     "A partial source counted a row correct under the old rule, which compared text exactly except inside text lists (case, spacing, a trailing full stop and a leading article ignored). A correct row that is not a text list is therefore still correct; a correct text list may be correct or formatting under the new rule, and its returned text was not saved: it is listed as not re-scorable.",
     "",
+    "## Flags model comparison",
+    "",
+    `Expected flags: the ${expectedTotal} the code rules raise from the answer key over the four offers (${offers.map((o) => `${o.name}: ${[...new Set(o.expectedFlags)].join(", ")}`).join("; ")}). ${flagRows.filter((r) => !r.offered.includes("ownership_not_client")).length} of the ${flagRows.length} runs below were offered a prompt that did not yet name \`ownership_not_client\` (the rule was added on 2026-11-28), so they could not return it; the fourth column leaves out expected flags a run's prompt could not name.`,
+    "",
+    "| Run | Flags model | Against all expected flags | Against the flags its prompt could name | Extra flags |",
+    "|---|---|---|---|---|",
+    ...flagRows.map(
+      (r) =>
+        `| ${r.title} | \`${r.model}\` | ${flagCounts(r.rows)} | ${flagCounts(r.rows, r.offered)} | ${
+          r.rows
+            .filter((f) => f.outcome === "extra")
+            .map((f) => f.type)
+            .join(", ") || "none"
+        } |`,
+    ),
+    "",
     "## Totals",
     "",
     "| Run | Source | Fields over the four offers | Flags |",
     "|---|---|---|---|",
-    ...runs.map((r) => {
-      const flags = r.offers.flatMap((o) => o.flags);
-      const n = (o: FlagRow["outcome"]) => flags.filter((f) => f.outcome === o).length;
-      return `| ${r.title} | ${r.complete ? "complete" : "partial"} | ${countLine(r.offers.flatMap((o) => o.fields))} | ${n("found")} found, ${n("missed")} missed, ${n("extra")} extra |`;
-    }),
+    ...runs.map((r) => `| ${r.title} | ${r.complete ? "complete" : "partial"} | ${countLine(r.offers.flatMap((o) => o.fields))} | ${flagCounts(r.offers.flatMap((o) => o.flags))} |`),
     "",
     ...runs.flatMap(runSection),
   ].join("\n");
   const out = path.join(DIR, `${date}-rescore.md`);
   await writeFile(out, `${md}\n`);
-  for (const r of runs) console.log(`${r.title}: ${countLine(r.offers.flatMap((o) => o.fields))}`);
+  for (const r of flagRows) console.log(`${r.title} [${r.model}]: flags ${flagCounts(r.rows)}; of those its prompt could name: ${flagCounts(r.rows, r.offered)}`);
+  for (const r of runs) console.log(`${r.title}: fields ${countLine(r.offers.flatMap((o) => o.fields))}`);
   console.log(`Written to ${path.relative(process.cwd(), out)}.`);
 }
 
