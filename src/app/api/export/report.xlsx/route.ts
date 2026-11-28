@@ -1,5 +1,7 @@
 import { connection, type NextRequest } from "next/server";
+import { getBlindersByTender } from "@/db/queries/blinding";
 import { getReport } from "@/db/queries/report";
+import { blindReport } from "@/db/queries/report-blinding";
 import { COUNTRY_CODES } from "@/domain/countries";
 import { reportFileName, reportMeta, reportPeriod, reportSheets } from "@/domain/report-sheets";
 import { getCurrentUser } from "@/lib/current-user";
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest) {
   const period = parsed.value;
   const user = await getCurrentUser();
   const view = resolveCountryView(q.get("country") ?? undefined, user.homeCountry, COUNTRY_CODES);
-  const report = await getReport({ period, country: view.country, today });
+  const report = blindReport(await getReport({ period, country: view.country, today }), await getBlindersByTender());
   const file = await writeWorkbook(reportSheets(report, reportMeta({ period, now: new Date(), user, country: view.country })));
   return new Response(new Uint8Array(file), {
     headers: {

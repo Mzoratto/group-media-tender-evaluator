@@ -66,8 +66,9 @@ More to look at:
 | Clarifications log | Workspace, "Clarifications log" | Fair communication with bidders: a bidder's question answered once to every bidder; a question to one bidder about its own offer, never revealing another bidder's figures, names or wording |
 | Country view | `?country=` on every tender page | Local stakeholders see their own market, with group-level items labelled |
 | Dashboard and reports | Dashboard (start page), Reports | Spend reporting from signed contracts by country and category, savings against each tender's baseline once an award is approved, negotiation savings per offer, tenders in progress and notice windows; the same for a chosen period as a printable report and an XLSX export |
+| Blind scoring and score locking | Scoring tab | Fair evaluation: in blind mode, marketing, media and brand/CRM scorers see "Bidder A", "Bidder B"… on every page and in every export, with no offer documents, until procurement locks the quality scores. A locked tender takes no score changes; unlocking needs a reason. The procurement proposal waits for the lock. Every change is audited |
 
-Planned (see [the plan](docs/plans/tender-evaluator/README.md#progress)): blind scoring and score locking.
+Every slice of [the plan](docs/plans/tender-evaluator/README.md#progress) is built.
 
 ## How the numbers are made
 

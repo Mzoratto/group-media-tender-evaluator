@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ScopeBlock } from "@/components/scope";
 import { MemoApprovalForm, PrintButton, ProposalForm } from "@/components/memo-approval";
+import { getBlinding } from "@/db/queries/blinding";
 import { getMemo, type MemoStatus, type OpenQuestionLink } from "@/db/queries/memo";
 import { dec, formatMoney, formatScore } from "@/domain/calc";
 import { approvalBlockers, type Memo, type MemoProposal } from "@/domain/memo";
@@ -249,8 +250,11 @@ function MemoBody({ memo, links }: { memo: Memo; links?: { tenderId: string; ope
 export default async function MemoPage({ params, searchParams }: PageProps<"/tenders/[id]/memo">) {
   await connection();
   const { id } = await params;
-  const [data, user, view] = await Promise.all([getMemo(id), getCurrentUser(), getCountryView(id, (await searchParams).country)]);
-  if (!data) notFound();
+  const [rawData, user, view, blinding] = await Promise.all([getMemo(id), getCurrentUser(), getCountryView(id, (await searchParams).country), getBlinding(id)]);
+  if (!rawData) notFound();
+  // DS3: a blinded scorer sees Bidder A, B… throughout, the stored proposal, approval and approved snapshot included.
+  // Display only: the memo's hash and approval state were computed on the real names above.
+  const data = blinding.blinder.deep(rawData);
   const { memo, status, openQuestionLinks } = data;
   const firstComplete = memo.options.find((o) => o.complete)?.id ?? "";
   const blockers = approvalBlockers(memo, user, firstComplete);
@@ -285,7 +289,15 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
       )}
 
       <ProposalSection proposal={memo.proposal ?? null}>
-        {user.role === "procurement" ? (
+        {user.role === "procurement" && !blinding.state.scoresLocked ? (
+          <p className="text-sm print:hidden">
+            A proposal can be saved once the quality scores are locked (D54).{" "}
+            <Link href={`/tenders/${id}/scoring`} className="underline">
+              Lock them on the Scoring tab
+            </Link>
+            .
+          </p>
+        ) : user.role === "procurement" ? (
           <details className="print:hidden" open={!memo.proposal}>
             <summary className="cursor-pointer text-sm font-medium">{memo.proposal ? "Change the proposal" : "Enter a proposal"}</summary>
             <div className="mt-2">

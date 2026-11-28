@@ -3,16 +3,18 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { NewOfferForm } from "@/components/new-offer-form";
 import { getAgencyChoices } from "@/db/mutations/create-offer";
+import { getBlinding } from "@/db/queries/blinding";
 import { getTenderCountries, getTenderHeader } from "@/db/queries/tenders";
 import { countryName } from "@/domain/countries";
 import { llmModels } from "@/llm/config";
 import { getLlmMode } from "@/lib/mode";
+import { BLIND_ADD_REFUSAL } from "./events";
 
 /** Slice 09: add an offer by live extraction. Offline, the page explains what live mode needs instead. */
 export default async function NewOfferPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const tender = await getTenderHeader(id);
+  const [tender, { viewerBlinded }] = await Promise.all([getTenderHeader(id), getBlinding(id)]);
   if (!tender) notFound();
   const { mode, missing } = getLlmMode();
 
@@ -26,6 +28,16 @@ export default async function NewOfferPage({ params }: { params: Promise<{ id: s
       <h2 className="text-lg font-black tracking-tight">Add an offer</h2>
     </div>
   );
+
+  // Blind scoring (D53): adding an offer would show who already bid, so scorers do not add offers while it is on.
+  if (viewerBlinded) {
+    return (
+      <div className="space-y-4">
+        {heading}
+        <p className="max-w-3xl text-sm">{BLIND_ADD_REFUSAL}</p>
+      </div>
+    );
+  }
 
   if (mode !== "live") {
     return (

@@ -23,6 +23,8 @@ export const COMPLETED_DAYS_AGO = {
   replyReceived: 27,
   revisionConfirmed: 26,
   scored: 25,
+  /** DS3 (D54): Petra locks the quality scores before proposing; a proposal needs locked scores. */
+  scoresLocked: 21,
   proposed: 20,
   approved: 18,
 } as const;

@@ -7,6 +7,7 @@ import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
 import { DetailsToggle } from "@/components/details-toggle";
 import { CountryNote, ScopeBlock } from "@/components/scope";
 import { getBenchmarkBadges, getBenchmarkRecords, type BenchmarkBadge } from "@/db/queries/benchmarks";
+import { getBlinding } from "@/db/queries/blinding";
 import { getReviewItems, offerFlags, type FlagView } from "@/db/queries/compliance";
 import { getOfferComparison, type OfferSummary, type ReviewField } from "@/db/queries/offers";
 import { getCostInputs, getTenderHeader } from "@/db/queries/tenders";
@@ -136,12 +137,16 @@ function Matrix({
 export default async function OffersPage({ params, searchParams }: PageProps<"/tenders/[id]/offers">) {
   await connection();
   const { id } = await params;
-  const tender = await getTenderHeader(id);
-  if (!tender) notFound();
+  const [rawTender, { blinder }] = await Promise.all([getTenderHeader(id), getBlinding(id)]);
+  if (!rawTender) notFound();
   // The price database is read alongside the offers; the badges then come from memory.
-  const [offers, reviews] = await Promise.all([getOfferComparison(id), getReviewItems(id), getBenchmarkRecords(), getCostInputs(id)]);
+  const [rawOffers, rawReviews] = await Promise.all([getOfferComparison(id), getReviewItems(id), getBenchmarkRecords(), getCostInputs(id)]);
+  // Blind scoring (D53): badges are computed on the stored data, then everything shown is blinded once.
+  const benchmarks = blinder.deep(await getBenchmarkBadges(id, rawOffers));
+  const tender = blinder.deep(rawTender);
+  const offers = blinder.deep(rawOffers);
+  const reviews = blinder.deep(rawReviews);
   const flags = new Map(offers.map((o) => [o.offerId, offerFlags(o, tender, reviews)]));
-  const benchmarks = await getBenchmarkBadges(id, offers);
   const query = await searchParams;
   const view = await getCountryView(id, query.country);
   const inView = view.country;

@@ -5,6 +5,8 @@ import { SourceQuote } from "@/components/field-status";
 import { ScoreBadge } from "@/components/award-badges";
 import { FlagBadge } from "@/components/flag-badge";
 import { ScoreForm, SuggestScoreForm, SuggestionForm } from "@/components/score-forms";
+import { ActionButton, UnlockScoresForm } from "@/components/blind-scoring-forms";
+import { getBlinding, type TenderBlinding } from "@/db/queries/blinding";
 import { ScoreToleranceForm } from "@/components/settings-forms";
 import {
   compareAwardOptions,
@@ -17,14 +19,15 @@ import {
   type ScoringCriterion,
 } from "@/db/queries/scoring";
 import { getCostInputs } from "@/db/queries/tenders";
-import { awardScenarios, dec, formatDecimal, formatMoney, formatScore } from "@/domain/calc";
+import { awardScenarios, dec, formatCalendarDate, formatDecimal, formatMoney, formatScore } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
 import { getCurrentUser } from "@/lib/current-user";
 import { getLlmMode } from "@/lib/mode";
 import { matrixMinWidth } from "@/lib/matrix-width";
 import { getCountryView } from "@/lib/tender-country-view";
+import { todayInPrague } from "@/lib/today";
 import { scenarioOffers } from "@/lib/tender-costs";
-import { saveScore, settleSuggestion, suggestScore, updateScoreTolerance } from "./actions";
+import { changeBlindMode, lockQualityScores, saveScore, settleSuggestion, suggestScore, unlockQualityScores, updateScoreTolerance } from "./actions";
 
 function Weighted({ w }: { w: CountryScore["weighted"] | { value: null; missing: string[] } }) {
   if (w.value) return <span className="text-base font-extrabold tabular-nums">{formatScore(w.value)}</span>;
@@ -67,6 +70,7 @@ function HandScoreCell({
   tenderId,
   user,
   live,
+  locked,
 }: {
   cell: HandCell;
   criterion: ScoringCriterion;
@@ -75,6 +79,8 @@ function HandScoreCell({
   user: { id: string; role: string };
   /** Live LLM mode: offers "Suggest score" where no suggestion is waiting (slice 09). */
   live: boolean;
+  /** D54: locked scores take no change, so no form is offered. */
+  locked: boolean;
 }) {
   const mine = cell.entries.find((e) => e.scorerId === user.id) ?? null;
   const s = cell.suggestion;
@@ -102,7 +108,9 @@ function HandScoreCell({
           <p className="text-xs text-muted">Source: {s.model ? `${s.model}, ` : ""}{s.sourceLabel}</p>
           {s.status !== "pending" && s.finalComment && <p className="text-xs text-muted">Comment: {s.finalComment}</p>}
           {s.status === "pending" &&
-            (user.role === "legal" ? (
+            (locked ? (
+              <p className="text-xs text-muted">Scores are locked: this suggestion waits until procurement unlocks them.</p>
+            ) : user.role === "legal" ? (
               <p className="text-xs text-muted">Users with the Legal role do not score offers.</p>
             ) : (
               <SuggestionForm
@@ -114,7 +122,7 @@ function HandScoreCell({
         </div>
       )}
 
-      {live && s?.status !== "pending" && user.role !== "legal" && (
+      {live && !locked && s?.status !== "pending" && user.role !== "legal" && (
         <SuggestScoreForm
           label={`Suggest a score: ${label}`}
           action={suggestScore.bind(null, { tenderId, offerId: offer.offerId, criterionId: criterion.id })}
@@ -149,6 +157,8 @@ function HandScoreCell({
 
       {user.role === "legal" ? (
         !s && <p className="text-xs text-muted">Users with the Legal role do not score offers.</p>
+      ) : locked ? (
+        <p className="text-xs text-muted">{mine ? `Your score: ${mine.score}. ` : ""}Scores are locked: no changes until procurement unlocks them.</p>
       ) : (
         <details className="text-sm">
           <summary className="cursor-pointer text-xs font-bold text-ink underline">{mine ? `Your score: ${mine.score} (change)` : "Add your score"}</summary>
@@ -165,13 +175,69 @@ function HandScoreCell({
   );
 }
 
+/** Blind scoring and the score lock (DS3): the state, who it affects, and procurement's controls. */
+function ScoringControls({ tenderId, blinding, role }: { tenderId: string; blinding: TenderBlinding; role: string }) {
+  const { state } = blinding;
+  const procurement = role === "procurement";
+  const auditHref = `/audit?tender=${tenderId}`;
+  const notYours = "Only procurement changes this.";
+  return (
+    <section aria-labelledby="controls-heading" className="card grid gap-5 p-5 md:grid-cols-2">
+      <h3 id="controls-heading" className="sr-only">
+        Blind scoring and score lock
+      </h3>
+      <div className="space-y-2">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-extrabold">Blind scoring</span>
+          <span className={`pill ${state.blindMode ? "pill-ask" : "pill-dark"}`}>{state.blindMode ? "On" : "Off"}</span>
+        </p>
+        {/* Live: after a change the form that saved it may be gone, so the new state is what gets announced. */}
+        <p aria-live="polite" className="text-sm text-muted">
+          {state.blindMode
+            ? state.scoresLocked
+              ? "On, but the scores are locked, so everyone sees the bidders' names."
+              : "Marketing, media, brand and CRM scorers see Bidder A, Bidder B… and no offer documents until the scores are locked. Procurement and Legal see the names."
+            : "Everyone sees the bidders' names. When on, quality scorers see Bidder A, Bidder B… until the scores are locked."}
+        </p>
+        <ActionButton
+          action={changeBlindMode.bind(null, tenderId, !state.blindMode)}
+          label={state.blindMode ? "Turn blind scoring off" : "Turn blind scoring on"}
+          enabled={procurement}
+          auditHref={auditHref}
+        />
+        {!procurement && <p className="text-xs text-muted">{notYours}</p>}
+      </div>
+      <div className="space-y-2">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-extrabold">Quality scores</span>
+          <span className={`pill ${state.scoresLocked ? "pill-ok" : "pill-warn"}`}>{state.scoresLocked ? "Locked" : "Open"}</span>
+        </p>
+        <p aria-live="polite" className="text-sm text-muted">
+          {state.scoresLocked
+            ? `Locked by ${state.lockedByName ?? "procurement"}${state.lockedAt ? ` on ${formatCalendarDate(todayInPrague(state.lockedAt))}` : ""}: no score changes. A procurement proposal can be saved.`
+            : "Scorers can add and change scores. Locking stops all score changes and allows the procurement proposal on the Memo tab."}
+        </p>
+        {state.scoresLocked ? (
+          <UnlockScoresForm action={unlockQualityScores.bind(null, tenderId)} enabled={procurement} auditHref={auditHref} />
+        ) : (
+          <ActionButton action={lockQualityScores.bind(null, tenderId)} label="Lock scores" enabled={procurement} auditHref={auditHref} variant="btn-primary" />
+        )}
+        {!procurement && <p className="text-xs text-muted">{notYours}</p>}
+      </div>
+    </section>
+  );
+}
+
 export default async function ScoringPage({ params, searchParams }: PageProps<"/tenders/[id]/scoring">) {
   await connection();
   const { id } = await params;
-  const [scoring, inputs, user] = await Promise.all([getScoring(id), getCostInputs(id), getCurrentUser()]);
-  if (!scoring || !inputs) notFound();
+  const [rawScoring, inputs, user, blinding] = await Promise.all([getScoring(id), getCostInputs(id), getCurrentUser(), getBlinding(id)]);
+  if (!rawScoring || !inputs) notFound();
+  // DS3: a blinded scorer sees Bidder A, B… in everything this page renders, option labels included.
+  const scoring = blinding.blinder.deep(rawScoring);
+  const locked = blinding.state.scoresLocked;
   // Award options on the expected scenario (the composition of the best mix depends on the cost scenario).
-  const options = awardScenarios(scenarioOffers(inputs, dec("1")), inputs.countries, inputs.tender.coordinationCostEur);
+  const options = blinding.blinder.deep(awardScenarios(scenarioOffers(inputs, dec("1")), inputs.countries, inputs.tender.coordinationCostEur));
   const byScore = compareAwardOptions(options, scoring);
   const optionScore = (oid: string) => {
     const r = options.find((x) => optionIdOf(x) === oid);
@@ -205,6 +271,8 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
           ))}
         </ul>
       </div>
+
+      <ScoringControls tenderId={id} blinding={blinding} role={user.role} />
 
       <section aria-labelledby="summary-heading" className="space-y-3">
         <h3 id="summary-heading" className="text-base font-extrabold">
@@ -324,10 +392,10 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
                       ) : inView ? (
                         <div data-scope="offer" className="space-y-1">
                           <p className="label-caps text-muted">Whole offer · scored once per agency</p>
-                          <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} />
+                          <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} locked={locked} />
                         </div>
                       ) : (
-                        <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} />
+                        <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} locked={locked} />
                       )}
                     </td>
                   ))}

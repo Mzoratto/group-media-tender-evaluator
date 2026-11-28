@@ -1,8 +1,11 @@
 import { Suspense } from "react";
+import { getBlinding } from "@/db/queries/blinding";
 import { getTenderStatusLabel } from "@/db/queries/memo";
 
 async function StatusText({ tenderId, stage }: { tenderId: string; stage: string }) {
-  const label = await getTenderStatusLabel(tenderId, stage);
+  // "Award approved: <option>" names the agencies of the option: blinded for scorers (D53).
+  const [raw, { blinder }] = await Promise.all([getTenderStatusLabel(tenderId, stage), getBlinding(tenderId)]);
+  const label = blinder.text(raw);
   const approved = label.startsWith("Award approved");
   const stale = label.includes("out of date");
   return <span className={`pill ${approved ? "pill-ok" : stale ? "pill-warn" : "pill-ask"}`}>{label}</span>;

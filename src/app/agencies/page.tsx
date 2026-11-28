@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { getBlindersByTender } from "@/db/queries/blinding";
 import { getOfferComparison } from "@/db/queries/offers";
 import { getScoring } from "@/db/queries/scoring";
 import { getCostInputs, listTenders } from "@/db/queries/tenders";
@@ -25,7 +26,12 @@ type AgencyCard = { name: string; scope: "group" | "local"; homeCountry: string 
  */
 export default async function AgenciesPage() {
   await connection();
-  const tenders = (await listTenders()).filter((t) => !t.isSample);
+  const [listed, blinders] = await Promise.all([listTenders(), getBlindersByTender()]);
+  // Blind scoring (DS3): a viewer who sees a tender blind must not learn which agencies bid on it, so its bids are left
+  // out of every agency card and the tender is listed below instead; an agency whose only bids are hidden does not appear.
+  const counted = listed.filter((t) => !t.isSample);
+  const hidden = counted.filter((t) => blinders.has(t.id));
+  const tenders = counted.filter((t) => !blinders.has(t.id));
   const perTender = await Promise.all(
     tenders.map(async (t) => {
       const [inputs, scoring, summaries] = await Promise.all([getCostInputs(t.id), getScoring(t.id), getOfferComparison(t.id)]);
@@ -66,6 +72,23 @@ export default async function AgenciesPage() {
           scenario over the countries it covers, and its weighted score. Each figure opens the page it comes from.
         </p>
       </div>
+      {hidden.length > 0 && (
+        <section aria-labelledby="hidden-heading" className="card p-5 text-sm">
+          <h2 id="hidden-heading" className="font-bold">
+            Hidden during blind scoring
+          </h2>
+          <p className="mt-1 text-muted">The offers to these tenders are left out of the agency cards until procurement locks the scores.</p>
+          <ul className="mt-2 list-disc pl-5">
+            {hidden.map((t) => (
+              <li key={t.id}>
+                <Link href={`/tenders/${t.id}`} className="underline">
+                  {t.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {cards.length === 0 ? (
         <p className="card border-dashed p-6 text-sm text-muted">No offers received yet.</p>
       ) : (

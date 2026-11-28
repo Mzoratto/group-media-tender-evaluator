@@ -3,7 +3,9 @@ import { connection } from "next/server";
 import { CountrySwitch } from "@/components/country-switch";
 import { ReportSections } from "@/components/report-sections";
 import { CountryNote } from "@/components/scope";
+import { getBlindersByTender } from "@/db/queries/blinding";
 import { getReport } from "@/db/queries/report";
+import { blindReport } from "@/db/queries/report-blinding";
 import { formatCalendarDate } from "@/domain/calc";
 import { COUNTRY_CODES, countryName } from "@/domain/countries";
 import { quarterOf } from "@/domain/report";
@@ -20,7 +22,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const user = await getCurrentUser();
   const view = resolveCountryView(query.country, user.homeCountry, COUNTRY_CODES);
   const today = todayInPrague();
-  const report = await getReport({ period: null, country: view.country, today });
+  const report = blindReport(await getReport({ period: null, country: view.country, today }), await getBlindersByTender());
 
   return (
     <div className="space-y-6">

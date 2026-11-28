@@ -5,6 +5,7 @@ import { CostCell } from "@/components/cost-cell";
 import { CountryNote, ScopeBlock } from "@/components/scope";
 import { ScenarioSwitch } from "@/components/scenario-switch";
 import { CpmOverrideForm, FxRateForm } from "@/components/settings-forms";
+import { getBlinding } from "@/db/queries/blinding";
 import { getCostInputs } from "@/db/queries/tenders";
 import {
   awardScenarios,
@@ -37,8 +38,10 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
   await connection();
   const { id } = await params;
   const query = await searchParams;
-  const [inputs, view] = await Promise.all([getCostInputs(id), getCountryView(id, query.country)]);
-  if (!inputs) notFound();
+  const [rawInputs, view, { blinder }] = await Promise.all([getCostInputs(id), getCountryView(id, query.country), getBlinding(id)]);
+  if (!rawInputs) notFound();
+  // Blind scoring (D53): agency names, notes and labels are blinded once here.
+  const inputs = blinder.deep(rawInputs);
   const { tender } = inputs;
   const resolved = resolveScenario(query.scenario, tender);
   const auditHref = `/audit?tender=${tender.id}`;

@@ -69,6 +69,11 @@ export const tenders = pgTable(
     briefGeneratedAt: timestamp("brief_generated_at", { withTimezone: true }),
     /** True once the buyer saved changes to the generated draft: regenerating then asks before overwriting. */
     briefEdited: boolean("brief_edited").notNull().default(false),
+    /** D53 (DS3): set by procurement, audited. While on and scores are open, quality scorers see "Bidder A".."Bidder D". */
+    blindMode: boolean("blind_mode").notNull().default(false),
+    /** D54 (DS3): quality scores locked by procurement (audited); no score changes while set. Both set or both null. */
+    scoresLockedAt: timestamp("scores_locked_at", { withTimezone: true }),
+    scoresLockedBy: uuid("scores_locked_by").references(() => users.id),
   },
   (t) => [
     check("tenders_type_check", sql`${t.type} in ('rfq', 'rfp', 'pitch_brief')`),
@@ -79,6 +84,7 @@ export const tenders = pgTable(
     // The stored stage stops at evaluation; "award approved" is derived from the memo's approval.
     check("tenders_status_check", sql`${t.status} in ('draft', 'open', 'evaluation')`),
     check("tenders_reference_check", sql`${t.reference} ~ '^DEMO-[0-9]{4}-[0-9]{2}$'`),
+    check("tenders_scores_lock_check", sql`(${t.scoresLockedAt} is null) = (${t.scoresLockedBy} is null)`),
   ],
 );
 

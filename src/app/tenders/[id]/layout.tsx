@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { BlindScoringBanner } from "@/components/blind-scoring-banner";
 import { CountrySwitch } from "@/components/country-switch";
 import { TenderNav } from "@/components/tender-nav";
 import { TenderStatus } from "@/components/tender-status";
 import { TenderSwitcher } from "@/components/tender-switcher";
 import { getTenderCountries, getTenderHeader, listTenders } from "@/db/queries/tenders";
 import { CATEGORY_LABELS, TENDER_TYPE_LABELS } from "@/domain/labels";
+import { getBlinding } from "@/db/queries/blinding";
 import { getNegotiationCounts } from "@/db/queries/negotiation";
 import { getCurrentUser } from "@/lib/current-user";
 
@@ -15,7 +17,7 @@ export default async function TenderLayout({ children, params }: LayoutProps<"/t
   const [tender, countries, user, tenders] = await Promise.all([getTenderHeader(id), getTenderCountries(id), getCurrentUser(), listTenders()]);
   if (!tender) notFound();
   // After the 404 check: the count's queries need a valid tender id.
-  const negotiation = await getNegotiationCounts(tender.id);
+  const [negotiation, blinding] = await Promise.all([getNegotiationCounts(tender.id), getBlinding(tender.id)]);
 
   return (
     <div className="space-y-4">
@@ -37,6 +39,7 @@ export default async function TenderLayout({ children, params }: LayoutProps<"/t
           <TenderNav tenderId={tender.id} negotiationOpen={negotiation.awaitingReply + negotiation.pendingConfirmation} />
         </div>
       </header>
+      <BlindScoringBanner blinding={blinding} />
       {children}
     </div>
   );

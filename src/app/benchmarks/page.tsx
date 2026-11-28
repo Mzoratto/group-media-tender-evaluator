@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import type Decimal from "decimal.js";
 import { getBenchmarkRecords, listBenchmarks, type BenchmarkRow } from "@/db/queries/benchmarks";
+import { getBlindersByTender } from "@/db/queries/blinding";
 import { BENCHMARK_METRICS, METRIC_LABELS, roleKey, type BenchmarkMetric } from "@/domain/benchmark";
 import { roleOptions } from "@/domain/benchmark-filters";
 import { summariseBenchmarks, type BenchmarkGroup } from "@/domain/benchmark-summary";
@@ -77,7 +78,10 @@ export default async function BenchmarksPage({ searchParams }: PageProps<"/bench
     year: Number(one(query.year)) || undefined,
     kind: one(query.kind),
   };
-  const [all, rows] = await Promise.all([getBenchmarkRecords(), listBenchmarks(filters)]);
+  const [all, listed, blinders] = await Promise.all([getBenchmarkRecords(), listBenchmarks(filters), getBlindersByTender()]);
+  // Blind scoring (DS3): a record taken from an offer of a tender the viewer sees blind names its source (sourceLabel
+  // and any other text) by bidder label.
+  const rows = listed.map((r) => (r.source ? (blinders.get(r.source.tenderId)?.deep(r) ?? r) : r));
   const countries = [...new Set(all.flatMap((r) => (r.countryCode ? [r.countryCode] : [])))].sort((a, b) => countryOrder(a) - countryOrder(b));
   const roles = roleOptions(all);
   const years = [...new Set(all.map((r) => r.year))].sort((a, b) => b - a);
