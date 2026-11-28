@@ -169,6 +169,32 @@ describe("buildMemo", () => {
     expect("openPoints" in buildMemo(inputs({ criteria: null }))).toBe(false);
     expect(memoHash(buildMemo(inputs({ criteria: null })))).toBe(memoHash(before));
   });
+
+  it("says which figures each offer's numbers come from once a revision is confirmed", () => {
+    const memo = buildMemo(
+      inputs({
+        figures: [
+          { agencyName: "Ombrevale Media Network", revision: { origin: { kind: "round", roundNo: 2 }, confirmedOn: "2026-11-26" } },
+          { agencyName: "Tessaride Collective", revision: { origin: { kind: "clarification", ref: "C-02" }, confirmedOn: "2026-11-27" } },
+          { agencyName: "Wrzosmark Media", revision: null },
+        ],
+      }),
+    );
+    expect(memo.figuresUsed).toEqual([
+      "Ombrevale Media Network: Revised in round 2, confirmed 26 Nov 2026.",
+      "Tessaride Collective: From the reply to clarification C-02, confirmed 27 Nov 2026.",
+      "Wrzosmark Media: First offer.",
+    ]);
+    expect(memoHash(memo)).not.toBe(memoHash(buildMemo(inputs())));
+  });
+
+  it("has no figures-used key without a confirmed revision, so the hash is unchanged", () => {
+    const before = buildMemo(inputs());
+    const firstOffers = buildMemo(inputs({ figures: [{ agencyName: "Wrzosmark Media", revision: null }] }));
+    expect("figuresUsed" in before).toBe(false);
+    expect("figuresUsed" in firstOffers).toBe(false);
+    expect(memoHash(firstOffers)).toBe(memoHash(before));
+  });
 });
 
 describe("memoHash", () => {

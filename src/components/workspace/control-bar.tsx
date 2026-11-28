@@ -38,7 +38,10 @@ function Segmented<T extends string>({ label, options, current, href }: { label:
   );
 }
 
-/** Matrix or clarifications, the cost shown in every column, and the scenario (all as links: the state is in the URL). */
+/**
+ * Matrix or clarifications, the cost shown in every column, and the scenario (all as links: the state is in the URL).
+ * `clarifications`: entries still waiting for an answer or a bidder's reply.
+ */
 export function ControlBar({ ws, clarifications }: { ws: Workspace; clarifications: number }) {
   const state: State = { tab: ws.tab, cost: ws.cost, scenario: ws.scenario.scenario };
   const href = (patch: Partial<State>) => workspaceHref(ws, { ...state, ...patch });
@@ -48,7 +51,7 @@ export function ControlBar({ ws, clarifications }: { ws: Workspace; clarificatio
         label="Show"
         options={[
           ["matrix", "Matrix"],
-          ["clarifications", `Clarifications log (${clarifications})`],
+          ["clarifications", `Clarifications log (${clarifications} open)`],
         ]}
         current={ws.tab}
         href={(tab) => href({ tab })}

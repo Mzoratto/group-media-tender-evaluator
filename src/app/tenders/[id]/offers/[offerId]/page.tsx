@@ -254,6 +254,11 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
               <VerificationPill verification={selected.verification} />
               <ReviewPill field={selected} />
             </div>
+            {selected.verification === "not_stated" && selected.value === null && (
+              <Link href={`${link(`/tenders/${id}?view=clarifications&ask=${selected.id}`)}#ask-bidder`} className="block text-sm font-medium underline">
+                Ask {review.agencyName} to state it (clarification)
+              </Link>
+            )}
             {flagsOf(selected).map((flag) => (
               <div key={flag.key} className="space-y-2 rounded-control bg-warn-bg/40 p-3">
                 <div className="flex flex-wrap items-center gap-1.5">

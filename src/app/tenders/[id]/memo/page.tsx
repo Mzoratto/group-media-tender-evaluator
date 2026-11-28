@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ScopeBlock } from "@/components/scope";
 import { MemoApprovalForm, PrintButton, ProposalForm } from "@/components/memo-approval";
-import { getMemo, type MemoStatus } from "@/db/queries/memo";
+import { getMemo, type MemoStatus, type OpenQuestionLink } from "@/db/queries/memo";
 import { dec, formatMoney, formatScore } from "@/domain/calc";
 import { approvalBlockers, type Memo, type MemoProposal } from "@/domain/memo";
 import { REVIEW_STATUS_LABELS } from "@/domain/compliance-copy";
@@ -127,7 +128,31 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function MemoBody({ memo }: { memo: Memo }) {
+/**
+ * An open question's link to the clarifications log (all countries: the memo is group level, D41): its request when
+ * one exists, else "Ask as a clarification" for a field the offer does not state; nothing for other open questions.
+ */
+function OpenQuestionAction({ tenderId, link }: { tenderId: string; link: OpenQuestionLink | undefined }) {
+  if (!link || (!link.clarification && !link.notStated)) return null;
+  const log = `/tenders/${tenderId}?view=clarifications&country=all`;
+  return (
+    <span className="print:hidden">
+      {" "}
+      {link.clarification ? (
+        <Link href={`${log}#clarification-${link.clarification.id}`} className="font-medium underline">
+          Clarification {link.clarification.ref}
+        </Link>
+      ) : (
+        <Link href={`${log}&ask=${link.offerFieldId}#ask-bidder`} className="font-medium underline">
+          Ask as a clarification
+        </Link>
+      )}
+    </span>
+  );
+}
+
+/** `links` (index-aligned with the open questions) only for the current memo; an approved snapshot shows none. */
+function MemoBody({ memo, links }: { memo: Memo; links?: { tenderId: string; openQuestions: OpenQuestionLink[] } }) {
   return (
     <div className="space-y-5 print:space-y-1.5 print:text-[10px] print:leading-snug">
       <OptionsTable memo={memo} />
@@ -187,7 +212,15 @@ function MemoBody({ memo }: { memo: Memo }) {
         </Section>
         <Section title={`Open questions for agencies (${memo.openQuestions.length})`}>
           <ul className="list-disc space-y-1 pl-5 text-sm print:space-y-0 print:text-[10px]">
-            <PrintLimited items={memo.openQuestions} render={(q) => `${q.agencyName}: ${q.text}`} />
+            <PrintLimited
+              items={memo.openQuestions}
+              render={(q, i) => (
+                <>
+                  {q.agencyName}: {q.text}
+                  {links && <OpenQuestionAction tenderId={links.tenderId} link={links.openQuestions[i]} />}
+                </>
+              )}
+            />
           </ul>
         </Section>
       </div>
@@ -196,6 +229,16 @@ function MemoBody({ memo }: { memo: Memo }) {
         <Section title={`Open points (${memo.openPoints.length})`}>
           <ul className="list-disc space-y-1 pl-5 text-sm print:space-y-0 print:text-[10px]">
             <PrintLimited items={memo.openPoints} render={(p) => p} />
+          </ul>
+        </Section>
+      )}
+
+      {memo.figuresUsed && (
+        <Section title="Figures used">
+          <ul className="list-disc space-y-0.5 pl-5 text-sm print:text-[10px]">
+            {memo.figuresUsed.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
           </ul>
         </Section>
       )}
@@ -208,7 +251,7 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
   const { id } = await params;
   const [data, user, view] = await Promise.all([getMemo(id), getCurrentUser(), getCountryView(id, (await searchParams).country)]);
   if (!data) notFound();
-  const { memo, status } = data;
+  const { memo, status, openQuestionLinks } = data;
   const firstComplete = memo.options.find((o) => o.complete)?.id ?? "";
   const blockers = approvalBlockers(memo, user, firstComplete);
 
@@ -261,7 +304,7 @@ export default async function MemoPage({ params, searchParams }: PageProps<"/ten
       <h3 className="label-caps border-t border-line pt-4 text-muted print:pt-1 print:text-[10px]">
         Computed evidence
       </h3>
-      <MemoBody memo={memo} />
+      <MemoBody memo={memo} links={{ tenderId: id, openQuestions: openQuestionLinks }} />
 
       <section aria-labelledby="approval-heading" className="card space-y-3 p-5 print:space-y-0.5 print:border-0 print:p-0">
         <h3 id="approval-heading" className="text-base font-extrabold print:text-[11px]">

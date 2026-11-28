@@ -103,7 +103,7 @@ test("the read-only drawer closes with its button and with Escape, and gives foc
   await expect(inspect).toBeFocused();
 });
 
-test("no ranks or award labels; near-ties read effectively equal with the gap; the clarifications log is empty", async ({ page }) => {
+test("no ranks or award labels; near-ties read effectively equal with the gap; the clarifications log lists the seeded entries", async ({ page }) => {
   await page.goto(base);
   const main = page.locator("main");
   for (const word of [/\bwinner\b/i, /\bhighest score\b/i, /\bcheapest group-wide network\b/i, /\brank(ed)? (1|first)\b/i, /#\d\b/]) {
@@ -112,7 +112,9 @@ test("no ranks or award labels; near-ties read effectively equal with the gap; t
   await expect(rowCells(page, /^Weighted score/).nth(0)).toContainText(/Effectively equal on score: [\d.]+ points apart/);
   await expect(rowCells(page, /^Normalised annual cost/).nth(0)).toContainText(/Effectively equal on cost: [\d.]+% apart/);
 
-  await page.getByRole("navigation", { name: "Show" }).getByRole("link", { name: /Clarifications log/ }).click();
+  await page.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Clarifications log (2 open)" }).click();
   await expect(page).toHaveURL(/view=clarifications/);
-  await expect(page.getByRole("region", { name: /Clarifications log/ })).toContainText("No clarifications logged yet");
+  const log = page.getByRole("region", { name: /Clarifications log/ });
+  await expect(log.getByRole("heading", { level: 3 })).toHaveText(["C-01", "C-02", "C-03"]);
+  await expect(log).not.toContainText("No clarifications logged yet");
 });
