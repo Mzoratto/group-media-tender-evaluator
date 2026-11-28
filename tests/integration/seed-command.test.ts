@@ -33,7 +33,8 @@ describe("npm run db:seed", () => {
   it("refuses production without --confirm production, before connecting", async () => {
     const result = await npm(["db:seed"], { DB_TARGET: "production" });
     expect(result.code).toBe(1);
-    expect(result.out).toContain("Refusing to seed production");
+    expect(result.out).toContain("Refusing to write to production");
+    expect(result.out).toContain("To proceed: DB_TARGET=production npm run db:seed -- --confirm production");
     expect(result.out).not.toContain("Seeded");
   });
 

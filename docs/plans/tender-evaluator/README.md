@@ -22,7 +22,7 @@ A reviewer gives it about three minutes. The demo path below must work perfectly
 - VAT, indexation, live FX feeds, valuing payment terms in money.
 - Live bidding engine (the e-auction is a log).
 - Storing uploaded files. Only the extracted text and its SHA-256 are kept.
-- Deploying without the owner's answers. Slice 13 (deployment, demo reset and README) deploys the app once the owner has chosen the host; until then the app only stays deployable (no local file writes at runtime, pooled DB connections). Migrations and the seed reach `production` only by the owner or with the owner's explicit OK (D26), through a guarded path: an explicit `--confirm production`, and the Neon branch check (`neon.branch_id` equals the production branch) before anything is written (D55).
+- Deploying on the owner's behalf. Slice 13 made the app deployable on any host (standalone build, `Dockerfile`, optional `vercel.json`) and wrote the steps in the project README; the owner deploys and runs the production commands himself (D59). Migrations and the seed reach `production` only through a guarded path: an explicit `--confirm production`, and the Neon branch check (`neon.branch_id` equals the production branch) before anything is written (D26, D55).
 - CI of any kind. No GitHub Actions, no PR review workflows. Reviews run on the owner's local PR-Agent runner.
 
 ## Architecture
@@ -75,7 +75,9 @@ flowchart LR
 | `ENABLE_LIVE_LLM` | app | 1 (badge), 9 (calls) | `true` enables uploads and live score suggestions. Default off. |
 | `ANTHROPIC_API_KEY` | `src/llm/anthropic.ts` | 1 (badge), 9 | Never logged, never sent to the client. |
 | `LLM_MODEL` | `src/llm/anthropic.ts` | 1 (badge), 9 | Model id for field extraction and score suggestions; `.env.example` suggests `claude-haiku-5-5` (D28). |
-| `LLM_MODEL_FLAGS` | `src/llm/anthropic.ts` | 9 | Model id for the contract-flags step; `.env.example` suggests `claude-sonnet-5-5`. Unset: the flags step uses `LLM_MODEL`. |
+| `LLM_MODEL_FLAGS` | `src/llm/anthropic.ts` | 9 | Optional model id for the contract-flags step; unset (the default since D57): the flags step uses `LLM_MODEL`. Kept to compare flags models with `npm run llm:check`. |
+| `CRON_SECRET` | `src/app/api/demo/reset/route.ts` | 13 | Host only. The demo reset route answers 404 unless a request carries `Authorization: Bearer <CRON_SECRET>`, and always when it is unset. |
+| `PRODUCTION_DATABASE_URL(_UNPOOLED)` | `seed/` | 12, 13 | Owner's machine only, never the host: `db:seed`, `demo:reset` and `db:migrate:production` against `production`, each behind `--confirm production` and the branch check. |
 
 Live mode = `ENABLE_LIVE_LLM === "true"` and `ANTHROPIC_API_KEY` and `LLM_MODEL` set (`LLM_MODEL_FLAGS` is optional). Anything else is offline mode, and the badge and the footer name exactly the variables that are missing (names only).
 
@@ -193,7 +195,7 @@ Criteria (sum 100): Price 40 (commercial, formula); Commercial terms 10 (commerc
 | 13 | [Deployment, demo reset and project README](slice-13-deployment-readme.md) (absorbs slice 14) | 01–09 | |
 | DS3 | Blind mode and score locking (D53, D54) | 08 | |
 
-Order of work after PR #16 (owner, D58): 13 (deployment and README), 10 (contract tracker), 12 (negotiation and e-auction log), 11 (reporting dashboard and exports), DS3 (blind scoring and score locking) last. Slice 13 waits for the owner's answers before it is built. One PR at a time, each stopped for review. Each slice after 13 adds its tables to the demo reset and its row to the README's module table.
+Order of work after PR #16 (owner, D58): 13 (deployment and README), 10 (contract tracker), 12 (negotiation and e-auction log), 11 (reporting dashboard and exports), DS3 (blind scoring and score locking) last. One PR at a time, each stopped for review. Each slice after 13 adds its tables to the demo reset (`seed/demo-tables.ts`; a unit test fails if a schema table is missing) and its row to the project README's module table.
 
 Slices 01–09 and 07b are the MVP. After slice 09 is merged: run the demo path with no API key and report before slice 10.
 
@@ -261,6 +263,7 @@ Order change from the brief: the role switcher and audit log move from slice 3 t
 | D56 | Ownership as a contract flag rule: when creative work or campaign data is stated as owned by the agency or shared, the rules raise "Ownership not solely with the client" (term to negotiate) with the quoted passage. "Ownership … unclear" stays for ownership mentioned but left open, and "not stated" stays an open question. Seeded case: Oltenvia's campaign data shared between client and agency. Day-rate roles are grouped, compared and filtered on a normalised name (case and surrounding spaces ignored) and shown as most records state them | owner, after PR #15 |
 | D57 | Models (after PR #16): Haiku for both calls, `LLM_MODEL=claude-haiku-5-5` with `LLM_MODEL_FLAGS` unset (optional, falls back to `LLM_MODEL`). Basis: both models found every expected flag their prompt could name in every saved run, on four synthetic documents; summary and limits in `docs/extraction-checks/README.md`. The seed's recordings are re-recorded once with Haiku for both and the updated flags prompt | owner, after PR #16 |
 | D58 | Remaining work, in order: 13 deployment, demo reset and project README (slice 14 merged into it); 10 contract tracker; 12 negotiation and e-auction log as one slice (revised-offer rounds, auction rounds, savings against each agency's first offer, the full clarifications log; DS4 merged into it), where text sent to a bidder never contains another bidder's figures; 11 reporting dashboard and exports; DS3 blind scoring and score locking last | owner, after PR #16 |
+| D59 | Deployment (owner's answers to slice 13): host-agnostic. Next.js standalone output and a `Dockerfile`; nothing host-specific in the app; host settings only in the README's deployment notes and one optional `vercel.json` (a static Vercel schedule). The answer left the host open between Coolify on the owner's server and Vercel, so both are documented. Address: the host's default domain. The owner runs the production migrations and seed himself, in the order the README gives; the assistant never connects to production. Live mode off on the public demo; the README has a placeholder for the owner's screen recording of a live upload. Demo reset nightly at 03:00 Europe/Prague, sent by the host's scheduler, plus `npm run demo:reset`. The repository becomes public later: before that, the full git history is scanned for secrets and real company or agency names (reported, never rewritten), and 4–6 compressed screenshots go into `docs/screenshots`. README: Marco Zoratto with a contact line he fills in, MIT licence, a short "How this was built"; no real employer named anywhere | owner, slice 13 |
 
 ## Verification commands (every slice)
 
@@ -290,7 +293,7 @@ Manual check in the running app: `npm run db:migrate && npm run db:seed && npm r
 | DS2 | Evaluation workspace | ☑ | #12 |
 | 08 | Tender setup and draft brief | ☑ | #16 |
 | 09 | Live extraction and live suggestions | ☑ | #14 |
-| 13 | Deployment, demo reset and project README (plan written; waiting for the owner's answers) | ☐ | |
+| 13 | Deployment, demo reset and project README | ☑ | #18 |
 | 10 | Contract tracker | ☐ | |
 | 12 | Negotiation and e-auction log (with the clarifications log) | ☐ | |
 | 11 | Reporting dashboard and exports | ☐ | |

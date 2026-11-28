@@ -1,0 +1,16 @@
+# Never in the image: secrets and local state.
+.env*
+!.env.example
+.git
+node_modules
+.next
+out
+coverage
+test-results
+playwright-report
+*.log
+.DS_Store
+# Not needed to build or run.
+docs
+Dockerfile
+.dockerignore

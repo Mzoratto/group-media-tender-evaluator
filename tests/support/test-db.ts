@@ -1,32 +1,20 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { RetryingPool } from "../../src/db/retrying-pool";
-import { resolveDatabaseUrls } from "../../src/db/target";
-import { seedDatabase } from "../../seed/seed";
-import { SAMPLE_TENDER_ID } from "../../seed/data/sample-tender";
-import { MAIN_TENDER_ID } from "../../seed/data/tender";
+import { loadEnvLocal, resolveDatabaseUrls } from "../../src/db/target";
 
 /**
- * Puts the Neon "test" branch back to the seeded state: removes the visitor data the seed does not restore
- * (D20: Legal review items, memo approvals and proposals, scores people added; tenders created through the setup
- * form and offers added through the upload page, with everything that hangs off them) and re-runs the idempotent
- * seed, which writes the seeded scores again. Every e2e file calls it before it starts, so no file depends on another
+ * Puts the Neon "test" branch back to the seeded state with the demo reset (D25): every demo table emptied and
+ * re-seeded in one transaction, so visitor data of any kind (scores, Legal reviews, memo approvals, tenders made with
+ * the setup form, uploaded offers) is gone. Every e2e file calls it before it starts, so no file depends on another
  * having run first. resolveDatabaseUrls refuses to run if the test URLs equal the dev/demo URLs.
  */
 export async function resetTestDatabase(): Promise<void> {
-  const urls = resolveDatabaseUrls("test");
-  const pool = new RetryingPool({ connectionString: urls.direct, max: 1 });
-  try {
-    await pool.query("delete from review_items");
-    await pool.query("delete from memo_approvals");
-    await pool.query("delete from scores");
-    await pool.query("delete from memo_proposals");
-    await pool.query("delete from tenders where id <> all($1::uuid[])", [[MAIN_TENDER_ID, SAMPLE_TENDER_ID]]);
-    await pool.query("delete from offers where source <> 'seed'");
-  } finally {
-    await pool.end();
-  }
-  await seedDatabase(urls.direct);
+  // The seed loads src/db/index.ts, which reads DATABASE_URL when it loads; global setup runs before any test
+  // environment is applied. As the scripts do: .env.local into process.env first (values already set win), then import.
+  loadEnvLocal();
+  const { resetDemo } = await import("../../seed/reset");
+  await resetDemo(resolveDatabaseUrls("test").direct);
 }
 
 /** Runs one statement on the test branch, for e2e tests that need a state the UI cannot reach quickly. */

@@ -20,7 +20,9 @@
     "llm:check": "tsx scripts/llm-check.ts",
     "llm:record": "tsx scripts/llm-record.ts",
     "llm:rescore": "tsx scripts/llm-rescore.ts",
-    "llm:flags": "tsx scripts/llm-flags.ts"
+    "llm:flags": "tsx scripts/llm-flags.ts",
+    "demo:reset": "tsx seed/reset-cli.ts",
+    "db:migrate:production": "tsx seed/migrate-production-cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
