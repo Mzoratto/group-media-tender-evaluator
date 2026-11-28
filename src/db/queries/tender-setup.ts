@@ -81,20 +81,34 @@ export async function getTenderSetup(tenderId: string): Promise<TenderSetup | nu
   };
 }
 
-/** For a new tender: the next free reference, and the latest real tender's rates as suggestions the buyer saves. */
+/**
+ * For a new tender: the next free reference, and per currency the rate of the latest real tender that has one, as a
+ * suggestion the buyer saves. Per currency, not one tender: a tender in euro markets only has no CZK rate to offer.
+ * Seeded tenders share a creation time, so the reference breaks the tie and the choice is stable.
+ */
 export async function getNewTenderDefaults(year: number): Promise<{ reference: string; fx: Partial<Record<Currency, { rate: string; date: string; source: string }>> }> {
-  const all = await db.select({ id: tenders.id, reference: tenders.reference, isSample: tenders.isSample }).from(tenders).orderBy(desc(tenders.createdAt));
-  const latest = all.find((t) => !t.isSample);
-  const rows = latest ? await db.select().from(tenderFxRates).where(eq(tenderFxRates.tenderId, latest.id)) : [];
+  const [all, rates] = await Promise.all([
+    db.select({ reference: tenders.reference }).from(tenders),
+    db
+      .select({ currency: tenderFxRates.currency, rate: tenderFxRates.ratePerEur, date: tenderFxRates.rateDate, source: tenderFxRates.sourceLabel })
+      .from(tenderFxRates)
+      .innerJoin(tenders, eq(tenders.id, tenderFxRates.tenderId))
+      .where(eq(tenders.isSample, false))
+      .orderBy(desc(tenders.createdAt), desc(tenders.reference)),
+  ]);
   const currencies = new Set(COUNTRY_CODES.map(countryCurrency));
+  const fx: Partial<Record<Currency, { rate: string; date: string; source: string }>> = {};
+  for (const r of rates) {
+    const currency = r.currency as Currency;
+    if (currency === "EUR" || !currencies.has(currency) || fx[currency]) continue;
+    fx[currency] = { rate: r.rate, date: r.date, source: r.source };
+  }
   return {
     reference: nextReference(
       all.map((t) => t.reference),
       year,
     ),
-    fx: Object.fromEntries(
-      rows.filter((r) => r.currency !== "EUR" && currencies.has(r.currency as Currency)).map((r) => [r.currency, { rate: r.ratePerEur, date: r.rateDate, source: r.sourceLabel }]),
-    ),
+    fx,
   };
 }
 

@@ -6,7 +6,8 @@ import { ScoreBadge } from "@/components/award-badges";
 import { FlagBadge } from "@/components/flag-badge";
 import { ScoreForm, SuggestScoreForm, SuggestionForm } from "@/components/score-forms";
 import { ActionButton, UnlockScoresForm } from "@/components/blind-scoring-forms";
-import { getBlinding, type TenderBlinding } from "@/db/queries/blinding";
+import { getBlinding, getScoresBeforeBlinding, type TenderBlinding } from "@/db/queries/blinding";
+import { BLIND_QUALITY_REASON, blindBarsScore } from "@/domain/blinding";
 import { ScoreToleranceForm } from "@/components/settings-forms";
 import {
   compareAwardOptions,
@@ -71,6 +72,7 @@ function HandScoreCell({
   user,
   live,
   locked,
+  blindBarred,
 }: {
   cell: HandCell;
   criterion: ScoringCriterion;
@@ -81,6 +83,8 @@ function HandScoreCell({
   live: boolean;
   /** D54: locked scores take no change, so no form is offered. */
   locked: boolean;
+  /** Blind mode on, scores open, a quality criterion, and this user sees the names: no score (owner, after PR #23). */
+  blindBarred: boolean;
 }) {
   const mine = cell.entries.find((e) => e.scorerId === user.id) ?? null;
   const s = cell.suggestion;
@@ -110,6 +114,8 @@ function HandScoreCell({
           {s.status === "pending" &&
             (locked ? (
               <p className="text-xs text-muted">Scores are locked: this suggestion waits until procurement unlocks them.</p>
+            ) : blindBarred ? (
+              <p className="text-xs text-muted">{BLIND_QUALITY_REASON}</p>
             ) : user.role === "legal" ? (
               <p className="text-xs text-muted">Users with the Legal role do not score offers.</p>
             ) : (
@@ -122,7 +128,7 @@ function HandScoreCell({
         </div>
       )}
 
-      {live && !locked && s?.status !== "pending" && user.role !== "legal" && (
+      {live && !locked && !blindBarred && s?.status !== "pending" && user.role !== "legal" && (
         <SuggestScoreForm
           label={`Suggest a score: ${label}`}
           action={suggestScore.bind(null, { tenderId, offerId: offer.offerId, criterionId: criterion.id })}
@@ -159,6 +165,15 @@ function HandScoreCell({
         !s && <p className="text-xs text-muted">Users with the Legal role do not score offers.</p>
       ) : locked ? (
         <p className="text-xs text-muted">{mine ? `Your score: ${mine.score}. ` : ""}Scores are locked: no changes until procurement unlocks them.</p>
+      ) : blindBarred ? (
+        <div className="space-y-1">
+          <button type="button" className="btn btn-secondary text-xs" disabled aria-describedby={`blind-${criterion.id}-${offer.offerId}`}>
+            {mine ? `Your score: ${mine.score}` : "Add your score"}
+          </button>
+          <p id={`blind-${criterion.id}-${offer.offerId}`} className="text-xs text-muted">
+            {BLIND_QUALITY_REASON}
+          </p>
+        </div>
       ) : (
         <details className="text-sm">
           <summary className="cursor-pointer text-xs font-bold text-ink underline">{mine ? `Your score: ${mine.score} (change)` : "Add your score"}</summary>
@@ -220,7 +235,15 @@ function ScoringControls({ tenderId, blinding, role }: { tenderId: string; blind
         {state.scoresLocked ? (
           <UnlockScoresForm action={unlockQualityScores.bind(null, tenderId)} enabled={procurement} auditHref={auditHref} />
         ) : (
-          <ActionButton action={lockQualityScores.bind(null, tenderId)} label="Lock scores" enabled={procurement} auditHref={auditHref} variant="btn-primary" />
+          <ActionButton
+            action={lockQualityScores.bind(null, tenderId)}
+            label="Lock scores"
+            enabled={procurement}
+            auditHref={auditHref}
+            variant="btn-primary"
+            id="lock-scores"
+            focusAfter="unlock-reason"
+          />
         )}
         {!procurement && <p className="text-xs text-muted">{notYours}</p>}
       </div>
@@ -231,11 +254,13 @@ function ScoringControls({ tenderId, blinding, role }: { tenderId: string; blind
 export default async function ScoringPage({ params, searchParams }: PageProps<"/tenders/[id]/scoring">) {
   await connection();
   const { id } = await params;
-  const [rawScoring, inputs, user, blinding] = await Promise.all([getScoring(id), getCostInputs(id), getCurrentUser(), getBlinding(id)]);
+  const [rawScoring, inputs, user, blinding, rawBeforeBlinding] = await Promise.all([getScoring(id), getCostInputs(id), getCurrentUser(), getBlinding(id), getScoresBeforeBlinding(id)]);
   if (!rawScoring || !inputs) notFound();
   // DS3: a blinded scorer sees Bidder A, B… in everything this page renders, option labels included.
   const scoring = blinding.blinder.deep(rawScoring);
+  const beforeBlinding = blinding.blinder.deep(rawBeforeBlinding);
   const locked = blinding.state.scoresLocked;
+  const barred = (c: ScoringCriterion) => blindBarsScore(blinding.state, c.kind, user.role);
   // Award options on the expected scenario (the composition of the best mix depends on the cost scenario).
   const options = blinding.blinder.deep(awardScenarios(scenarioOffers(inputs, dec("1")), inputs.countries, inputs.tender.coordinationCostEur));
   const byScore = compareAwardOptions(options, scoring);
@@ -273,6 +298,34 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
       </div>
 
       <ScoringControls tenderId={id} blinding={blinding} role={user.role} />
+
+      {blinding.state.blindMode && (
+        <section aria-labelledby="before-blinding-heading" className="space-y-2">
+          <h3 id="before-blinding-heading" className="text-base font-extrabold">
+            Scored before blinding
+          </h3>
+          <p className="max-w-3xl text-sm text-muted">
+            Quality scores given by someone who sees the bidders&apos; names. Nobody who sees the names can score a quality criterion while blind
+            scoring is on, so these were all given before it was switched on.
+          </p>
+          {beforeBlinding.length === 0 ? (
+            <p className="text-sm text-muted">None: every quality score came from a blinded scorer.</p>
+          ) : (
+            <ul className="card divide-y divide-line" aria-label="Quality scores given before blinding">
+              {beforeBlinding.map((b) => (
+                <li key={`${b.offerId}-${b.criterionName}-${b.scorerName}`} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5 text-sm">
+                  <span>
+                    <span className="font-bold">{b.criterionName}</span> · {b.agencyName}
+                  </span>
+                  <span className="text-muted">
+                    <span className="font-extrabold tabular-nums text-ink">{b.score}</span> by {b.scorerName}, {formatCalendarDate(todayInPrague(b.updatedAt))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="summary-heading" className="space-y-3">
         <h3 id="summary-heading" className="text-base font-extrabold">
@@ -392,10 +445,10 @@ export default async function ScoringPage({ params, searchParams }: PageProps<"/
                       ) : inView ? (
                         <div data-scope="offer" className="space-y-1">
                           <p className="label-caps text-muted">Whole offer · scored once per agency</p>
-                          <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} locked={locked} />
+                          <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} locked={locked} blindBarred={barred(c)} />
                         </div>
                       ) : (
-                        <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} locked={locked} />
+                        <HandScoreCell cell={o.hand[c.id]} criterion={c} offer={o} tenderId={id} user={user} live={live} locked={locked} blindBarred={barred(c)} />
                       )}
                     </td>
                   ))}

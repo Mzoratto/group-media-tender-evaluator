@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { TenderForm } from "@/components/tender-form";
 import { formValuesFromSetup } from "@/components/tender-form-values";
+import { CRITERIA_LOCK_MESSAGE } from "@/db/mutations/blind-scoring";
+import { getBlinding } from "@/db/queries/blinding";
 import { getMissingReferenceCpms, getTenderSetup } from "@/db/queries/tender-setup";
 import { CHANNEL_LABELS, type Channel } from "@/domain/calc";
 import { countryName } from "@/domain/countries";
@@ -18,7 +20,7 @@ export default async function SetupPage({ params, searchParams }: Props) {
   const query = await searchParams;
   const setup = await getTenderSetup(id);
   if (!setup) notFound();
-  const missing = await getMissingReferenceCpms(id);
+  const [missing, blinding] = await Promise.all([getMissingReferenceCpms(id), getBlinding(id)]);
   const country = typeof query.country === "string" ? query.country : null;
 
   return (
@@ -64,6 +66,7 @@ export default async function SetupPage({ params, searchParams }: Props) {
         action={updateTenderAction.bind(null, id)}
         countriesWithOfferFields={setup.countriesWithOfferFields}
         scoredCriterionIds={setup.scoredCriterionIds}
+        criteriaLock={blinding.state.scoresLocked ? { reason: CRITERIA_LOCK_MESSAGE, unlockHref: `/tenders/${id}/scoring#controls-heading` } : null}
       />
     </div>
   );

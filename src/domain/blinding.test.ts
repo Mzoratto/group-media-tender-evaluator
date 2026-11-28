@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
-import { bidderLabel, bidderLabels, makeBlinder, NO_BLINDING, viewerIsBlinded } from "./blinding";
+import { bidderLabel, bidderLabels, blindBarsScore, makeBlinder, NO_BLINDING, viewerIsBlinded } from "./blinding";
 
 const bidders = [
   { offerId: "o-3", agencyName: "Wrzosmark Media", receivedOn: "2026-11-19" },
@@ -20,6 +20,22 @@ describe("viewerIsBlinded (D53, D54)", () => {
     expect(viewerIsBlinded({ blindMode: true, scoresLocked: false }, "legal")).toBe(false);
     expect(viewerIsBlinded({ blindMode: false, scoresLocked: false }, "media")).toBe(false);
     expect(viewerIsBlinded({ blindMode: true, scoresLocked: true }, "media")).toBe(false);
+  });
+});
+
+describe("blindBarsScore (owner, after PR #23)", () => {
+  const open = { blindMode: true, scoresLocked: false };
+  it("bars someone who sees the names from quality criteria while blind and open", () => {
+    expect(blindBarsScore(open, "quality", "procurement")).toBe(true);
+    expect(blindBarsScore(open, "quality", "legal")).toBe(true);
+  });
+
+  it("leaves commercial criteria to procurement, quality to the blinded scorers, and everything once blind mode is off", () => {
+    expect(blindBarsScore(open, "commercial", "procurement")).toBe(false);
+    expect(blindBarsScore(open, "quality", "media")).toBe(false);
+    expect(blindBarsScore({ blindMode: false, scoresLocked: false }, "quality", "procurement")).toBe(false);
+    // Locked scores are refused by the lock itself, with its own reason.
+    expect(blindBarsScore({ blindMode: true, scoresLocked: true }, "quality", "procurement")).toBe(false);
   });
 });
 

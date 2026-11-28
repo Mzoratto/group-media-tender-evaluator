@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { recordChanges } from "@/db/audit";
-import { tenders } from "@/db/schema";
+import { criteria, tenders } from "@/db/schema";
+import { BLIND_QUALITY_REASON, blindBarsScore } from "@/domain/blinding";
 import type { RoleActor } from "./compliance";
 import type { MutationResult } from "./tender-settings";
 
@@ -26,16 +27,29 @@ async function lockedTender(tx: Tx, tenderId: string) {
   return t;
 }
 
-/** Called inside every transaction that writes a score or a score suggestion: refuses while scores are locked. */
-export async function requireScoresOpen(tx: Tx, tenderId: string): Promise<void> {
-  const [t] = await tx.select({ lockedAt: tenders.scoresLockedAt }).from(tenders).where(eq(tenders.id, tenderId)).for("share");
+/**
+ * Called inside every transaction that writes a score or a score suggestion: refuses while scores are locked, and a
+ * quality criterion to someone who sees the names while blind mode is on (owner, after PR #23).
+ */
+export async function requireMayScore(tx: Tx, input: { tenderId: string; criterionId: string }, actor: RoleActor): Promise<void> {
+  const [t] = await tx
+    .select({ blindMode: tenders.blindMode, lockedAt: tenders.scoresLockedAt })
+    .from(tenders)
+    .where(eq(tenders.id, input.tenderId))
+    .for("share");
   if (!t) throw new Error("Tender not found");
   if (t.lockedAt) throw new Error(LOCK_MESSAGE);
+  const [c] = await tx.select({ kind: criteria.kind }).from(criteria).where(and(eq(criteria.id, input.criterionId), eq(criteria.tenderId, input.tenderId)));
+  if (!c) throw new Error("Criterion not found in this tender");
+  if (blindBarsScore({ blindMode: t.blindMode, scoresLocked: false }, c.kind, actor.role)) throw new Error(BLIND_QUALITY_REASON);
 }
 
-/** True when the tender's quality scores are locked (a procurement proposal needs it, D54). */
-export async function scoresLocked(tenderId: string): Promise<boolean> {
-  const [t] = await db.select({ lockedAt: tenders.scoresLockedAt }).from(tenders).where(eq(tenders.id, tenderId));
+export const CRITERIA_LOCK_MESSAGE =
+  "Quality scores are locked: criteria and weights cannot change until procurement unlocks the scores on the Scoring tab, with a reason.";
+
+/** Read inside the tender update before criteria are compared: locked scores freeze criteria and weights too. */
+export async function scoresLockedFor(tx: Tx, tenderId: string): Promise<boolean> {
+  const [t] = await tx.select({ lockedAt: tenders.scoresLockedAt }).from(tenders).where(eq(tenders.id, tenderId)).for("share");
   return t?.lockedAt != null;
 }
 

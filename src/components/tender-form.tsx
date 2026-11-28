@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CHANNEL_LABELS, CHANNELS, type Channel } from "@/domain/calc";
 import { COUNTRIES, countryName } from "@/domain/countries";
@@ -40,7 +41,39 @@ type Props = {
   /** Edit only: countries where offers have fields (removing one asks first), and criteria people scored. */
   countriesWithOfferFields?: string[];
   scoredCriterionIds?: string[];
+  /**
+   * Edit only: set while quality scores are locked (owner, after PR #23). The criteria are shown read-only and sent as
+   * they are, so the rest of the setup can still be saved; unlocking on the Scoring tab reopens them.
+   */
+  criteriaLock?: { reason: string; unlockHref: string } | null;
 };
+
+function LockedCriteria({ rows, lock }: { rows: CriterionRow[]; lock: { reason: string; unlockHref: string } }) {
+  return (
+    <>
+      <p role="note" className="rounded-card bg-ask-bg p-3 text-sm text-ask-fg">
+        {lock.reason}{" "}
+        <Link href={lock.unlockHref} className="font-bold underline">
+          Unlock the scores on the Scoring tab
+        </Link>
+      </p>
+      <ol className="divide-y divide-line rounded-control border border-line" aria-label="Evaluation criteria (locked)">
+        {rows.map((c, i) => (
+          <li key={c.key} className="flex flex-wrap items-baseline justify-between gap-2 p-3 text-sm">
+            {(["id", "name", "kind", "method", "weight", "description"] as const).map((f) => (
+              <input key={f} type="hidden" name={`criteria.${i}.${f}`} value={c[f]} />
+            ))}
+            <span className="font-bold">{c.name}</span>
+            <span className="text-muted">
+              {c.kind === "commercial" ? "Commercial" : "Quality"} · {c.method === "price_formula" ? "price formula" : "people, 1 to 5"} · weight{" "}
+              <span className="font-extrabold tabular-nums text-ink">{c.weight}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
 
 const EVEN_SPLIT: Record<Channel, string> = { tv: "20", online_video: "20", display: "20", paid_social: "20", ooh: "20" };
 
@@ -70,7 +103,7 @@ function Remaining({ total, unit, decimals }: { total: number | null; unit: stri
   return <span className="pill pill-warn">{left > 0 ? `${left.toFixed(decimals)}${unit} left to allocate` : `${(-left).toFixed(decimals)}${unit} over 100`}</span>;
 }
 
-export function TenderForm({ mode, initial, action, countriesWithOfferFields = [], scoredCriterionIds = [] }: Props) {
+export function TenderForm({ mode, initial, action, countriesWithOfferFields = [], scoredCriterionIds = [], criteriaLock = null }: Props) {
   const base = useId();
   const [state, formAction, pending] = useActionState(action, { status: "idle" } as ConfirmableFormState);
   const [v, setV] = useState(initial);
@@ -293,6 +326,10 @@ export function TenderForm({ mode, initial, action, countriesWithOfferFields = [
           </span>
           <FieldError ctx={ctx} name="criteria" />
         </div>
+        {criteriaLock ? (
+          <LockedCriteria rows={v.criteria} lock={criteriaLock} />
+        ) : (
+        <>
         <ol className="space-y-3">
           {v.criteria.map((c, i) => {
             const scored = c.id !== "" && scoredCriterionIds.includes(c.id);
@@ -358,6 +395,8 @@ export function TenderForm({ mode, initial, action, countriesWithOfferFields = [
         <button type="button" onClick={addCriterion} className="btn btn-secondary">
           Add a criterion
         </button>
+        </>
+        )}
         {mode === "create" ? (
           <TextField
             ctx={ctx}
