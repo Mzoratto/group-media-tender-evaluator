@@ -27,11 +27,14 @@ function subject(r: AuditRow): string {
   if (r.entity === "tender_channel_split") return `${label} · ${countryName(parts[0])} · ${CHANNEL_LABELS[parts[1] as Channel] ?? parts[1]}`;
   if (r.entity === "criterion") return `${label} · ${r.criterionName ?? "removed criterion"}`;
   if (r.entity === "contract") return `${label} · ${r.contractSupplier ?? "removed contract"}`;
-  if (r.entity === "offer_field" && r.fieldKey) {
+  if ((r.entity === "offer_field" || r.entity === "negotiation_revision") && r.fieldKey) {
     const country = r.fieldCountry ? ` · ${countryName(r.fieldCountry)}` : "";
     return `${label} · ${r.agencyName ?? "removed offer"} · ${FIELD_LABELS[r.fieldKey] ?? r.fieldKey}${country}`;
   }
   if (r.entity === "offer") return `${label} · ${r.agencyName ?? "removed offer"}`;
+  if (r.entity === "negotiation_round") return `${label} · ${r.agencyName ?? "removed offer"}`;
+  // A request to one bidder names it; a bidder's question never names who asked.
+  if (r.entity === "clarification") return r.agencyName ? `${label} · request to ${r.agencyName}` : `${label} · bidder question`;
   if (r.entity === "review_item") {
     // entityId: "<offer id>:<flag | checklist_item>:<flag key or item id>"
     const [, subjectType, flagType] = r.entityId.split(":");

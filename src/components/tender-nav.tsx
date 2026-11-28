@@ -5,7 +5,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { withCountry } from "@/lib/country-view";
 import { LinkPending } from "./link-pending";
 
-export function TenderNav({ tenderId }: { tenderId: string }) {
+/** `negotiationOpen`: rounds awaiting a reply plus revised figures awaiting confirmation (slice 12), shown on the tab. */
+export function TenderNav({ tenderId, negotiationOpen = 0 }: { tenderId: string; negotiationOpen?: number }) {
   const pathname = usePathname();
   // The country view (D40) stays active across tabs; other page parameters do not.
   const country = useSearchParams().get("country");
@@ -37,6 +38,12 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
             }`}
           >
             {item.label}
+            {item.href === `${base}/negotiation` && negotiationOpen > 0 && (
+              <span className={`ml-1.5 rounded-full px-1.5 text-label font-extrabold tabular-nums ${active ? "bg-on-carbon text-carbon" : "bg-warn-bg text-warn-fg"}`}>
+                {negotiationOpen}
+                <span className="sr-only"> awaiting a reply or a confirmation</span>
+              </span>
+            )}
             <LinkPending />
           </Link>
         );
