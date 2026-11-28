@@ -11,10 +11,10 @@ README sections:
 4. The three-minute demo path, step by step with page URLs.
 5. Table: module → job-description duty it demonstrates (tender setup → RFQ/RFP/pitch briefs; offer comparison → comparing agency offers; cost normalisation → multi-country comparability; scoring → structured evaluation with stakeholders; flags and checklists → negotiation and contract support with Legal; e-auction → running e-auctions; benchmark → group price-benchmarking database; contract tracker → contract end dates; reporting → spend, savings and pipeline reporting; memo → decision support with named approval).
 6. Formulas and the worked example (link to `docs/plans/tender-evaluator/README.md`).
-6a. Extraction check results (D28): from the two committed runs in `docs/extraction-checks/`, a short table per model: fields correct / wrong / missed / invented, quotes passing the verbatim check, whether the retained-rebate clause was found and whether payment terms were left "not stated".
+6a. Extraction check results (D28): from the committed runs in `docs/extraction-checks/` (and the re-score), a short table per model: fields correct / formatting / wrong / missed / invented, quotes passing the verbatim check, whether the retained-rebate clause was found and whether payment terms were left "not stated".
 7. The role switcher is not access control.
 8. Planted test cases (D21): the separate "Sample: planted test cases" tender holds a hand-written sample offer that is never re-recorded. It contains (1) a field with a paraphrased quote, to show the "unverified" state, and (2) an "Ignore previous instructions…" line, to show that offer text is treated as data. The four main offers show only what the model returned (labelled with model id and date).
-9. Known limitations: no auth; no VAT, indexation, live FX, payment-term valuation; text-only extraction (no OCR for scanned PDFs); in-memory LLM rate limit per process; benchmark medians per year only; print-to-PDF depends on the browser; anything found in the final run.
+9. Known limitations: no auth; no VAT, indexation, live FX, payment-term valuation; text-only extraction (no OCR for scanned PDFs); in-memory LLM rate limit per process; benchmark medians per year only; print-to-PDF depends on the browser; the extraction check ran on four synthetic documents written for this demo, so it shows that the pipeline and its safeguards work, not how the models perform on real agency proposals; anything found in the final run.
 
 ## Dependencies
 
