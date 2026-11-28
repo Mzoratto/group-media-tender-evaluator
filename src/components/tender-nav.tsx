@@ -17,6 +17,8 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
     { href: `${base}/scenarios`, label: "Scenarios" },
     { href: `${base}/scoring`, label: "Scoring" },
     { href: `${base}/compliance`, label: "Compliance" },
+    { href: `${base}/negotiation`, label: "Negotiation" },
+    { href: `${base}/auction`, label: "Auction" },
     { href: `${base}/memo`, label: "Memo" },
     { href: `${base}/brief`, label: "Brief" },
     { href: `${base}/setup`, label: "Setup" },

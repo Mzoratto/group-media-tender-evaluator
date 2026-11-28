@@ -9,6 +9,18 @@ import { seedClock, seedUuid } from "./ids";
 import { clearDemoData } from "./demo-tables";
 import { seedChecklistItems } from "./data/checklists";
 import { seedContracts } from "./data/contracts";
+import {
+  AUCTION_AGENCIES,
+  AUCTION_COUNTRY_PLANS,
+  AUCTION_CRITERIA_FIXED_DAYS_AGO,
+  AUCTION_FX,
+  AUCTION_TENDER_ID,
+  AUCTION_TENDER_TERMS,
+  AUCTION_TENDER_TITLE,
+  seedAuction,
+} from "./data/auction";
+import { seedClarifications } from "./data/clarifications";
+import { seedNegotiation } from "./data/negotiation";
 import { STANDARD_CRITERIA } from "@/domain/criteria-template";
 import { referenceCpmSnapshot } from "@/domain/reference-cpm";
 import { criterionId, seedScores } from "./data/scores";
@@ -53,7 +65,7 @@ type TenderSeed = {
   id: string;
   reference: string;
   title: string;
-  terms: typeof SEED_TENDER_TERMS | typeof SAMPLE_TENDER_TERMS;
+  terms: Pick<typeof schema.tenders.$inferInsert, keyof typeof SEED_TENDER_TERMS>;
   isSample: boolean;
   baselineLabel: string | null;
   plans: { code: string; currency: Currency; budget: string; split: Record<Channel, string> }[];
@@ -81,6 +93,9 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
   const clock = seedClock(now);
   const benchmarks = seedBenchmarkRecords(clock);
   const offers = await loadSeedOffers();
+  const auction = seedAuction(clock, now);
+  const negotiation = seedNegotiation(clock);
+  const clarificationSeed = seedClarifications(clock);
   const t = schema;
 
   const tenderSeeds: TenderSeed[] = [
@@ -105,6 +120,17 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
       plans: SAMPLE_COUNTRY_PLANS,
       fx: SAMPLE_FX,
       criteriaFixedOn: clock.daysAgo(SAMPLE_CRITERIA_FIXED_DAYS_AGO),
+    },
+    {
+      id: AUCTION_TENDER_ID,
+      reference: tenderReference(clock.year + 1, 2),
+      title: AUCTION_TENDER_TITLE,
+      terms: AUCTION_TENDER_TERMS,
+      isSample: true,
+      baselineLabel: null,
+      plans: AUCTION_COUNTRY_PLANS,
+      fx: AUCTION_FX,
+      criteriaFixedOn: clock.daysAgo(AUCTION_CRITERIA_FIXED_DAYS_AGO),
     },
   ];
 
@@ -185,7 +211,7 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
 
       await tx
         .insert(t.agencies)
-        .values(offers.map((o) => o.agency))
+        .values([...offers.map((o) => o.agency), ...AUCTION_AGENCIES.map(({ id, name, scope, homeCountry }) => ({ id, name, scope, homeCountry }))])
         .onConflictDoUpdate({ target: t.agencies.id, set: excludedExcept(t.agencies, ["id"]) });
 
       await tx
@@ -307,7 +333,44 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
         .values(contracts)
         .onConflictDoUpdate({ target: t.contracts.id, set: excludedExcept(t.contracts, ["id"]) });
 
-      // Criteria for both tenders; seeded scores and suggestions on the main tender only.
+      // Slice 12: the auction on its sample tender, then clarifications before the revisions that may cite them.
+      await tx.insert(t.auctions).values(auction.auction).onConflictDoUpdate({ target: t.auctions.id, set: excludedExcept(t.auctions, ["id"]) });
+      await tx
+        .insert(t.auctionParticipants)
+        .values(auction.participants)
+        .onConflictDoUpdate({ target: t.auctionParticipants.id, set: excludedExcept(t.auctionParticipants, ["id"]) });
+      await tx
+        .insert(t.auctionBids)
+        .values(auction.bids)
+        .onConflictDoUpdate({ target: t.auctionBids.id, set: excludedExcept(t.auctionBids, ["id"]) });
+      if (clarificationSeed.clarifications.length > 0) {
+        await tx
+          .insert(t.clarifications)
+          .values(clarificationSeed.clarifications)
+          .onConflictDoUpdate({ target: t.clarifications.id, set: excludedExcept(t.clarifications, ["id"]) });
+      }
+      if (clarificationSeed.recipients.length > 0) {
+        await tx
+          .insert(t.clarificationRecipients)
+          .values(clarificationSeed.recipients)
+          .onConflictDoUpdate({
+            target: [t.clarificationRecipients.clarificationId, t.clarificationRecipients.offerId],
+            set: excludedExcept(t.clarificationRecipients, ["clarificationId", "offerId"]),
+          });
+      }
+      if (negotiation.rounds.length > 0) {
+        await tx
+          .insert(t.negotiationRounds)
+          .values(negotiation.rounds)
+          .onConflictDoUpdate({ target: t.negotiationRounds.id, set: excludedExcept(t.negotiationRounds, ["id"]) });
+      }
+      if (negotiation.revisions.length > 0) {
+        await tx
+          .insert(t.negotiationRevisions)
+          .values(negotiation.revisions)
+          .onConflictDoUpdate({ target: t.negotiationRevisions.id, set: excludedExcept(t.negotiationRevisions, ["id"]) });
+      }
+      // Criteria for every tender; seeded scores and suggestions on the main tender only.
       await tx
         .insert(t.criteria)
         .values(
@@ -352,7 +415,7 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
     tenders: tenderSeeds.length,
     countries: tenderSeeds.reduce((n, s) => n + s.plans.length, 0),
     benchmarkRecords: benchmarks.length,
-    agencies: offers.length,
+    agencies: offers.length + AUCTION_AGENCIES.length,
     offerDocuments: offers.length,
     offerFields: offers.reduce((n, o) => n + o.fields.length, 0),
     offerFlagSuggestions: offers.reduce((n, o) => n + o.flagSuggestions.length, 0),
@@ -361,5 +424,9 @@ export async function seedDatabase(directUrl: string, now = new Date(), options:
     scores: scores.length,
     scoreSuggestions: suggestions.length,
     contracts: contracts.length,
+    auctionBids: auction.bids.length,
+    clarifications: clarificationSeed.clarifications.length,
+    negotiationRounds: negotiation.rounds.length,
+    negotiationRevisions: negotiation.revisions.length,
   };
 }

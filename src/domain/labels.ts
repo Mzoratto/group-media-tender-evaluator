@@ -93,6 +93,15 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   notice_days: "Notice period (days)",
   auto_renewal: "Renews automatically",
   renewal_term_months: "Renewal term (months)",
+  request_text: "Request",
+  reply_received_on: "Reply received",
+  revision: "Revised figure",
+  lot: "Lot",
+  held_on: "Held on",
+  participant: "Participant",
+  bid: "Bid",
+  question: "Question",
+  answer: "Answer",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -112,4 +121,8 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   tender_channel_split: "Channel split",
   criterion: "Criterion",
   contract: "Contract",
+  negotiation_round: "Negotiation round",
+  negotiation_revision: "Revised figure",
+  auction: "E-auction",
+  clarification: "Clarification",
 };
