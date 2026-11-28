@@ -18,7 +18,8 @@
     "offers:generate": "tsx seed/offers/generate.ts",
     "llm:models": "tsx scripts/llm-models.ts",
     "llm:check": "tsx scripts/llm-check.ts",
-    "llm:record": "tsx scripts/llm-record.ts"
+    "llm:record": "tsx scripts/llm-record.ts",
+    "llm:rescore": "tsx scripts/llm-rescore.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

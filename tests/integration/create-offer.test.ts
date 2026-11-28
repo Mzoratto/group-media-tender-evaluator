@@ -3,7 +3,11 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { type Actor } from "@/db/audit";
 import { createOfferFromExtraction, type CreateOfferInput } from "@/db/mutations/create-offer";
-import { agencies, auditLog, offerDocuments, offerFields, offerFlagSuggestions, offers } from "@/db/schema";
+import { agencies, auditLog, llmCalls, offerDocuments, offerFields, offerFlagSuggestions, offers } from "@/db/schema";
+import { recordLlmCalls } from "@/db/mutations/llm-calls";
+import { getOfferLlmUsage } from "@/db/queries/llm-usage";
+import { LlmProviderError } from "@/llm/anthropic";
+import { metered, type LlmCall } from "@/llm/metered";
 import { resolveDatabaseUrls } from "@/db/target";
 import { extractText } from "@/extract";
 import { extractOffer } from "@/llm/extraction";
@@ -66,6 +70,8 @@ const created: { offerIds: string[]; agencyIds: string[] } = { offerIds: [], age
 
 afterAll(async () => {
   if (created.offerIds.length > 0) {
+    // Deleting an offer keeps its calls, unlinked: remove them first.
+    await db.delete(llmCalls).where(inArray(llmCalls.offerId, created.offerIds));
     await db.delete(auditLog).where(inArray(auditLog.entityId, created.offerIds));
     await db.delete(offers).where(inArray(offers.id, created.offerIds));
   }
@@ -160,5 +166,47 @@ describe("createOfferFromExtraction", () => {
       ),
     ).rejects.toThrow("A local agency covers its home country only (Poland).");
     expect(await db.select().from(agencies).where(eq(agencies.name, name))).toEqual([]);
+  });
+
+  it("records every call that used tokens with its model, and totals them per model for the offer", async () => {
+    const doc = await extractText({ name: "offer.txt", bytes: new TextEncoder().encode(OFFER_TEXT) });
+    const calls: LlmCall[] = [];
+    const provider = metered(
+      {
+        ...fakeProvider,
+        // The answer arrived (tokens used) but was unusable; then a request the provider refused (no usage).
+        suggestScore: async () => {
+          if (calls.some((c) => c.purpose === "suggest_score")) throw new LlmProviderError("Extraction failed (provider error)");
+          throw new LlmProviderError("not JSON", { model: "fake-fields-model", usage: { inputTokens: 7, outputTokens: 3 } });
+        },
+      },
+      (call) => calls.push(call),
+    );
+    const extraction = await extractOffer(provider, { doc, countries: ["PL"], terms: { requestedPaymentDays: 30, maxNoticeDays: 90, auditRightsRequired: true } });
+    const suggestInput = { criterion: { name: "Strategy", description: "" }, agencyName: "x", fields: [] };
+    await expect(provider.suggestScore(suggestInput)).rejects.toThrow("not JSON");
+    await expect(provider.suggestScore(suggestInput)).rejects.toThrow("provider error");
+
+    const result = await createOfferFromExtraction(
+      {
+        tenderId: MAIN_TENDER_ID,
+        agency: { kind: "new", name: `${AGENCY_NAME} C`, scope: "local", homeCountry: "PL" },
+        countries: ["PL"],
+        receivedOn: TODAY,
+        source: "paste",
+        document: { fileName: "Pasted text", format: doc.format, sha256: doc.sha256, blocks: doc.blocks },
+      },
+      extraction,
+      actor,
+    );
+    created.offerIds.push(result.offerId);
+    const [offer] = await db.select().from(offers).where(eq(offers.id, result.offerId));
+    created.agencyIds.push(offer.agencyId);
+    await recordLlmCalls({ tenderId: MAIN_TENDER_ID, offerId: result.offerId, userId: actor.id }, calls);
+
+    expect(await getOfferLlmUsage(result.offerId)).toEqual([
+      { model: "fake-fields-model", purposes: ["fields", "suggest_score"], calls: 2, failed: 1, inputTokens: 17, outputTokens: 13 },
+      { model: "fake-flags-model", purposes: ["flags"], calls: 1, failed: 0, inputTokens: 10, outputTokens: 10 },
+    ]);
   });
 });

@@ -36,9 +36,9 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(page.getByRole("heading", { name: "Offers and extraction review" })).toBeVisible();
   // The offer cards (the country sections below also list each offer on a line of its own).
   const offerCards = page.getByRole("region", { name: "Offers and extraction review" });
-  // With the committed recording: proposed team and assumptions (D8), and the rate card, whose role names the model
-  // copied in lower case, so the seed leaves it for a person (D30).
-  await expect(offerCards.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("3 of 52 fields need review");
+  // Proposed team and assumptions wait for a person (D8). The recorded rate card differs from the answer key only in
+  // the case of the role names, so the seed confirms it (D30).
+  await expect(offerCards.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("2 of 52 fields need review");
   const terms = page.getByRole("table", { name: "Terms stated once per offer" });
   const rebates = terms.getByRole("row", { name: /^Rebates/ });
   await expect(rebates.getByRole("cell").first()).toContainText("Retained by the agency");
@@ -50,15 +50,15 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(payment.getByRole("cell").nth(1)).toContainText("Not stated in the offer");
 
   await page.getByRole("link", { name: "Review fields of Ombrevale Media Network" }).click();
-  await expect(page.getByRole("heading", { name: "Rate card (day rates)", level: 2 })).toBeVisible();
-  await expect(page.locator("mark")).toContainText("Account director: 1,100 EUR per day; media planner: 650 EUR per day");
-  await page.getByRole("button", { name: "Confirm as extracted" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Confirmed: Rate card (day rates)" })).toContainText("Next: Proposed team.");
-  await expect(page.getByText("2 of 52 fields need review")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Proposed team", level: 2 })).toBeVisible();
+  await expect(page.locator("mark")).toContainText("Proposed team: a group account director in Prague");
+  await page.getByRole("button", { name: "Confirm as extracted" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Confirmed: Proposed team" })).toContainText("Next: Assumptions.");
+  await expect(page.getByText("1 of 52 fields need review")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Assumptions", level: 2 })).toBeVisible();
 
   await page.goto("/audit");
-  await expect(page.getByRole("row", { name: /Offer field · Ombrevale Media Network · Rate card \(day rates\)/ }).first()).toContainText("confirmed");
+  await expect(page.getByRole("row", { name: /Offer field · Ombrevale Media Network · Proposed team/ }).first()).toContainText("confirmed");
 
   // Contract flags with their quotes: Petra sends the retained rebate to Legal, Laura marks it reviewed.
   await page.goto("/tenders");

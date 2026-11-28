@@ -3,11 +3,21 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { llmModels, type LlmModels } from "./config";
 import { documentBlock, fieldsSystemPrompt, flagsSystemPrompt, suggestSystemPrompt } from "./prompts";
-import type { FieldsInput, FlagsInput, LlmProvider, StepResult, SuggestInput } from "./provider";
+import type { FieldsInput, FlagsInput, LlmProvider, StepResult, SuggestInput, Usage } from "./provider";
 import { fieldsOutputSchema, flagsOutputSchema, suggestOutputSchema } from "./schema";
 
-/** A provider failure. Its message is safe to show; details stay in the server log. */
-export class LlmProviderError extends Error {}
+/**
+ * A provider failure. Its message is safe to show; details stay in the server log. `spent`: the answer arrived (so
+ * the tokens were used) but could not be used; absent when the provider refused the request.
+ */
+export class LlmProviderError extends Error {
+  constructor(
+    message: string,
+    readonly spent?: { model: string; usage: Usage },
+  ) {
+    super(message);
+  }
+}
 
 /** A model id the provider does not accept. */
 export class ModelNotAccepted extends LlmProviderError {}
@@ -65,7 +75,8 @@ export class AnthropicProvider implements LlmProvider {
       throw new LlmProviderError("Extraction failed (provider error)");
     }
     const usage = { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens };
-    if (message.stop_reason === "max_tokens") throw new LlmProviderError(`The model's answer was cut off at ${MAX_TOKENS} tokens (${step.name})`);
+    const spent = { model: message.model, usage };
+    if (message.stop_reason === "max_tokens") throw new LlmProviderError(`The model's answer was cut off at ${MAX_TOKENS} tokens (${step.name})`, spent);
     const text = message.content
       .filter((b): b is Anthropic.TextBlock => b.type === "text")
       .map((b) => b.text)
@@ -74,12 +85,12 @@ export class AnthropicProvider implements LlmProvider {
     try {
       json = JSON.parse(text);
     } catch {
-      throw new LlmProviderError(`The model's answer was not JSON (${step.name}); nothing was saved`);
+      throw new LlmProviderError(`The model's answer was not JSON (${step.name}); nothing was saved`, spent);
     }
     const parsed = step.schema.safeParse(json);
     if (!parsed.success) {
       console.error(`LLM output did not match ${step.name}:`, parsed.error.message);
-      throw new LlmProviderError(`The model's answer did not have the expected shape (${step.name}); nothing was saved`);
+      throw new LlmProviderError(`The model's answer did not have the expected shape (${step.name}); nothing was saved`, spent);
     }
     return { output: parsed.data, model: message.model, usage };
   }

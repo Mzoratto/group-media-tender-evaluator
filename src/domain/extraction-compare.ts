@@ -6,36 +6,37 @@ import Decimal from "decimal.js";
 type Quote = "verified" | "unverified" | "not_stated" | "absent";
 export type KeyField = { key: string; countryCode: string | null; value: unknown };
 export type LiveField = KeyField & { verification: "verified" | "unverified" | "not_stated" };
-export type FieldRow = { key: string; countryCode: string | null; outcome: "correct" | "wrong" | "missed" | "invented"; quote: Quote; expected: unknown; returned: unknown };
+/** formatting: the same value once the texts are normalised (FORMATTING); counted apart from wrong values. */
+export type FieldOutcome = "correct" | "formatting" | "wrong" | "missed" | "invented";
+/** Which normalisation a formatting difference needed. */
+export type Formatting = "case" | "article";
+export type FieldRow = { key: string; countryCode: string | null; outcome: FieldOutcome; formatting?: Formatting; quote: Quote; expected: unknown; returned: unknown };
 export type FlagRow = { type: string; outcome: "found" | "missed" | "extra"; quote: Quote };
 
-const DECIMAL = /^-?\d+(\.\d+)?$/;
+export const FORMATTING: Record<Formatting, string> = {
+  case: "case or surrounding whitespace only",
+  article: "also a leading article (a, an, the), a trailing full stop, comma or semicolon, or spacing inside the text",
+};
 
-/** List items compared loosely: case, spacing, a trailing full stop and a leading article do not count. */
-function normaliseText(s: string): string {
-  return s
-    .toLowerCase()
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+const exact = (s: string): string => s;
+const caseOnly = (s: string): string => s.trim().toLowerCase();
+const wording = (s: string): string =>
+  caseOnly(s)
     .replace(/\s+/g, " ")
-    .trim()
     .replace(/[.;,]$/, "")
     .replace(/^(a|an|the) /, "");
-}
 
-/** Decimals as numbers, text lists as sets, other arrays order-insensitive, objects key by key. */
-export function sameValue(a: unknown, b: unknown): boolean {
+/** Decimals as numbers, arrays order-insensitive, objects key by key; every other text through `text`. */
+function equal(a: unknown, b: unknown, text: (s: string) => string): boolean {
   if (typeof a === "string" && typeof b === "string") {
-    return DECIMAL.test(a) && DECIMAL.test(b) ? new Decimal(a).equals(b) : a === b;
+    return DECIMAL.test(a) && DECIMAL.test(b) ? new Decimal(a).equals(b) : text(a) === text(b);
   }
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length !== b.length) return false;
-    if (a.every((x) => typeof x === "string") && b.every((x) => typeof x === "string")) {
-      const left = new Set(a.map(normaliseText));
-      const right = new Set(b.map(normaliseText));
-      return left.size === right.size && [...left].every((x) => right.has(x));
-    }
     const rest = [...b];
     return a.every((x) => {
-      const i = rest.findIndex((y) => sameValue(x, y));
+      const i = rest.findIndex((y) => equal(x, y, text));
       if (i < 0) return false;
       rest.splice(i, 1);
       return true;
@@ -43,9 +44,24 @@ export function sameValue(a: unknown, b: unknown): boolean {
   }
   if (a && b && typeof a === "object" && typeof b === "object") {
     const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    return [...keys].every((k) => sameValue((a as Record<string, unknown>)[k] ?? null, (b as Record<string, unknown>)[k] ?? null));
+    return [...keys].every((k) => equal((a as Record<string, unknown>)[k] ?? null, (b as Record<string, unknown>)[k] ?? null, text));
   }
   return a === b;
+}
+
+/** The same value as the answer key: exact text, decimals as numbers, lists in any order. */
+export function sameValue(a: unknown, b: unknown): boolean {
+  return equal(a, b, exact);
+}
+
+export type Match = { outcome: "correct" | "wrong" } | { outcome: "formatting"; formatting: Formatting };
+
+/** Exact; the same value once the texts are normalised (and which normalisation it needed); or a different value. */
+export function matchValue(expected: unknown, returned: unknown): Match {
+  if (equal(expected, returned, exact)) return { outcome: "correct" };
+  if (equal(expected, returned, caseOnly)) return { outcome: "formatting", formatting: "case" };
+  if (equal(expected, returned, wording)) return { outcome: "formatting", formatting: "article" };
+  return { outcome: "wrong" };
 }
 
 const id = (f: { key: string; countryCode: string | null }): string => `${f.key}|${f.countryCode ?? ""}`;
@@ -59,7 +75,7 @@ export function compareFields(answerKey: readonly KeyField[], returned: readonly
     const base = { key: k.key, countryCode: k.countryCode, quote, expected: k.value ?? null, returned: value };
     if (k.value === null || k.value === undefined) return { ...base, outcome: value === null ? "correct" : "invented" };
     if (value === null) return { ...base, outcome: "missed" };
-    return { ...base, outcome: sameValue(k.value, value) ? "correct" : "wrong" };
+    return { ...base, ...matchValue(k.value, value) };
   });
   const known = new Set(answerKey.map(id));
   for (const r of returned) {

@@ -4,6 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { liveLabel } from "@/db/mutations/create-offer";
+import { recordLlmCalls } from "@/db/mutations/llm-calls";
 import { resolveSuggestion, submitScore } from "@/db/mutations/scoring";
 import { setScoreTolerance } from "@/db/mutations/tender-settings";
 import { agencies, criteria, offerFields, offers, scoreSuggestions } from "@/db/schema";
@@ -12,6 +13,7 @@ import { describeFieldValue } from "@/domain/field-display";
 import { FIELD_LABELS } from "@/domain/offer-fields";
 import { getLlmProvider, LiveModeOff, RateLimited, reserveLlmCalls } from "@/llm";
 import { LlmProviderError, ModelNotAccepted } from "@/llm/anthropic";
+import { metered, type LlmCall } from "@/llm/metered";
 import type { SuggestInput } from "@/llm/provider";
 import { getCurrentUser } from "@/lib/current-user";
 import { submitted, type FormState } from "@/lib/form-state";
@@ -111,24 +113,38 @@ async function suggestionContext(target: { tenderId: string; offerId: string; cr
  * settles it. Bound to its target; the form sends nothing else, so the form state and data arguments are not read.
  */
 export async function suggestScore(target: { tenderId: string; offerId: string; criterionId: string }): Promise<FormState> {
+  const calls: LlmCall[] = [];
+  let recorded = false;
+  let user: { id: string } | null = null;
   try {
-    const provider = getLlmProvider();
+    user = await getCurrentUser();
+    const provider = metered(getLlmProvider(), (call) => calls.push(call));
     const input = await suggestionContext(target);
     reserveLlmCalls(1);
     const { output, model } = await provider.suggestScore(input);
-    await db.insert(scoreSuggestions).values({
-      tenderId: target.tenderId,
-      offerId: target.offerId,
-      criterionId: target.criterionId,
-      suggestedScore: output.score,
-      reasoning: output.reasoning,
-      sourceLabel: liveLabel(model, todayInPrague()),
-      model,
-      status: "pending",
+    await db.transaction(async (tx) => {
+      await tx.insert(scoreSuggestions).values({
+        tenderId: target.tenderId,
+        offerId: target.offerId,
+        criterionId: target.criterionId,
+        suggestedScore: output.score,
+        reasoning: output.reasoning,
+        sourceLabel: liveLabel(model, todayInPrague()),
+        model,
+        status: "pending",
+      });
+      await recordLlmCalls({ tenderId: target.tenderId, offerId: target.offerId, userId: user?.id ?? null }, calls, tx);
     });
+    recorded = true;
     revalidatePath(`/tenders/${target.tenderId}`, "layout");
     return { status: "saved", message: `Suggestion from ${model} added; it does not count until a person accepts or changes it.` };
   } catch (error) {
+    // A call that used tokens but whose result was not saved is still recorded.
+    if (!recorded) {
+      await recordLlmCalls({ tenderId: target.tenderId, offerId: target.offerId, userId: user?.id ?? null }, calls).catch((e: unknown) =>
+        console.error("recording LLM usage failed:", e instanceof Error ? e.name : typeof e),
+      );
+    }
     if (error instanceof ModelNotAccepted) return { status: "error", message: `Model not accepted: ${error.message}. Check LLM_MODEL.` };
     if (error instanceof LlmProviderError || error instanceof RateLimited || error instanceof LiveModeOff) return { status: "error", message: error.message };
     if (error instanceof Error && error.name === "Error" && !error.cause) return { status: "error", message: error.message };
