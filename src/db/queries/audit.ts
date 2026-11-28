@@ -1,6 +1,6 @@
 import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { agencies, auditLog, criteria, offerFields, offers, scoreSuggestions, tenders } from "@/db/schema";
+import { agencies, auditLog, contracts, criteria, offerFields, offers, scoreSuggestions, tenders } from "@/db/schema";
 
 export const AUDIT_PAGE_SIZE = 50;
 
@@ -21,6 +21,8 @@ export type AuditRow = {
   fieldKey: string | null;
   fieldCountry: string | null;
   criterionName: string | null;
+  /** For contract rows (slice 10): the supplier, so the row reads without an id. */
+  contractSupplier: string | null;
 };
 
 export type AuditFilter = { tenderId?: string; entity?: string; page?: number };
@@ -57,6 +59,7 @@ export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]
       fieldKey: offerFields.fieldKey,
       fieldCountry: offerFields.countryCode,
       criterionName: criteria.name,
+      contractSupplier: contracts.supplier,
     })
     .from(auditLog)
     .leftJoin(tenders, eq(tenders.id, auditLog.tenderId))
@@ -72,6 +75,7 @@ export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]
       criteria,
       sql`${criteria.id}::text = coalesce(case when ${auditLog.entity} = 'score' then split_part(${auditLog.entityId}, ':', 2) when ${auditLog.entity} = 'criterion' then ${auditLog.entityId} end, ${scoreSuggestions.criterionId}::text)`,
     )
+    .leftJoin(contracts, and(eq(auditLog.entity, "contract"), sql`${contracts.id}::text = ${auditLog.entityId}`))
     .where(where)
     .orderBy(desc(auditLog.at), desc(auditLog.id))
     .limit(AUDIT_PAGE_SIZE)

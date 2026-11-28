@@ -11,6 +11,16 @@ export {
   scenarioFactor,
 } from "./costs";
 export { formatCount, formatDecimal, formatMoney, formatPct, formatRate, formatScore } from "./format";
+export {
+  addDays,
+  addMonths,
+  DEADLINE_BUCKETS,
+  deadlineBucket,
+  daysBetween,
+  formatCalendarDate,
+  noticeDeadline,
+  type DeadlineBucket,
+} from "./dates";
 export { toEur, type EurConversion } from "./fx";
 export { Dec, dec, sum, ZERO } from "./money";
 export {

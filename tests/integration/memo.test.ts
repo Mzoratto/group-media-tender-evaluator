@@ -12,6 +12,7 @@ import { seedDatabase } from "../../seed/seed";
 import { MAIN_TENDER_ID } from "../../seed/data/tender";
 import { SEED_USERS } from "../../seed/data/users";
 import { seedUuid } from "../../seed/ids";
+import { dbNow } from "../support/db-clock";
 
 // Runs on the Neon "test" branch. Approvals and proposals are visitor data the seed does not own; this file clears them.
 const urls = resolveDatabaseUrls("test", { ...process.env, DATABASE_URL: "dev-not-used", DATABASE_URL_UNPOOLED: "dev-not-used" });
@@ -77,7 +78,7 @@ describe("approveMemo", () => {
       { tenderId: MAIN_TENDER_ID, suggestionId: seedUuid("suggestion:tessaride:strategy"), mode: "accept", score: "", comment: "Agree with the suggestion." },
       ana,
     );
-    const since = new Date();
+    const since = await dbNow();
     await approveMemo({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", comment: "Lowest cost; we accept coordinating four agencies." }, martin);
     const approved = await getMemo(MAIN_TENDER_ID);
     expect(approved?.status).toMatchObject({ kind: "approved", approval: { optionLabel: "Best mix (4 agencies)", approvedByName: martin.name } });
@@ -102,7 +103,7 @@ describe("procurement proposal and tender status", () => {
 
     const reasons = "One agency to manage, local buyers in every market; 0.52% above the cheapest single network.";
     await expect(proposeOption({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", reasons }, laura)).rejects.toThrow(/procurement role/);
-    const since = new Date();
+    const since = await dbNow();
     const tessaride = (await getMemo(MAIN_TENDER_ID))?.memo.options.find((o) => o.label === "Tessaride Collective alone");
     if (!tessaride) throw new Error("option missing");
     await proposeOption({ tenderId: MAIN_TENDER_ID, optionId: tessaride.id, reasons }, petra);

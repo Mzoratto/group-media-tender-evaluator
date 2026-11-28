@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CHANNEL_LABELS, CHANNELS, type Channel } from "@/domain/calc";
 import { COUNTRIES, countryName } from "@/domain/countries";
 import { CATEGORY_LABELS, TENDER_TYPE_LABELS } from "@/domain/labels";
 import { splitTotal, TENDER_CATEGORIES, TENDER_TYPES } from "@/domain/tender-input";
 import type { ConfirmableFormState } from "@/lib/form-state";
+import { describedBy, FieldError, fieldId, TextField, type Ctx } from "./form-fields";
 
 // The tender setup form (slice 08), for a new tender and for editing one. Every value is held here, so nothing is
 // lost when the server sends errors back; the server validates everything again (src/domain/tender-input.ts).
@@ -42,59 +43,6 @@ type Props = {
 };
 
 const EVEN_SPLIT: Record<Channel, string> = { tv: "20", online_video: "20", display: "20", paid_social: "20", ooh: "20" };
-
-/** Ids and errors for the fields of one form. */
-type Ctx = { base: string; errors: Record<string, string> };
-const fieldId = (ctx: Ctx, name: string) => `${ctx.base}-${name.replace(/[^a-zA-Z0-9]+/g, "-")}`;
-const describedBy = (ctx: Ctx, name: string, hint?: string) => [ctx.errors[name] ? `${fieldId(ctx, name)}-err` : null, hint ?? null].filter(Boolean).join(" ") || undefined;
-
-function FieldError({ ctx, name }: { ctx: Ctx; name: string }) {
-  if (!ctx.errors[name]) return null;
-  return (
-    <p id={`${fieldId(ctx, name)}-err`} className="text-xs font-bold text-danger">
-      {ctx.errors[name]}
-    </p>
-  );
-}
-
-function TextField({
-  ctx,
-  name,
-  label,
-  value,
-  onChange,
-  hint,
-  className = "",
-  ...rest
-}: { ctx: Ctx; name: string; label: string; value: string; onChange: (s: string) => void; hint?: string; className?: string } & Omit<
-  InputHTMLAttributes<HTMLInputElement>,
-  "onChange" | "value" | "name" | "id"
->) {
-  const hintId = hint ? `${fieldId(ctx, name)}-hint` : undefined;
-  return (
-    <div className={`space-y-1 ${className}`}>
-      <label htmlFor={fieldId(ctx, name)} className="label-caps block text-muted">
-        {label}
-      </label>
-      <input
-        id={fieldId(ctx, name)}
-        name={name}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={ctx.errors[name] ? true : undefined}
-        aria-describedby={describedBy(ctx, name, hintId)}
-        className="field"
-        {...rest}
-      />
-      {hint && (
-        <p id={hintId} className="text-xs text-muted">
-          {hint}
-        </p>
-      )}
-      <FieldError ctx={ctx} name={name} />
-    </div>
-  );
-}
 
 function Section({ n, title, intro, children }: { n: number; title: string; intro?: ReactNode; children: ReactNode }) {
   return (

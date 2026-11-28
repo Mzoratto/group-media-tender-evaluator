@@ -4,3 +4,4 @@ export * from "./compliance";
 export * from "./scoring";
 export * from "./memo";
 export * from "./llm";
+export * from "./contracts";

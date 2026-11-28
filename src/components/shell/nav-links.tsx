@@ -8,6 +8,7 @@ import { LinkPending } from "../link-pending";
 const ITEMS: { href: string; label: string; count: keyof ShellCounts; active: (path: string) => boolean }[] = [
   { href: "/tenders", label: "Active tenders", count: "tenders", active: (p) => p === "/" || p.startsWith("/tenders") },
   { href: "/agencies", label: "Agencies", count: "agencies", active: (p) => p.startsWith("/agencies") },
+  { href: "/contracts", label: "Contracts", count: "contracts", active: (p) => p.startsWith("/contracts") },
   { href: "/benchmarks", label: "Rate benchmarks", count: "benchmarks", active: (p) => p.startsWith("/benchmarks") },
   { href: "/audit", label: "Audit log", count: "audit", active: (p) => p.startsWith("/audit") },
   { href: "/compliance/checklists", label: "Checklists", count: "checklists", active: (p) => p.startsWith("/compliance") },

@@ -22,6 +22,7 @@ export const DEMO_TABLES_DELETE_ORDER: readonly PgTable[] = [
   schema.offers,
   schema.criteria,
   schema.checklistItems,
+  schema.contracts,
   schema.tenderReferenceCpms,
   schema.tenderFxRates,
   schema.tenderChannelSplits,

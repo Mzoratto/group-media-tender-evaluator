@@ -37,6 +37,7 @@ The seeded tender is DEMO-2027-01, "2027 group media buying for a multi-market b
 More to look at:
 - **`T/compliance`**: contract flags and Legal review.
 - **`/benchmarks`**: rate benchmarks.
+- **`/contracts`**: signed contracts by notice deadline, including one whose deadline passed and which now renews automatically.
 - **`/audit`**: every change, with who made it and when.
 - **`/tenders/new`**: tender setup and the draft brief.
 - **`T?country=PL`**: one country's view.
@@ -55,10 +56,10 @@ More to look at:
 | Rate benchmarks | Rate benchmarks | A group price-benchmarking database fed by confirmed offer prices |
 | Decision memo | Memo | Decision support: computed evidence kept apart from the person's proposal, then named approval |
 | Audit log | Audit log | Traceability: every change, by whom and when |
+| Contract tracker | Contracts | Renewal management: notice deadlines (end date minus notice period) in windows of 90 and 180 days, automatic renewals stated in words |
 | Country view | `?country=` on every tender page | Local stakeholders see their own market, with group-level items labelled |
 
 Planned (see [the plan](docs/plans/tender-evaluator/README.md#progress)):
-- contract tracker;
 - negotiation and e-auction log;
 - reporting dashboard and exports;
 - blind scoring and score locking.

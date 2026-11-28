@@ -14,6 +14,7 @@ import { criterionId } from "../../seed/data/scores";
 import { MAIN_TENDER_ID } from "../../seed/data/tender";
 import { SEED_USERS } from "../../seed/data/users";
 import { seedUuid } from "../../seed/ids";
+import { dbNow } from "../support/db-clock";
 
 // Runs on the Neon "test" branch; re-seeds afterwards (which also removes scores made from the seeded suggestion).
 const urls = resolveDatabaseUrls("test", { ...process.env, DATABASE_URL: "dev-not-used", DATABASE_URL_UNPOOLED: "dev-not-used" });
@@ -101,7 +102,7 @@ describe("resolveSuggestion", () => {
   });
 
   it("accepting makes the suggestion Ana's score, counts it, and audits suggestion and final value", async () => {
-    const since = new Date();
+    const since = await dbNow();
     await resolveSuggestion({ tenderId: MAIN_TENDER_ID, suggestionId, mode: "accept", score: "", comment: "Agree: hub model fits the brief." }, ana);
     const cell = await tessarideStrategy();
     expect(cell?.suggestion).toMatchObject({ status: "accepted", finalScore: 4, resolvedByName: ana.name });
@@ -130,7 +131,7 @@ describe("resolveSuggestion", () => {
 describe("submitScore", () => {
   it("updates a person's own score with old and new value in the audit log", async () => {
     const team = criterionId(MAIN_TENDER_ID, "team");
-    const since = new Date();
+    const since = await dbNow();
     await submitScore({ tenderId: MAIN_TENDER_ID, offerId: tessaride, criterionId: team, score: "5", comment: "Local buyers impressed in the pitch." }, ana);
     const [row] = await db.select().from(auditLog).where(and(eq(auditLog.entity, "score"), gte(auditLog.at, since)));
     expect(row).toMatchObject({ field: "score", oldValue: 4, newValue: 5, userName: ana.name });
