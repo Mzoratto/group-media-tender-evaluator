@@ -36,9 +36,9 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(page.getByRole("heading", { name: "Offers and extraction review" })).toBeVisible();
   // The offer cards (the country sections below also list each offer on a line of its own).
   const offerCards = page.getByRole("region", { name: "Offers and extraction review" });
-  // Proposed team and assumptions wait for a person (D8). The recorded rate card differs from the answer key only in
-  // the case of the role names, so the seed confirms it (D30).
-  await expect(offerCards.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("2 of 52 fields need review");
+  // Proposed team and assumptions wait for a person (D8), and the exclusions, which the recording of 2026-11-28 gives
+  // as one sentence instead of three items. The rate card differs only in the case of role names: confirmed (D30).
+  await expect(offerCards.getByRole("listitem").filter({ hasText: /^Ombrevale Media Network/ })).toContainText("3 of 52 fields need review");
   const terms = page.getByRole("table", { name: "Terms stated once per offer" });
   const rebates = terms.getByRole("row", { name: /^Rebates/ });
   await expect(rebates.getByRole("cell").first()).toContainText("Retained by the agency");
@@ -54,7 +54,7 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   await expect(page.locator("mark")).toContainText("Proposed team: a group account director in Prague");
   await page.getByRole("button", { name: "Confirm as extracted" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Confirmed: Proposed team" })).toContainText("Next: Assumptions.");
-  await expect(page.getByText("1 of 52 fields need review")).toBeVisible();
+  await expect(page.getByText("2 of 52 fields need review")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Assumptions", level: 2 })).toBeVisible();
 
   await page.goto("/audit");
