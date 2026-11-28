@@ -234,3 +234,34 @@ export function CorrectionForm({
     </form>
   );
 }
+
+/** A comment for procurement on a field (any role, after PR #20). */
+export function CommentForm({ action }: { action: Action }) {
+  const [state, formAction, pending] = useActionState(action, IDLE);
+  const uid = useId();
+  const error = state.errors?.comment;
+  return (
+    <form action={formAction} className="space-y-2" aria-label="Comment for procurement">
+      <label htmlFor={`${uid}-comment`} className="block text-xs font-medium text-ink">
+        Comment for procurement
+      </label>
+      <textarea
+        id={`${uid}-comment`}
+        name="comment"
+        rows={2}
+        maxLength={1000}
+        defaultValue={state.status === "error" ? (state.values?.comment ?? "") : ""}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${uid}-comment-error` : undefined}
+        className={inputClass}
+      />
+      <ErrorText id={`${uid}-comment-error`} error={error} />
+      <p role="status" aria-live="polite" className="text-xs text-ok-fg">
+        {state.status === "saved" ? state.message : ""}
+      </p>
+      <button type="submit" className="btn btn-secondary" disabled={pending}>
+        {pending ? "Saving…" : "Add comment"}
+      </button>
+    </form>
+  );
+}

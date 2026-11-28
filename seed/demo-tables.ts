@@ -10,6 +10,7 @@ import * as schema from "@/db/schema";
 export const DEMO_TABLES_DELETE_ORDER: readonly PgTable[] = [
   schema.auditLog,
   schema.llmCalls,
+  schema.fieldComments,
   schema.negotiationRevisions,
   schema.negotiationRounds,
   schema.clarificationRecipients,

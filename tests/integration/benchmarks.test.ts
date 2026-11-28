@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { type Actor } from "@/db/audit";
+import type { RoleActor } from "@/db/mutations/compliance";
 import { syncOffersToBenchmark } from "@/db/benchmark-feed";
 import { confirmOfferField, correctOfferField } from "@/db/mutations/offer-fields";
 import { setFxRate, setReferenceCpmOverride } from "@/db/mutations/tender-settings";
@@ -21,7 +21,7 @@ import { seedUuid } from "../../seed/ids";
 const urls = resolveDatabaseUrls("test", { ...process.env, DATABASE_URL: "dev-not-used", DATABASE_URL_UNPOOLED: "dev-not-used" });
 const petra = SEED_USERS.find((u) => u.key === "petra");
 if (!petra) throw new Error("seed user missing");
-const actor: Actor = { id: petra.id, name: petra.name };
+const actor: RoleActor = { id: petra.id, name: petra.name, role: petra.role };
 const year = new Date().getUTCFullYear();
 
 const wrzosmark = offerId("wrzosmark");

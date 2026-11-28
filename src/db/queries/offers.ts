@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { agencies, offerDocuments, offerFields, offers, users } from "@/db/schema";
+import { agencies, fieldComments, offerDocuments, offerFields, offers, users } from "@/db/schema";
 import { countryOrder } from "@/domain/countries";
 import { COUNTRY_FIELD_ORDER, FIELD_LABELS, GROUP_FIELD_ORDER } from "@/domain/offer-fields";
 import type { TextBlock } from "@/domain/quote-check";
@@ -158,4 +158,17 @@ export async function getOfferReview(tenderId: string, offerId: string): Promise
     tenderId: o.tenderId,
     document: doc ? { fileName: doc.fileName, format: doc.format, blocks: doc.textBlocks as TextBlock[] } : null,
   };
+}
+
+export type FieldComment = { id: string; text: string; authorName: string; createdAt: Date };
+
+/** Comments for procurement on one field (after PR #20), oldest first. */
+export async function getFieldComments(fieldId: string): Promise<FieldComment[]> {
+  if (!UUID.test(fieldId)) return [];
+  return db
+    .select({ id: fieldComments.id, text: fieldComments.text, authorName: users.name, createdAt: fieldComments.createdAt })
+    .from(fieldComments)
+    .innerJoin(users, eq(users.id, fieldComments.authorId))
+    .where(eq(fieldComments.offerFieldId, fieldId))
+    .orderBy(asc(fieldComments.createdAt));
 }

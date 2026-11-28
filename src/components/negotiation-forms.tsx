@@ -221,18 +221,43 @@ export function LogRevisionForm({
   );
 }
 
-/** Confirm (any role) or reject with a note. */
-export function RevisionDecision({ confirm, reject, label }: { confirm: Action; reject: Action; label: string }) {
+/**
+ * Confirm or reject (with a note) a revised figure. `blockedReason`: set when the acting role may not confirm it
+ * (a figure that feeds the cost model, and not the procurement role; after PR #20); rejecting stays open.
+ */
+export function RevisionDecision({
+  confirm,
+  reject,
+  label,
+  blockedReason = null,
+  commentHref,
+}: {
+  confirm: Action;
+  reject: Action;
+  label: string;
+  blockedReason?: string | null;
+  commentHref?: string;
+}) {
   const base = useId();
   const [confirmState, confirmAction, confirming] = useActionState(confirm, IDLE);
   const [rejectState, rejectAction, rejecting] = useActionState(reject, IDLE);
   const ctx: Ctx = { base, errors: rejectState.status === "error" ? (rejectState.errors ?? {}) : {} };
   return (
     <div className="flex flex-wrap items-start gap-3">
-      <form action={confirmAction} aria-label={`Confirm ${label}`} className="space-y-1">
-        <button type="submit" className="btn btn-primary" disabled={confirming || rejecting}>
+      <form action={confirmAction} aria-label={`Confirm ${label}`} className="max-w-md space-y-1">
+        <button type="submit" className="btn btn-primary" disabled={confirming || rejecting || blockedReason !== null} aria-describedby={blockedReason ? `${base}-blocked` : undefined}>
           {confirming ? "Confirming…" : "Confirm"}
         </button>
+        {blockedReason && (
+          <p id={`${base}-blocked`} className="text-xs text-muted">
+            {blockedReason}{" "}
+            {commentHref && (
+              <a href={commentHref} className="underline">
+                Comment for procurement
+              </a>
+            )}
+          </p>
+        )}
         <Status state={confirmState} />
       </form>
       <form action={rejectAction} aria-label={`Reject ${label}`} className="flex flex-wrap items-start gap-2" noValidate>

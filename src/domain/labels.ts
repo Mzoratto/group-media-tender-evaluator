@@ -102,6 +102,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   bid: "Bid",
   question: "Question",
   answer: "Answer",
+  comment: "Comment for procurement",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
