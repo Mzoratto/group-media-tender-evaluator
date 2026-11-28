@@ -61,3 +61,19 @@ npm run dev   # walk: Contracts tabs → add contract → edit → archive → /
 
 - Buckets correct relative to today; seeded counts as specified.
 - Tracker row 10 ticked; PR opened.
+
+## As built (PR #19)
+
+**Owner's answers (D60).** Add and edit on their own pages; "All" grouped under window headings; the seed's passed deadline on a contract that renews automatically, stated as "Notice deadline passed 21 days ago · renews automatically on <date> for <term>". Editing is for the procurement role (the preselected answer; the question itself was not answered).
+
+**Differences from the plan above:**
+
+1. **Seed split 1 / 3 / 2 / 4** (passed, within 90, 91–180, later) instead of 0 / 3 / 2 / 5, at the owner's request. Supplier names were checked by web search; ten candidates were dropped because companies use them (listed in `seed/data/contracts.ts`).
+2. **Renewal term stored** (`renewal_term_months`, 1–60, set exactly when the contract renews automatically) so the row can say what a missed deadline commits the group to. "Renews on" is the day after the end date.
+3. **No `seed_key` column**: seeded rows use fixed ids (`seedUuid("contract:<key>")`), as every other seeded table does (D20).
+4. **Currency follows the country** and is not entered; the rate and its date are asked only for CZK, PLN and RON.
+5. **Seed dates count from the Prague calendar date**, the one the page counts from, so "21 days ago" holds at any hour (the rest of the seed uses the UTC date).
+6. **Date maths in `src/domain/calc/dates.ts`** also has `addDays`, `addMonths` (clamped to the month's last day) and `formatCalendarDate`; the timeline and its sentence are in `src/domain/contracts.ts`.
+7. **Two migrations**: 0018 creates `contracts`; 0019 fixes its renewal check, which let `auto_renewal = true` with no term through (a null makes the CHECK pass). The integration test that found it stays. Both are applied to `dev` and `test` only.
+8. **Shared form fields**: the field helpers moved from the tender form to `src/components/form-fields.tsx`, used by both forms; no behaviour change.
+9. **The demo reset** includes `contracts` (`seed/demo-tables.ts`); the README's module table has the tracker's row.
