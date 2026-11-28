@@ -3,13 +3,13 @@ import { cache } from "react";
 import { db } from "@/db";
 import { getBenchmarkRecords } from "@/db/queries/benchmarks";
 import { listTenders } from "@/db/queries/tenders";
-import { agencies, auditLog, checklistItems, offers, tenders } from "@/db/schema";
+import { agencies, auditLog, checklistItems, contracts, offers, tenders } from "@/db/schema";
 
-export type ShellCounts = { tenders: number; agencies: number; benchmarks: number; audit: number; checklists: number };
+export type ShellCounts = { tenders: number; agencies: number; contracts: number; benchmarks: number; audit: number; checklists: number };
 
 /** The sidebar's count badges (D48). Sample tenders and their agencies are not counted (D22). Cached per request. */
 export const getShellCounts = cache(async (): Promise<ShellCounts> => {
-  const [tenderRows, [agencyRow], benchmarks, [auditRow], [checklistRow]] = await Promise.all([
+  const [tenderRows, [agencyRow], [contractRow], benchmarks, [auditRow], [checklistRow]] = await Promise.all([
     listTenders(),
     db
       .select({ n: sql<number>`count(distinct ${agencies.id})::int` })
@@ -17,6 +17,7 @@ export const getShellCounts = cache(async (): Promise<ShellCounts> => {
       .innerJoin(offers, eq(offers.agencyId, agencies.id))
       .innerJoin(tenders, eq(tenders.id, offers.tenderId))
       .where(eq(tenders.isSample, false)),
+    db.select({ n: sql<number>`count(*)::int` }).from(contracts).where(eq(contracts.archived, false)),
     getBenchmarkRecords(),
     db.select({ n: sql<number>`count(*)::int` }).from(auditLog),
     db.select({ n: sql<number>`count(*)::int` }).from(checklistItems).where(and(eq(checklistItems.archived, false))),
@@ -24,6 +25,7 @@ export const getShellCounts = cache(async (): Promise<ShellCounts> => {
   return {
     tenders: tenderRows.filter((t) => !t.isSample).length,
     agencies: agencyRow?.n ?? 0,
+    contracts: contractRow?.n ?? 0,
     benchmarks: benchmarks.length,
     audit: auditRow?.n ?? 0,
     checklists: checklistRow?.n ?? 0,

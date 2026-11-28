@@ -26,6 +26,7 @@ function subject(r: AuditRow): string {
   if (r.entity === "tender_country") return `${label} · ${countryName(parts[0])}`;
   if (r.entity === "tender_channel_split") return `${label} · ${countryName(parts[0])} · ${CHANNEL_LABELS[parts[1] as Channel] ?? parts[1]}`;
   if (r.entity === "criterion") return `${label} · ${r.criterionName ?? "removed criterion"}`;
+  if (r.entity === "contract") return `${label} · ${r.contractSupplier ?? "removed contract"}`;
   if (r.entity === "offer_field" && r.fieldKey) {
     const country = r.fieldCountry ? ` · ${countryName(r.fieldCountry)}` : "";
     return `${label} · ${r.agencyName ?? "removed offer"} · ${FIELD_LABELS[r.fieldKey] ?? r.fieldKey}${country}`;

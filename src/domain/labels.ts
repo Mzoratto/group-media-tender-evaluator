@@ -82,6 +82,17 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   method: "How it is scored",
   weight: "Weight (%)",
   brief_markdown: "Draft brief",
+  supplier: "Supplier",
+  country_code: "Country",
+  annual_value: "Annual value (local currency)",
+  currency: "Currency",
+  fx_rate_per_eur: "Exchange rate (local currency per EUR)",
+  fx_date: "Exchange rate date",
+  start_date: "Start date",
+  end_date: "End date",
+  notice_days: "Notice period (days)",
+  auto_renewal: "Renews automatically",
+  renewal_term_months: "Renewal term (months)",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -100,4 +111,5 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   tender_country: "Country in scope",
   tender_channel_split: "Channel split",
   criterion: "Criterion",
+  contract: "Contract",
 };
