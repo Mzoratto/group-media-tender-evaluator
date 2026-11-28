@@ -1,0 +1,97 @@
+{
+  "ranOn": "2026-11-28",
+  "kind": "flags-only",
+  "run": 3,
+  "models": {
+    "flags": "claude-haiku-5-5"
+  },
+  "flagTypesOffered": [
+    "retained_rebate",
+    "undisclosed_rebate",
+    "missing_audit_rights",
+    "auto_renewal",
+    "notice_too_long",
+    "unclear_ip_ownership",
+    "payment_terms_worse",
+    "payment_terms_not_stated"
+  ],
+  "calls": 4,
+  "usage": {
+    "inputTokens": 9223,
+    "outputTokens": 2459
+  },
+  "offers": {
+    "ombrevale": {
+      "flags": [
+        {
+          "type": "retained_rebate",
+          "countryCode": null,
+          "quote": "Volume-related incentives received from media owners are retained by the Agency as remuneration for its trading services and are not passed on to the Client.",
+          "location": "[p. 4] 7.4",
+          "reason": "The agency keeps volume-related incentives from media owners rather than passing them to the client."
+        },
+        {
+          "type": "auto_renewal",
+          "countryCode": null,
+          "quote": "renews automatically for further periods of 12 months unless either party gives 90 days' written notice",
+          "location": "[p. 3] 4. Commercial terms",
+          "reason": "The agreement renews automatically unless notice is given, which the buyer should review against its exit plans."
+        }
+      ]
+    },
+    "tessaride": {
+      "flags": [
+        {
+          "type": "payment_terms_not_stated",
+          "countryCode": null,
+          "quote": null,
+          "location": null,
+          "reason": "The offer does not state payment terms, so the requested 60-day payment term cannot be confirmed."
+        },
+        {
+          "type": "notice_too_long",
+          "countryCode": null,
+          "quote": "Either party may end the agreement with 120 days' written notice",
+          "location": "[¶ 25]",
+          "reason": "The 120-day notice period is longer than the 90 days requested."
+        }
+      ]
+    },
+    "wrzosmark": {
+      "flags": [
+        {
+          "type": "missing_audit_rights",
+          "countryCode": null,
+          "quote": null,
+          "location": null,
+          "reason": "The tender requires audit rights, but the offer does not mention audit rights at all."
+        },
+        {
+          "type": "unclear_ip_ownership",
+          "countryCode": null,
+          "quote": "To be agreed separately with the client",
+          "location": "Terms!B3",
+          "reason": "Ownership of creative work and data is left to a later separate agreement, so the buyer does not yet know who will own these assets."
+        }
+      ]
+    },
+    "oltenvia": {
+      "flags": [
+        {
+          "type": "payment_terms_worse",
+          "countryCode": "RO",
+          "quote": "Invoices are due within 30 days of the invoice date.",
+          "location": "p. 2",
+          "reason": "The offer's 30-day payment term is shorter than the 60 days the tender requested."
+        },
+        {
+          "type": "unclear_ip_ownership",
+          "countryCode": null,
+          "quote": "Creative work belongs to the client; campaign data is shared between the client and the agency.",
+          "location": "p. 2",
+          "reason": "The offer does not say who owns the campaign data, only that it is shared, so data ownership is left open."
+        }
+      ]
+    }
+  }
+}
