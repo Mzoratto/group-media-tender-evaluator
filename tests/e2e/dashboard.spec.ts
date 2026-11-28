@@ -7,6 +7,7 @@ import { chooseUser } from "./act-as";
 test.beforeAll(resetTestDatabase);
 
 test("dashboard: seeded figures, their links, the table alternative and the empty states", async ({ page }) => {
+  await page.goto("/tenders");
   await chooseUser(page, "Petra Valentová · Group Procurement Specialist");
   await page.goto("/");
   const main = page.getByRole("main");
@@ -22,7 +23,7 @@ test("dashboard: seeded figures, their links, the table alternative and the empt
   const byCountry = spend.getByText("Show as table").first();
   await byCountry.focus();
   await page.keyboard.press("Enter");
-  const table = spend.getByRole("table", { name: "Annual value by country" });
+  const table = spend.getByRole("table", { name: "Annual contracted value by country" });
   await expect(table.getByRole("row", { name: /Romania/ })).toContainText("5,050,000.00 RON");
   await expect(table.getByRole("row", { name: /Total/ })).toContainText("3,154,534.88 EUR");
 
@@ -54,6 +55,7 @@ test("dashboard: seeded figures, their links, the table alternative and the empt
 });
 
 test("dashboard: a user with a home country gets that country by default", async ({ page }) => {
+  await page.goto("/tenders");
   await chooseUser(page, "Zofia Brzezińska · Marketing Manager Poland");
   await page.goto("/");
   await expect(page.getByRole("navigation", { name: "Country view" }).getByRole("link", { name: "Poland" })).toHaveAttribute("aria-current", "true");

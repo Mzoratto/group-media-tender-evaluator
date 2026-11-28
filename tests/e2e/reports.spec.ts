@@ -36,7 +36,8 @@ test("report: header lines, print layout and an invalid period", async ({ page }
 
   // An invalid period shows parsePeriod's error and no report.
   await page.goto("/reports?period=2026-13");
-  await expect(page.getByRole("alert")).toHaveText("Choose a month (YYYY-MM) or a quarter (YYYY-Qn).");
+  // Scoped to main: Next's route announcer is an (empty) alert too.
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Choose a month (YYYY-MM) or a quarter (YYYY-Qn).");
   await expect(page.getByRole("heading", { level: 2, name: "Spend from signed contracts" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Export XLSX" })).toHaveCount(0);
 });

@@ -1,4 +1,4 @@
-import { and, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { addParticipant, AuctionInputError, closeAuction, createAuction, recordRound } from "@/db/mutations/auction";
@@ -130,7 +130,9 @@ describe("recording an auction on the main tender", () => {
     const rows = await db
       .select()
       .from(auditLog)
-      .where(and(eq(auditLog.entity, "auction"), eq(auditLog.entityId, id), gte(auditLog.at, since)));
+      .where(and(eq(auditLog.entity, "auction"), eq(auditLog.entityId, id), gte(auditLog.at, since)))
+      // Without an order Postgres may return the two status rows either way round.
+      .orderBy(asc(auditLog.at));
     expect(rows.every((r) => r.tenderId === MAIN_TENDER_ID && r.userId === petra.id)).toBe(true);
     const fields = (f: string) => rows.filter((r) => r.field === f);
     expect(fields("lot").map((r) => r.newValue)).toEqual(["Media buying, Czech Republic"]);
