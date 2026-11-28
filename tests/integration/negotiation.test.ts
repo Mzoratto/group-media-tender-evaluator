@@ -98,15 +98,17 @@ describe("confirming a revised figure", () => {
     const before = await offerNegotiation(ombrevale);
     const previewTotal = before.figures.preview?.total;
     const since = await dbNow();
-    // Any role confirms, as a field confirmation.
-    expect(await confirmRevision(OMBREVALE_TV_CPM_REVISION_ID, tomasz)).toEqual({ changed: true });
+    // A CPM feeds the cost model: another role is refused and nothing changes (after PR #20); procurement confirms.
+    await expect(confirmRevision(OMBREVALE_TV_CPM_REVISION_ID, tomasz)).rejects.toThrow(/Only the procurement role/);
+    expect((await offerNegotiation(ombrevale)).figures.preview?.total).toEqual(previewTotal);
+    expect(await confirmRevision(OMBREVALE_TV_CPM_REVISION_ID, petra)).toEqual({ changed: true });
 
     const [field] = await db.select().from(offerFields).where(eq(offerFields.id, tvCz));
     const reason = "Revised in round 1: Revised offer, round 1, p. 1";
-    expect(field).toMatchObject({ reviewStatus: "corrected", correctionReason: reason, reviewedBy: tomasz.id });
+    expect(field).toMatchObject({ reviewStatus: "corrected", correctionReason: reason, reviewedBy: petra.id });
     expect(field.value).toEqual({ amount: "84.50", currency: "CZK" });
     const [revision] = await db.select().from(negotiationRevisions).where(eq(negotiationRevisions.id, OMBREVALE_TV_CPM_REVISION_ID));
-    expect(revision).toMatchObject({ status: "confirmed", oldValue: { amount: "90.00", currency: "CZK" }, decidedBy: tomasz.id });
+    expect(revision).toMatchObject({ status: "confirmed", oldValue: { amount: "90.00", currency: "CZK" }, decidedBy: petra.id });
 
     const fieldAudit = await auditSince("offer_field", tvCz, since);
     expect(fieldAudit.map((a) => [a.field, a.newValue, a.note]).sort()).toEqual([
@@ -114,7 +116,7 @@ describe("confirming a revised figure", () => {
       ["value", { amount: "84.50", currency: "CZK" }, reason],
     ]);
     const revisionAudit = await auditSince("negotiation_revision", OMBREVALE_TV_CPM_REVISION_ID, since);
-    expect(revisionAudit.map((a) => [a.field, a.oldValue, a.newValue, a.userName])).toEqual([["status", "pending", "confirmed", tomasz.name]]);
+    expect(revisionAudit.map((a) => [a.field, a.oldValue, a.newValue, a.userName])).toEqual([["status", "pending", "confirmed", petra.name]]);
 
     const total = await ombrevaleTotal();
     expect(total).not.toBe("10,379,460.39 EUR");
@@ -128,7 +130,7 @@ describe("confirming a revised figure", () => {
     // The preview showed what confirming did.
     expect(previewTotal?.ok && formatMoney(previewTotal.eur, "EUR")).toBe(total);
     expect(after.figures.preview).toBeNull();
-    await expect(confirmRevision(OMBREVALE_TV_CPM_REVISION_ID, tomasz)).rejects.toThrow(/already been decided/);
+    await expect(confirmRevision(OMBREVALE_TV_CPM_REVISION_ID, petra)).rejects.toThrow(/already been decided/);
   });
 });
 

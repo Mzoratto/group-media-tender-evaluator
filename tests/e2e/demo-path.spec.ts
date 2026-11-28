@@ -15,8 +15,11 @@ test("demo path: seeded tender, four offers, cost normalisation", async ({ page 
   // 31–37 s (offer review 11.6 s, memo 7.6 s, the rest 1.7–4.3 s per step), past Playwright's 30 s default.
   // 60 s is about twice that, so a real slowdown still fails.
   test.setTimeout(60_000);
-  // Step 1: open the seeded tender and see four offers side by side. Active tenders opens the first one (D48).
+  // Step 0 (slice 11): the start page is the dashboard. Step 1: open the seeded tender and see four offers side by
+  // side; Active tenders opens the first one (D48).
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Active tenders/ }).click();
   await expect(page).toHaveURL(/\/tenders\/[0-9a-f-]+$/);
   await expect(page.getByText("Demo · fictional data").filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/Offline/).filter({ visible: true }).first()).toBeVisible();

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { confirmOfferField, correctOfferField } from "@/db/mutations/offer-fields";
+import { addFieldComment, confirmOfferField, correctOfferField } from "@/db/mutations/offer-fields";
 import { getOfferReview } from "@/db/queries/offers";
 import { countryCurrency } from "@/domain/countries";
 import { parseCorrection } from "@/domain/field-input";
@@ -27,7 +27,7 @@ async function advance(t: Target, result: "confirmed" | "corrected"): Promise<ne
 export async function confirmField(t: Target): Promise<FormState> {
   const user = await getCurrentUser();
   try {
-    await confirmOfferField(t.fieldId, { id: user.id, name: user.name });
+    await confirmOfferField(t.fieldId, { id: user.id, name: user.name, role: user.role });
   } catch (error) {
     return { status: "error", message: error instanceof Error ? error.message : "The field could not be confirmed." };
   }
@@ -46,9 +46,22 @@ export async function correctField(t: Target, _prev: FormState, formData: FormDa
 
   const user = await getCurrentUser();
   try {
-    await correctOfferField(t.fieldId, parsed.value, { id: user.id, name: user.name });
+    await correctOfferField(t.fieldId, parsed.value, { id: user.id, name: user.name, role: user.role });
   } catch (error) {
     return { status: "error", message: error instanceof Error ? error.message : "The correction could not be saved.", values: input };
   }
   return advance(t, "corrected");
+}
+
+/** A comment for procurement on the field (any role); stays on the field and in the audit log. */
+export async function commentOnField(t: Target, _prev: FormState, formData: FormData): Promise<FormState> {
+  const text = String(formData.get("comment") ?? "");
+  const user = await getCurrentUser();
+  try {
+    await addFieldComment(t.fieldId, text, { id: user.id, name: user.name, role: user.role });
+  } catch (error) {
+    return { status: "error", errors: { comment: error instanceof Error ? error.message : "The comment could not be saved." }, values: { comment: text } };
+  }
+  revalidatePath(`/tenders/${t.tenderId}/offers/${t.offerId}`);
+  return { status: "saved", message: `Comment saved as ${user.name}.` };
 }

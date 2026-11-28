@@ -53,7 +53,8 @@ test("on a phone the menu opens and closes from the keyboard, with no sideways s
   await expect(button).toHaveAttribute("aria-expanded", "true");
   await expect(sidebar.getByRole("link", { name: /^Agencies/ })).toBeVisible();
   await page.keyboard.press("Tab");
-  await expect(sidebar.getByRole("link", { name: /^Active tenders/ })).toBeFocused();
+  // The dashboard is the first item since slice 11.
+  await expect(sidebar.getByRole("link", { name: /^Dashboard/ })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(sidebar).toBeHidden();
   await expect(button).toBeFocused();

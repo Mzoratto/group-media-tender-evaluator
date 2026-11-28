@@ -63,10 +63,9 @@ More to look at:
 | Negotiation and e-auction log | Negotiation, Auction | Negotiation: rounds per offer, revised figures that change a total only once a person confirms them, savings against each agency's own first offer; a recorded reverse e-auction with savings from the lowest opening bid to the lowest final bid |
 | Clarifications log | Workspace, "Clarifications log" | Fair communication with bidders: a bidder's question answered once to every bidder; a question to one bidder about its own offer, never revealing another bidder's figures, names or wording |
 | Country view | `?country=` on every tender page | Local stakeholders see their own market, with group-level items labelled |
+| Dashboard and reports | Dashboard (start page), Reports | Spend reporting from signed contracts by country and category, savings against each tender's baseline once an award is approved, negotiation savings per offer, tenders in progress and notice windows; the same for a chosen period as a printable report and an XLSX export |
 
-Planned (see [the plan](docs/plans/tender-evaluator/README.md#progress)):
-- reporting dashboard and exports;
-- blind scoring and score locking.
+Planned (see [the plan](docs/plans/tender-evaluator/README.md#progress)): blind scoring and score locking.
 
 ## How the numbers are made
 

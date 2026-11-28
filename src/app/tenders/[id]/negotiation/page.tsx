@@ -13,6 +13,8 @@ import { SOURCE_KIND_LABELS } from "@/domain/negotiation";
 import { getCurrentUser } from "@/lib/current-user";
 import { getCountryView } from "@/lib/tender-country-view";
 import { todayInPrague } from "@/lib/today";
+import { withCountry } from "@/lib/country-view";
+import { COST_FIELD_LOCK_REASON, feedsCostModel } from "@/domain/offer-fields";
 import { confirmRevisionAction, logRevisionAction, openRoundAction, recordReplyAction, rejectRevisionAction } from "./actions";
 
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
@@ -199,6 +201,8 @@ export default async function NegotiationPage({ params, searchParams }: PageProp
                             label={label}
                             confirm={confirmRevisionAction.bind(null, { ...page, revisionId: r.id })}
                             reject={rejectRevisionAction.bind(null, { ...page, revisionId: r.id })}
+                            blockedReason={feedsCostModel(r.fieldKey) && user.role !== "procurement" ? COST_FIELD_LOCK_REASON : null}
+                            commentHref={withCountry(`/tenders/${id}/offers/${o.offerId}?field=${r.offerFieldId}&show=all`, view.param) + "#comments"}
                           />
                         )}
                       </li>

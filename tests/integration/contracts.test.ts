@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { createContract, setContractArchived, updateContract } from "@/db/mutations/contracts";
 import { getContract, listContracts } from "@/db/queries/contracts";
+import { getShellCounts } from "@/db/queries/shell";
 import { auditLog, contracts } from "@/db/schema";
 import { resolveDatabaseUrls } from "@/db/target";
 import { addDays, formatCalendarDate } from "@/domain/calc";
@@ -65,6 +66,12 @@ describe("seeded contracts", () => {
     const t = contractTimeline(c, today());
     expect(t.daysToDeadline).toBe(-21);
     expect(t.summary).toBe(`Notice deadline passed 21 days ago · renews automatically on ${formatCalendarDate(addDays(c.endDate, 1))} for 12 months`);
+  });
+
+  it("count in the sidebar per country, active only, with the total (slice 11 country filter)", async () => {
+    const counts = await getShellCounts();
+    expect(counts.contracts).toBe(10);
+    expect(counts.contractsByCountry).toEqual({ PL: 2, CZ: 2, RO: 2, SK: 1, HR: 1, ME: 1, LT: 1 });
   });
 });
 

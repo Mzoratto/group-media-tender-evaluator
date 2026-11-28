@@ -42,13 +42,16 @@ function ModeBadge() {
 /** Streams in: the counts need the database, which may be waking up (D27). */
 async function NavWithCounts() {
   let counts: ShellCounts | null = null;
+  let homeCountry: string | null = null;
   try {
-    counts = await getShellCounts();
+    const [shellCounts, user] = await Promise.all([getShellCounts(), getCurrentUser()]);
+    counts = shellCounts;
+    homeCountry = user.homeCountry;
   } catch (error) {
     unstable_rethrow(error);
     console.error("sidebar: could not load counts", error);
   }
-  return <NavLinks counts={counts} />;
+  return <NavLinks counts={counts} homeCountry={homeCountry} />;
 }
 
 const initials = (name: string) =>

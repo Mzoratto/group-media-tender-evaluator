@@ -8,3 +8,4 @@ export * from "./contracts";
 export * from "./clarifications";
 export * from "./negotiation";
 export * from "./auction";
+export * from "./field-comments";

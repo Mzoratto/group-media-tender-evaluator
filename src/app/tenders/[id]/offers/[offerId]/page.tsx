@@ -7,10 +7,10 @@ import { FlagBadge, LegalReviewPill } from "@/components/flag-badge";
 import { Disagreements } from "@/components/flag-suggestions";
 import { CountryNote, ScopeBlock, scopeLabel, type Scope } from "@/components/scope";
 import { LegalReviewForm } from "@/components/legal-review-form";
-import { ConfirmForm, CorrectionForm } from "@/components/review-forms";
+import { CommentForm, ConfirmForm, CorrectionForm } from "@/components/review-forms";
 import { getReviewItems, offerFlags, waitsForLegal } from "@/db/queries/compliance";
 import { getBenchmarkBadges, getBenchmarkRecords } from "@/db/queries/benchmarks";
-import { getOfferReview, type ReviewField } from "@/db/queries/offers";
+import { getFieldComments, getOfferReview, type ReviewField } from "@/db/queries/offers";
 import { getFlagSuggestions } from "@/db/queries/flag-suggestions";
 import { getTenderHeader } from "@/db/queries/tenders";
 import { getCurrentUser } from "@/lib/current-user";
@@ -20,12 +20,13 @@ import { decideFlagSuggestionAction, updateReviewStatus } from "../../compliance
 import { countryCurrency, countryName } from "@/domain/countries";
 import { describeFieldValue } from "@/domain/field-display";
 import { fieldFormDefaults, fieldFormKind } from "@/domain/field-input";
+import { COST_FIELD_LOCK_REASON, feedsCostModel } from "@/domain/offer-fields";
 import { verifyQuote, type TextBlock } from "@/domain/quote-check";
 import { provenanceText } from "@/domain/provenance";
 import { usageText } from "@/domain/llm-usage";
 import { getOfferLlmUsage } from "@/db/queries/llm-usage";
 import { DocumentScroller } from "@/components/document-scroller";
-import { confirmField, correctField } from "./actions";
+import { commentOnField, confirmField, correctField } from "./actions";
 
 const anchor = (location: string): string => `doc-${location.replace(/[^A-Za-z0-9]+/g, "-")}`;
 const fieldTitle = (f: Pick<ReviewField, "label" | "countryCode">): string => (f.countryCode ? `${f.label} · ${countryName(f.countryCode)}` : f.label);
@@ -132,6 +133,10 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
   const result = str("result");
   const base = `/tenders/${id}/offers/${offerId}`;
   const link = (href: string) => withCountry(href, view.param);
+  // After PR #20: figures that feed the cost model are confirmed or corrected by procurement only; others comment.
+  const costLocked = selected ? feedsCostModel(selected.fieldKey) && user.role !== "procurement" : false;
+  const comments = selected ? await getFieldComments(selected.id) : [];
+  const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Prague" });
   const target = { tenderId: id, offerId, fieldId: selected?.id ?? "", show, country: inView, countryParam: view.param } as const;
   // In a country view, fields without a country are the offer's own terms ("Whole offer"), except fees quoted once for the whole group.
   const scopeOf = (f: ReviewField): Scope | null =>
@@ -303,21 +308,45 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
                 key={`confirm-${selected.id}`}
                 action={confirmField.bind(null, target)}
                 label={selected.verification === "not_stated" ? "Confirm: not stated in the offer" : "Confirm as extracted"}
-                blockedReason={selected.verification === "unverified" ? "Cannot be confirmed as extracted: the quote is not in the document." : null}
+                blockedReason={
+                  costLocked ? COST_FIELD_LOCK_REASON : selected.verification === "unverified" ? "Cannot be confirmed as extracted: the quote is not in the document." : null
+                }
               />
             )}
             <details className="rounded-card border border-line p-3" open={selected.verification === "unverified"}>
               <summary className="cursor-pointer text-sm font-medium">Correct this value</summary>
-              <div className="mt-3">
-                <CorrectionForm
-                  key={`correct-${selected.id}`}
-                  action={correctField.bind(null, target)}
-                  kind={fieldFormKind(selected.fieldKey)}
-                  defaults={fieldFormDefaults(selected.fieldKey, selected.value)}
-                  currency={selected.countryCode ? countryCurrency(selected.countryCode) : "EUR"}
-                />
+              <div className="mt-3 space-y-2">
+                {costLocked && <p className="text-xs text-muted">{COST_FIELD_LOCK_REASON}</p>}
+                <fieldset disabled={costLocked} className="disabled:opacity-60">
+                  <legend className="sr-only">Correction</legend>
+                  <CorrectionForm
+                    key={`correct-${selected.id}`}
+                    action={correctField.bind(null, target)}
+                    kind={fieldFormKind(selected.fieldKey)}
+                    defaults={fieldFormDefaults(selected.fieldKey, selected.value)}
+                    currency={selected.countryCode ? countryCurrency(selected.countryCode) : "EUR"}
+                  />
+                </fieldset>
               </div>
             </details>
+            <section id="comments" aria-labelledby="comments-heading" className="space-y-3 border-t border-line pt-4">
+              <h3 id="comments-heading" className="text-sm font-extrabold">
+                Comments for procurement ({comments.length})
+              </h3>
+              {comments.length > 0 && (
+                <ul className="space-y-2">
+                  {comments.map((c) => (
+                    <li key={c.id} className="rounded-control bg-subtle p-3 text-sm">
+                      <p>{c.text}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {c.authorName}, {when.format(c.createdAt)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <CommentForm key={`comment-${selected.id}`} action={commentOnField.bind(null, target)} />
+            </section>
           </section>
         )}
 

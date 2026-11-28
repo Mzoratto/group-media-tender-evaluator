@@ -106,3 +106,16 @@ export function parseFieldValue<K extends FieldKey>(
   if (!result.success) throw new Error(`Invalid value for offer field ${key}: ${result.error.message}`);
   return result.data as never;
 }
+
+/**
+ * The fields the cost model reads (src/domain/offer-terms.ts: buildCountryTerms, buildGroupFees). Confirming or
+ * correcting one of them, a revised figure included, is a procurement-role action; other fields are not affected.
+ */
+const COST_FIELD_KEYS: ReadonlySet<string> = new Set(["pricing_model", "commission", "fixed_fee_annual", "retainer_monthly", "rebate_pass_back"]);
+
+export function feedsCostModel(key: string): boolean {
+  return COST_FIELD_KEYS.has(key) || key.startsWith("cpm.");
+}
+
+export const COST_FIELD_LOCK_REASON =
+  "Only the procurement role confirms or corrects figures that feed the cost model (pricing model, commission, fees, retainer, rebates, CPMs). Add a comment for procurement instead.";

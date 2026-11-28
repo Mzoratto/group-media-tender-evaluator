@@ -11,6 +11,7 @@ import { parseReplyDate, parseRejectNote, parseRoundRequest, parseSource, revisi
 import { FIELD_LABELS, isFieldKey, parseFieldValue } from "@/domain/offer-fields";
 import { todayInPrague } from "@/lib/today";
 import type { RoleActor } from "./compliance";
+import { requireCostFieldRole } from "./offer-fields";
 import type { MutationResult } from "./tender-settings";
 
 // Negotiation rounds and revised figures (slice 12). A round records what the buyer asked one agency; a revised figure
@@ -175,12 +176,14 @@ async function lockPendingRevision(tx: Tx, id: string) {
 }
 
 /**
- * Confirms a revised figure (any role, as a field confirmation): the new value goes into the offer field as a
- * correction with the round or clarification as its reason, and every total follows.
+ * Confirms a revised figure: the new value goes into the offer field as a correction with the round or
+ * clarification as its reason, and every total follows. A figure that feeds the cost model needs the procurement
+ * role (after PR #20), as a field correction does; other fields any role.
  */
 export async function confirmRevision(id: string, actor: RoleActor): Promise<MutationResult> {
   return db.transaction(async (tx) => {
     const { revision, field, tenderId, roundNo } = await lockPendingRevision(tx, id);
+    requireCostFieldRole(field.fieldKey, actor);
     const reason = revisionReason(roundNo === null ? { clarification: true } : { roundNo }, revision.sourceLabel);
     const now = new Date();
     await tx

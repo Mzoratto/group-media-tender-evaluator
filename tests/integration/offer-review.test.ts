@@ -1,7 +1,7 @@
 import { and, desc, eq, gte } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { type Actor } from "@/db/audit";
+import type { RoleActor } from "@/db/mutations/compliance";
 import { confirmOfferField, correctOfferField } from "@/db/mutations/offer-fields";
 import { getOfferReview } from "@/db/queries/offers";
 import { getCostInputs } from "@/db/queries/tenders";
@@ -22,7 +22,7 @@ const urls = resolveDatabaseUrls("test", { ...process.env, DATABASE_URL: "dev-no
 // Runs on the Neon "test" branch; re-seeds afterwards to restore every field it changes.
 const petra = SEED_USERS.find((u) => u.key === "petra");
 if (!petra) throw new Error("seed user missing");
-const actor: Actor = { id: petra.id, name: petra.name };
+const actor: RoleActor = { id: petra.id, name: petra.name, role: petra.role };
 
 const ombrevale = offerId("ombrevale");
 const tessaride = offerId("tessaride");
