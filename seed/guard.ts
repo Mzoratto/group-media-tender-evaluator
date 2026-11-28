@@ -19,12 +19,16 @@ export function hasProductionConfirm(argv: readonly string[]): boolean {
   return argv.includes("--confirm=production") || argv.some((a, i) => a === "--confirm" && argv[i + 1] === "production");
 }
 
-/** Production needs the explicit flag; checked before any connection is opened. */
-export function checkRequest(target: SeedTarget, argv: readonly string[]): void {
+/**
+ * Production needs the explicit flag; checked before any connection is opened. `command`: the npm script that writes
+ * (db:seed, demo:reset, db:migrate:production), for the message.
+ */
+export function checkRequest(target: SeedTarget, argv: readonly string[], command = "db:seed"): void {
   if (target === "production" && !hasProductionConfirm(argv)) {
+    const run = command === "db:migrate:production" ? `npm run ${command}` : `DB_TARGET=production npm run ${command}`;
     throw new Error(
-      "Refusing to seed production. It holds the demo data and is seeded only by the owner or with the owner's OK (D26). " +
-        "To proceed: DB_TARGET=production npm run db:seed -- --confirm production",
+      `Refusing to write to production. It holds the demo data and only the owner runs ${command} on it (D26). ` +
+        `To proceed: ${run} -- --confirm production`,
     );
   }
 }
@@ -35,7 +39,7 @@ export function checkRequest(target: SeedTarget, argv: readonly string[]): void 
  */
 export function checkBranch(target: SeedTarget, branchId: string | null): void {
   if (branchId === NEON_BRANCHES[target]) return;
-  throw new Error(`Refusing to seed: the connection is on ${branchName(branchId)}, but DB_TARGET=${target} expects ${target}. Check the connection string for ${target}.`);
+  throw new Error(`Refusing to write: the connection is on ${branchName(branchId)}, but DB_TARGET=${target} expects ${target}. Check the connection string for ${target}.`);
 }
 
 /** The target's connection strings; production's come from PRODUCTION_DATABASE_URL(_UNPOOLED). */

@@ -6,6 +6,7 @@ import { RetryingPool } from "@/db/retrying-pool";
 import * as schema from "@/db/schema";
 import { CHANNELS, dec, type Channel, type Currency } from "@/domain/calc";
 import { seedClock, seedUuid } from "./ids";
+import { clearDemoData } from "./demo-tables";
 import { seedChecklistItems } from "./data/checklists";
 import { STANDARD_CRITERIA } from "@/domain/criteria-template";
 import { referenceCpmSnapshot } from "@/domain/reference-cpm";
@@ -60,11 +61,18 @@ type TenderSeed = {
   criteriaFixedOn: string;
 };
 
+export type SeedOptions = {
+  /** Empty every demo table first, in the same transaction (the demo reset, D25). */
+  clear?: boolean;
+  /** Runs inside the transaction after every write, before it commits (tests of the reset's isolation). */
+  beforeCommit?: () => Promise<void>;
+};
+
 /**
  * Idempotent seed (D20): upserts rows by fixed ids, re-anchors dates to `now`, restores seeded rows
- * to their seed state and never touches rows it did not create.
+ * to their seed state and never touches rows it did not create, unless `clear` empties every demo table first.
  */
-export async function seedDatabase(directUrl: string, now = new Date()): Promise<SeedSummary> {
+export async function seedDatabase(directUrl: string, now = new Date(), options: SeedOptions = {}): Promise<SeedSummary> {
   const checklist = seedChecklistItems(now);
   const scores = seedScores(MAIN_TENDER_ID, now);
   const suggestions = await loadSeedSuggestions();
@@ -158,6 +166,7 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
   const db = drizzle({ client: pool, schema });
   try {
     await db.transaction(async (tx) => {
+      if (options.clear) await clearDemoData(tx);
       await tx
         .insert(t.users)
         .values(
@@ -325,6 +334,7 @@ export async function seedDatabase(directUrl: string, now = new Date()): Promise
         .insert(t.scoreSuggestions)
         .values(suggestions)
         .onConflictDoUpdate({ target: t.scoreSuggestions.id, set: excludedExcept(t.scoreSuggestions, ["id"]) });
+      await options.beforeCommit?.();
     });
   } finally {
     await pool.end();

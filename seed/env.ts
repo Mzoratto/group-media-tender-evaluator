@@ -9,7 +9,8 @@ try {
   loadEnvLocal();
   const env = readEnv();
   const target = parseSeedTarget(env);
-  checkRequest(target, process.argv.slice(2));
+  // The npm script that runs (db:seed, demo:reset), for the refusal message.
+  checkRequest(target, process.argv.slice(2), process.env.npm_lifecycle_event ?? "db:seed");
   const urls = seedUrls(target, env);
   process.env.DB_TARGET = target;
   process.env.DATABASE_URL = urls.pooled;
