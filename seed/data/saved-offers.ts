@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { FLAG_TYPES, type FlagType } from "@/domain/flags";
-import { sameValue } from "@/domain/extraction-compare";
+import { matchValue } from "@/domain/extraction-compare";
 import type { ExtractedDocument } from "@/domain/quote-check";
 import { extractText } from "@/extract";
 import { checkFields, checkFlags, decodeReturnedFields, type CheckedFlag } from "@/llm/extraction";
@@ -79,8 +79,9 @@ async function load(args: {
     args.answerKey?.fields.find((f) => f.key === key && f.countryCode === country)?.value ?? null;
   const fields = checked.fields.map((f) => {
     // D8 stands for the buyer's review: for a recording, only what the buyer would have confirmed unchanged
-    // (verified and equal to the answer key) is confirmed; the rest waits for a person.
-    const agreesWithKey = args.source.kind !== "recorded" || (f.value !== null && sameValue(f.value, keyValue(f.key, f.countryCode)));
+    // (verified, and the answer key's value up to formatting: "media planner" for "Media planner") is confirmed;
+    // a different value waits for a person.
+    const agreesWithKey = args.source.kind !== "recorded" || (f.value !== null && matchValue(keyValue(f.key, f.countryCode), f.value).outcome !== "wrong");
     const confirmed = f.verification === "verified" && !LEFT_PENDING.has(f.key) && agreesWithKey;
     return {
       id: offerFieldId(args.offerId, f.countryCode, f.key),

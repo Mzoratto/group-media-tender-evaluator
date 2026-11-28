@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareFields, compareFlags, rebateFinding, paymentFinding, sameValue } from "./extraction-compare";
+import { compareFields, compareFlags, matchValue, rebateFinding, paymentFinding, sameValue } from "./extraction-compare";
 
 const key = (k: string, countryCode: string | null, value: unknown) => ({ key: k, countryCode, value });
 const live = (k: string, countryCode: string | null, value: unknown, verification: "verified" | "unverified" | "not_stated" = "verified") => ({
@@ -10,14 +10,35 @@ const live = (k: string, countryCode: string | null, value: unknown, verificatio
 });
 
 describe("sameValue", () => {
-  it("compares decimals as numbers and text lists as sets", () => {
+  it("compares decimals as numbers and lists in any order, text exactly", () => {
     expect(sameValue({ amount: "90.00", currency: "CZK" }, { amount: "90", currency: "CZK" })).toBe(true);
     expect(sameValue({ amount: "90.00", currency: "CZK" }, { amount: "90.5", currency: "CZK" })).toBe(false);
-    expect(sameValue(["Research", "Creative production"], ["creative production.", "research"])).toBe(true);
+    expect(sameValue(["Research", "Creative production"], ["Creative production", "Research"])).toBe(true);
+    expect(sameValue(["Research", "Creative production"], ["creative production", "Research"])).toBe(false);
     expect(sameValue(["Research"], ["Research", "Ad serving"])).toBe(false);
     expect(sameValue({ mode: "marginal", tiers: [{ upTo: "25000000", ratePct: "4.5" }, { upTo: null, ratePct: "3" }] }, { mode: "marginal", tiers: [{ upTo: "25000000.00", ratePct: "4.50" }, { upTo: null, ratePct: "3.0" }] })).toBe(true);
     expect(sameValue(60, 60)).toBe(true);
     expect(sameValue(true, false)).toBe(false);
+  });
+});
+
+describe("matchValue", () => {
+  // The cases the recorded outputs contain (seed/extractions/recorded).
+  it("a difference of case or surrounding whitespace only, at any depth, is formatting (case)", () => {
+    const key = [{ role: "Media planner", dayRate: "3000", currency: "RON" }];
+    expect(matchValue(key, [{ role: "media planner ", dayRate: "3000.00", currency: "RON" }])).toEqual({ outcome: "formatting", formatting: "case" });
+    expect(matchValue(["Creative production", "Research"], ["creative production", "research"])).toEqual({ outcome: "formatting", formatting: "case" });
+  });
+
+  it("a leading article or a trailing full stop is formatting too, reported apart (article)", () => {
+    expect(matchValue(["Group account director in Prague"], ["a group account director in Prague"])).toEqual({ outcome: "formatting", formatting: "article" });
+    expect(matchValue(["Retainers cover planning"], ["retainers cover planning."])).toEqual({ outcome: "formatting", formatting: "article" });
+  });
+
+  it("anything else is a wrong value", () => {
+    expect(matchValue(["Client lead in Bucharest", "Two buyers in Bucharest"], ["a client lead", "two buyers in Bucharest"])).toEqual({ outcome: "wrong" });
+    expect(matchValue([{ role: "Media planner", dayRate: "3000", currency: "RON" }], [{ role: "Media planner", dayRate: "2500", currency: "RON" }])).toEqual({ outcome: "wrong" });
+    expect(matchValue({ creative: "client", data: "shared" }, { creative: "client", data: "unclear" })).toEqual({ outcome: "wrong" });
   });
 });
 
