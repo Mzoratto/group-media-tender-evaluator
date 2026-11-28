@@ -1,5 +1,6 @@
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { lockScores } from "@/db/mutations/blind-scoring";
 import { approveMemo } from "@/db/mutations/memo";
 import { proposeOption } from "@/db/mutations/memo-proposal";
 import { confirmRevision } from "@/db/mutations/negotiation";
@@ -78,6 +79,13 @@ export async function completeTender(clock: SeedClock, now: Date): Promise<void>
   await db.update(offerFields).set({ reviewedAt: confirmedAt }).where(eq(offerFields.id, revision.offerFieldId));
   await settleAudit(since, confirmedAt);
 
+  // 2a. Petra locks the quality scores (D54): a proposal needs them locked.
+  since = await dbNow();
+  await lockScores(COMPLETED_TENDER_ID, actor(COMPLETED_PROPOSER));
+  const lockedAt = at(COMPLETED_DAYS_AGO.scoresLocked, "09:00:00");
+  await db.update(tenders).set({ scoresLockedAt: lockedAt }).where(eq(tenders.id, COMPLETED_TENDER_ID));
+  await settleAudit(since, lockedAt);
+
   // 2. Petra proposes. The memo hashes the proposal's date, so it is moved before anyone approves.
   since = await dbNow();
   await proposeOption({ tenderId: COMPLETED_TENDER_ID, optionId: COMPLETED_APPROVED_OPTION, reasons: COMPLETED_PROPOSAL_REASONS }, actor(COMPLETED_PROPOSER));
@@ -106,13 +114,14 @@ export async function clearCompletedSteps(tx: Pick<typeof db, "delete">): Promis
   await tx.delete(auditLog).where(and(eq(auditLog.tenderId, COMPLETED_TENDER_ID), inArray(auditLog.id, completedAuditIds())));
 }
 
-/** The fixed audit ids the steps produce: the confirmation's three rows, the proposal and the approval. */
+/** The fixed audit ids the steps produce: the confirmation's three rows, the lock, the proposal and the approval. */
 function completedAuditIds(): string[] {
   const fee = offerFieldId(completedOfferId("adrivale"), "SK", "fixed_fee_annual");
   return [
     COMPLETED_STEP_IDS.audit("offer_field", "value", fee),
     COMPLETED_STEP_IDS.audit("offer_field", "review_status", fee),
     COMPLETED_STEP_IDS.audit("negotiation_revision", "status", COMPLETED_REVISION_ID),
+    COMPLETED_STEP_IDS.audit("tender", "scores_locked", COMPLETED_TENDER_ID),
     COMPLETED_STEP_IDS.audit("memo", "proposal", COMPLETED_TENDER_ID),
     COMPLETED_STEP_IDS.audit("memo", "approval", COMPLETED_TENDER_ID),
   ];

@@ -1,6 +1,7 @@
 import { and, eq, gte } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
+import { lockScores } from "@/db/mutations/blind-scoring";
 import { approveMemo } from "@/db/mutations/memo";
 import { proposeOption } from "@/db/mutations/memo-proposal";
 import { resolveSuggestion } from "@/db/mutations/scoring";
@@ -103,6 +104,9 @@ describe("procurement proposal and tender status", () => {
 
     const reasons = "One agency to manage, local buyers in every market; 0.52% above the cheapest single network.";
     await expect(proposeOption({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", reasons }, laura)).rejects.toThrow(/procurement role/);
+    // DS3 (D54): a proposal needs locked quality scores.
+    await expect(proposeOption({ tenderId: MAIN_TENDER_ID, optionId: "best_mix", reasons }, petra)).rejects.toThrow(/Lock the quality scores/);
+    await lockScores(MAIN_TENDER_ID, petra);
     const since = await dbNow();
     const tessaride = (await getMemo(MAIN_TENDER_ID))?.memo.options.find((o) => o.label === "Tessaride Collective alone");
     if (!tessaride) throw new Error("option missing");

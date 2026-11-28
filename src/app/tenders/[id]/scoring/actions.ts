@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { liveLabel } from "@/db/mutations/create-offer";
 import { recordLlmCalls } from "@/db/mutations/llm-calls";
+import { lockScores, parseUnlockReason, requireScoresOpen, scoresLocked, setBlindMode, unlockScores } from "@/db/mutations/blind-scoring";
 import { resolveSuggestion, submitScore } from "@/db/mutations/scoring";
 import { setScoreTolerance } from "@/db/mutations/tender-settings";
 import { agencies, criteria, offerFields, offers, scoreSuggestions } from "@/db/schema";
@@ -70,6 +71,51 @@ export async function updateScoreTolerance(tenderId: string, _prev: FormState, f
   return changed ? { status: "saved", message: `Saved as ${user.name}.` } : { status: "unchanged", message: "No change." };
 }
 
+const roleActor = async () => {
+  const user = await getCurrentUser();
+  return { id: user.id, name: user.name, role: user.role };
+};
+const failed = (error: unknown): FormState => ({ status: "error", message: error instanceof Error ? error.message : "Nothing was saved." });
+
+/** DS3 (D53): blind scoring on or off, by procurement; audited in the mutation. Bound, then given to useActionState as is. */
+export async function changeBlindMode(tenderId: string, on: boolean): Promise<FormState> {
+  try {
+    const actor = await roleActor();
+    const { changed } = await setBlindMode(tenderId, on, actor);
+    revalidatePath(`/tenders/${tenderId}`, "layout");
+    return changed ? { status: "saved", message: `Blind scoring ${on ? "on" : "off"}, as ${actor.name}.` } : { status: "unchanged", message: "No change." };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** DS3 (D54): procurement locks the quality scores; audited in the mutation. */
+export async function lockQualityScores(tenderId: string): Promise<FormState> {
+  try {
+    const actor = await roleActor();
+    const { changed } = await lockScores(tenderId, actor);
+    revalidatePath(`/tenders/${tenderId}`, "layout");
+    return changed ? { status: "saved", message: `Scores locked as ${actor.name}.` } : { status: "unchanged", message: "Already locked." };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** DS3 (D54): unlocking needs a reason, which the audit log keeps. */
+export async function unlockQualityScores(tenderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const reason = String(formData.get("reason") ?? "");
+  const parsed = parseUnlockReason(reason);
+  if (!parsed.ok) return { status: "error", errors: { reason: parsed.error }, values: submitted(formData, ["reason"]) };
+  try {
+    const actor = await roleActor();
+    const { changed } = await unlockScores(tenderId, parsed.value, actor);
+    revalidatePath(`/tenders/${tenderId}`, "layout");
+    return changed ? { status: "saved", message: `Scores unlocked as ${actor.name}.` } : { status: "unchanged", message: "Already open." };
+  } catch (error) {
+    return { ...failed(error), values: submitted(formData, ["reason"]) };
+  }
+}
+
 /** What the model may see for a suggestion: the criterion and the agency's reviewed fields with their quotes. */
 async function suggestionContext(target: { tenderId: string; offerId: string; criterionId: string }): Promise<SuggestInput> {
   const [[criterion], [offer], [pending]] = await Promise.all([
@@ -118,11 +164,14 @@ export async function suggestScore(target: { tenderId: string; offerId: string; 
   let user: { id: string } | null = null;
   try {
     user = await getCurrentUser();
+    // D54: no new suggestion on locked scores; checked before the model call, and again where it is saved.
+    if (await scoresLocked(target.tenderId)) throw new Error("Quality scores are locked: no score changes until procurement unlocks them, with a reason.");
     const provider = metered(getLlmProvider(), (call) => calls.push(call));
     const input = await suggestionContext(target);
     reserveLlmCalls(1);
     const { output, model } = await provider.suggestScore(input);
     await db.transaction(async (tx) => {
+      await requireScoresOpen(tx, target.tenderId);
       await tx.insert(scoreSuggestions).values({
         tenderId: target.tenderId,
         offerId: target.offerId,

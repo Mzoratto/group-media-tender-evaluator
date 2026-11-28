@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { recordChanges } from "@/db/audit";
 import { criteria, offers, scores, scoreSuggestions } from "@/db/schema";
 import { parseScore } from "@/domain/edit-rules";
+import { requireScoresOpen } from "./blind-scoring";
 import type { RoleActor } from "./compliance";
 import type { MutationResult } from "./tender-settings";
 
@@ -29,6 +30,8 @@ async function writeScore(
   input: { tenderId: string; offerId: string; criterionId: string; score: number; comment: string; suggestionId: string | null },
   actor: RoleActor,
 ): Promise<boolean> {
+  // D54: a locked tender takes no score changes, whether typed or settled from a suggestion.
+  await requireScoresOpen(tx, input.tenderId);
   const where = and(eq(scores.offerId, input.offerId), eq(scores.criterionId, input.criterionId), eq(scores.scorerId, actor.id));
   const [existing] = await tx.select().from(scores).where(where).for("update");
   if (existing && existing.score === input.score && existing.comment === input.comment && existing.suggestionId === input.suggestionId) return false;

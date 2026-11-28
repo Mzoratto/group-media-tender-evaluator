@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { recordChanges, type Actor } from "@/db/audit";
 import { getMemoInputs } from "@/db/queries/memo";
 import { memoProposals } from "@/db/schema";
+import { requireScoresLocked } from "./blind-scoring";
 
 // The procurement proposal (owner, after PR #7): a person's proposed option with reasons, entered by the
 // procurement role. The app itself never proposes. Append-only; audited.
@@ -20,6 +21,7 @@ export async function proposeOption(
   if (!option) throw new Error("Choose one of the listed options.");
 
   return db.transaction(async (tx) => {
+    await requireScoresLocked(tx, input.tenderId);
     const [current] = await tx
       .select()
       .from(memoProposals)
