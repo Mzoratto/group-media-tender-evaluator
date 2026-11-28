@@ -9,6 +9,9 @@ export type FormState = {
 
 export const IDLE: FormState = { status: "idle" };
 
+/** A save that needs the user to confirm first (slice 08: removing countries that have offer fields). */
+export type ConfirmableFormState = FormState & { confirm?: { countries: string[] } };
+
 /** The named text fields of a submitted form, to send back with an error. */
 export function submitted(formData: FormData, names: string[]): Record<string, string> {
   return Object.fromEntries(names.map((n) => [n, String(formData.get(n) ?? "")]));

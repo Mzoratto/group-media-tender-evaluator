@@ -368,7 +368,7 @@ export default async function CostsPage({ params, searchParams }: PageProps<"/te
                                   ? "Buyer override"
                                   : meta.sourceYear
                                     ? `Median ${meta.sourceYear}, n = ${meta.sampleSize}`
-                                    : "Insufficient benchmark data"}
+                                    : `Insufficient benchmark (n = ${meta.sampleSize}): enter a reference CPM`}
                               </span>
                               <details className="text-xs">
                                 <summary className="cursor-pointer text-muted hover:text-ink">Override</summary>

@@ -31,7 +31,14 @@ export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]
   const samples = tenders.filter((t) => t.isSample);
   return (
     <nav aria-label="Tenders" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
-      <ul className="flex min-w-0 max-w-full flex-wrap gap-2">{live.map(chip)}</ul>
+      <ul className="flex min-w-0 max-w-full flex-wrap gap-2">
+        {live.map(chip)}
+        <li>
+          <Link href="/tenders/new" className="inline-flex items-center rounded-control border border-dashed border-input-line px-3 py-1.5 text-xs font-bold hover:bg-card">
+            + New tender
+          </Link>
+        </li>
+      </ul>
       {samples.length > 0 && (
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <span className="label-caps text-muted">Test samples</span>

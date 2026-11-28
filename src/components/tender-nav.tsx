@@ -18,6 +18,8 @@ export function TenderNav({ tenderId }: { tenderId: string }) {
     { href: `${base}/scoring`, label: "Scoring" },
     { href: `${base}/compliance`, label: "Compliance" },
     { href: `${base}/memo`, label: "Memo" },
+    { href: `${base}/brief`, label: "Brief" },
+    { href: `${base}/setup`, label: "Setup" },
   ];
   return (
     <nav aria-label="Tender" className="flex flex-wrap gap-1 sm:flex-nowrap sm:overflow-x-auto print:hidden">
