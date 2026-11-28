@@ -6,7 +6,7 @@ test.beforeAll(resetTestDatabase);
 
 test("create a small RFQ (Czech Republic, Slovakia), generate the brief, edit and save it, see it on reload", async ({ page }) => {
   await page.goto("/tenders");
-  await page.getByRole("link", { name: "+ New tender" }).click();
+  await page.getByRole("navigation", { name: "Tenders" }).getByRole("link", { name: "New tender", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New tender", level: 1 })).toBeVisible();
   const form = page.getByRole("form", { name: "New tender" });
   const reference = await form.getByLabel("Reference").inputValue();

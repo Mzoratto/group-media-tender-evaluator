@@ -33,9 +33,16 @@ export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]
     <nav aria-label="Tenders" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
       <ul className="flex min-w-0 max-w-full flex-wrap gap-2">
         {live.map(chip)}
+        {/* Slice 08. Below 1440 px only "+", so the seeded tenders still fit on one line; named "New tender" for everyone. */}
         <li>
-          <Link href="/tenders/new" className="inline-flex items-center rounded-control border border-dashed border-input-line px-3 py-1.5 text-xs font-bold hover:bg-card">
-            + New tender
+          <Link
+            href="/tenders/new"
+            aria-label="New tender"
+            title="New tender"
+            className="inline-flex min-w-8 items-center justify-center rounded-control border border-dashed border-input-line px-2.5 py-1.5 text-xs font-bold hover:bg-card"
+          >
+            <span aria-hidden>+</span>
+            <span aria-hidden className="hidden min-[1440px]:inline">&nbsp;New tender</span>
           </Link>
         </li>
       </ul>
