@@ -12,6 +12,7 @@
 - `GET /api/export/report.xlsx?period=…`: sheets Spend by country, Spend by category, Savings, Tenders, Contracts expiring; currency in every header; numeric cells typed as numbers with 2-decimal format (values from Decimal strings).
 - `GET /api/export/tender/[id].xlsx`: offers, per-country costs (all scenarios with formulas as text), scenarios, scores, flags, audit log for the tender.
 - Memo PDF stays the slice 06 print stylesheet.
+- **Contract tracker country filter** (owner, after PR #19; left out of slice 10 by agreement): `/contracts` gets a country filter kept in the URL, defaulting to the acting user's home country when they have one and to all countries otherwise; the window tab counts and the sidebar count follow the filter. This slice groups contracts by country anyway.
 
 ## Dependencies
 
