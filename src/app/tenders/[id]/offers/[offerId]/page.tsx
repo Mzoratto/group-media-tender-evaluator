@@ -22,6 +22,8 @@ import { describeFieldValue } from "@/domain/field-display";
 import { fieldFormDefaults, fieldFormKind } from "@/domain/field-input";
 import { verifyQuote, type TextBlock } from "@/domain/quote-check";
 import { provenanceText } from "@/domain/provenance";
+import { usageText } from "@/domain/llm-usage";
+import { getOfferLlmUsage } from "@/db/queries/llm-usage";
 import { DocumentScroller } from "@/components/document-scroller";
 import { confirmField, correctField } from "./actions";
 
@@ -84,13 +86,14 @@ function DocumentPanel({ fileName, blocks, field }: { fileName: string; blocks: 
 export default async function OfferReviewPage({ params, searchParams }: PageProps<"/tenders/[id]/offers/[offerId]">) {
   await connection();
   const { id, offerId } = await params;
-  const [review, tender, reviews, user, , suggestions] = await Promise.all([
+  const [review, tender, reviews, user, , suggestions, llmUsage] = await Promise.all([
     getOfferReview(id, offerId),
     getTenderHeader(id),
     getReviewItems(id),
     getCurrentUser(),
     getBenchmarkRecords(),
     getFlagSuggestions(id),
+    getOfferLlmUsage(offerId),
   ]);
   if (!review || !tender) notFound();
   const query = await searchParams;
@@ -102,6 +105,7 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
   const fields = review.fields.filter((f) => !inView || f.countryCode === null || f.countryCode === inView);
   const needsReview = fields.filter((f) => f.reviewStatus === "pending").length;
   const provenance = provenanceText(review.extractionLabel, review.provenance);
+  const usage = usageText(llmUsage);
   // D29: pending suggestions the fields do not reflect, in this view, sit above the field list until resolved.
   const disagreements = (suggestions.get(offerId) ?? []).filter(
     (s) => s.status === "pending" && s.agreement.status === "disagrees" && (!inView || s.countryCode === null || s.countryCode === inView),
@@ -153,6 +157,16 @@ export default async function OfferReviewPage({ params, searchParams }: PageProp
         </p>
         <p className="text-xs text-muted">{provenance.fields}</p>
         <p className="text-xs text-muted">{provenance.flags}</p>
+        <div className="text-xs text-muted">
+          <p>{usage.total}</p>
+          {usage.lines.length > 0 && (
+            <ul className="pl-3">
+              {usage.lines.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          )}
+        </div>
         <p className="text-sm">
           <span className={needsReview > 0 ? "pill pill-warn" : "pill pill-ok"}>
             {needsReview > 0 ? `${needsReview} of ${fields.length} fields need review` : `All ${fields.length} fields reviewed`}

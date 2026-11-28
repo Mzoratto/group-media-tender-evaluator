@@ -1,4 +1,5 @@
 import { checkOfferTarget, createOfferFromExtraction, type CreateOfferInput, type OfferTarget } from "@/db/mutations/create-offer";
+import { recordLlmCalls } from "@/db/mutations/llm-calls";
 import { getOfferReview } from "@/db/queries/offers";
 import { getTenderHeader } from "@/db/queries/tenders";
 import type { RequestedTerms } from "@/domain/flags";
@@ -9,6 +10,7 @@ import { getLlmProvider, LiveModeOff, RateLimited, reserveLlmCalls } from "@/llm
 import { LlmProviderError, ModelNotAccepted } from "@/llm/anthropic";
 import { llmModels } from "@/llm/config";
 import { extractOffer } from "@/llm/extraction";
+import { metered, type LlmCall } from "@/llm/metered";
 import type { LlmProvider } from "@/llm/provider";
 import { getCurrentUser } from "@/lib/current-user";
 import { getLlmMode } from "@/lib/mode";
@@ -157,6 +159,9 @@ async function runUpload(job: Job, controller: ReadableStreamDefaultController<U
       { id: "save", label: "Saving the offer for review…" },
     ],
   });
+  // Every call that used tokens, recorded with the offer once it is saved, or unlinked if the upload fails.
+  const calls: LlmCall[] = [];
+  let recorded = false;
   try {
     step("text", "active");
     let doc: ExtractedDocument;
@@ -172,7 +177,7 @@ async function runUpload(job: Job, controller: ReadableStreamDefaultController<U
 
     reserveLlmCalls(2);
     // Marks each LLM step as it starts and finishes; extractOffer runs the quote checks after both calls.
-    const { provider } = job;
+    const provider = metered(job.provider, (call) => calls.push(call));
     const tracked: LlmProvider = {
       async extractFields(input) {
         step("fields", "active");
@@ -198,6 +203,11 @@ async function runUpload(job: Job, controller: ReadableStreamDefaultController<U
       extraction,
       job.actor,
     );
+    // The offer is saved: a failure to record usage must not report the upload as failed.
+    recorded = true;
+    await recordLlmCalls({ tenderId: job.tenderId, offerId: created.offerId, userId: job.actor.id }, calls).catch((e: unknown) =>
+      console.error("recording LLM usage failed:", e instanceof Error ? e.name : typeof e),
+    );
     const review = await getOfferReview(job.tenderId, created.offerId);
     const first = review?.fields.find((f) => f.reviewStatus === "pending");
     step("save", "done");
@@ -217,6 +227,11 @@ async function runUpload(job: Job, controller: ReadableStreamDefaultController<U
       },
     });
   } catch (error) {
+    if (!recorded) {
+      await recordLlmCalls({ tenderId: job.tenderId, offerId: null, userId: job.actor.id }, calls).catch((e: unknown) =>
+        console.error("recording LLM usage failed:", e instanceof Error ? e.name : typeof e),
+      );
+    }
     send({ type: "error", message: errorMessage(error) });
   } finally {
     try {
