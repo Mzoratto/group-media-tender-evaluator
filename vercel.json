@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "demo-reset": {
+      "schedule": "0 3 * * *",
+      "timezone": "Europe/Prague",
+      "path": "/api/demo/reset",
+      "requestMethod": "GET"
+    }
+  }
+}
