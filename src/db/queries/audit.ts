@@ -66,11 +66,11 @@ export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]
       sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} when ${auditLog.entity} in ('review_item', 'score', 'score_suggestion', 'flag_suggestion') then left(${auditLog.entityId}, 36) end)`,
     )
     .leftJoin(agencies, eq(agencies.id, offers.agencyId))
-    // Scores: "<offer>:<criterion>:<scorer>"; suggestions: "<offer>:<suggestion>".
+    // Scores: "<offer>:<criterion>:<scorer>"; suggestions: "<offer>:<suggestion>"; criteria (setup): "<criterion>".
     .leftJoin(scoreSuggestions, and(eq(auditLog.entity, "score_suggestion"), sql`${scoreSuggestions.id}::text = split_part(${auditLog.entityId}, ':', 2)`))
     .leftJoin(
       criteria,
-      sql`${criteria.id}::text = coalesce(case when ${auditLog.entity} = 'score' then split_part(${auditLog.entityId}, ':', 2) end, ${scoreSuggestions.criterionId}::text)`,
+      sql`${criteria.id}::text = coalesce(case when ${auditLog.entity} = 'score' then split_part(${auditLog.entityId}, ':', 2) when ${auditLog.entity} = 'criterion' then ${auditLog.entityId} end, ${scoreSuggestions.criterionId}::text)`,
     )
     .where(where)
     .orderBy(desc(auditLog.at), desc(auditLog.id))

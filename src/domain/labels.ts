@@ -59,6 +59,29 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   approval: "Approval",
   proposal: "Procurement proposal",
   home_country: "Home country",
+  // Tender setup (slice 08).
+  created: "Created",
+  reference: "Reference",
+  title: "Title",
+  type: "Type",
+  category: "Category",
+  contract_months: "Contract length (months)",
+  requested_payment_days: "Requested payment terms (days)",
+  max_notice_days: "Maximum notice period (days)",
+  audit_rights_required: "Audit rights required",
+  savings_baseline_eur: "Savings baseline (EUR)",
+  savings_baseline_label: "Savings baseline label",
+  criteria_fixed_on: "Criteria fixed on",
+  annual_budget_local: "Annual net media budget (local currency)",
+  pct: "Share (%)",
+  added: "Added",
+  removed: "Removed",
+  name: "Name",
+  description: "Description",
+  kind: "Kind",
+  method: "How it is scored",
+  weight: "Weight (%)",
+  brief_markdown: "Draft brief",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -74,4 +97,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   flag_suggestion: "Flag suggestion",
   memo: "Decision memo",
   user: "User profile",
+  tender_country: "Country in scope",
+  tender_channel_split: "Channel split",
+  criterion: "Criterion",
 };

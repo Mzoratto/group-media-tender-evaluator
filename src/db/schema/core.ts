@@ -64,6 +64,11 @@ export const tenders = pgTable(
     /** Score near-ties: below this difference (points) two options are "effectively equal on score". */
     scoreTolerancePoints: numeric("score_tolerance_points", { precision: 4, scale: 2 }).notNull().default("1"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Slice 08: the draft brief (markdown), from the fixed template (D9), then edited by the buyer. */
+    briefMarkdown: text("brief_markdown"),
+    briefGeneratedAt: timestamp("brief_generated_at", { withTimezone: true }),
+    /** True once the buyer saved changes to the generated draft: regenerating then asks before overwriting. */
+    briefEdited: boolean("brief_edited").notNull().default(false),
   },
   (t) => [
     check("tenders_type_check", sql`${t.type} in ('rfq', 'rfp', 'pitch_brief')`),

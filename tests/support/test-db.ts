@@ -3,11 +3,14 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { RetryingPool } from "../../src/db/retrying-pool";
 import { resolveDatabaseUrls } from "../../src/db/target";
 import { seedDatabase } from "../../seed/seed";
+import { SAMPLE_TENDER_ID } from "../../seed/data/sample-tender";
+import { MAIN_TENDER_ID } from "../../seed/data/tender";
 
 /**
  * Puts the Neon "test" branch back to the seeded state: removes the visitor data the seed does not restore
- * (D20: Legal review items, memo approvals and proposals, scores people added) and re-runs the idempotent seed,
- * which writes the seeded scores again. Every e2e file calls it before it starts, so no file depends on another
+ * (D20: Legal review items, memo approvals and proposals, scores people added; tenders created through the setup
+ * form and offers added through the upload page, with everything that hangs off them) and re-runs the idempotent
+ * seed, which writes the seeded scores again. Every e2e file calls it before it starts, so no file depends on another
  * having run first. resolveDatabaseUrls refuses to run if the test URLs equal the dev/demo URLs.
  */
 export async function resetTestDatabase(): Promise<void> {
@@ -18,6 +21,8 @@ export async function resetTestDatabase(): Promise<void> {
     await pool.query("delete from memo_approvals");
     await pool.query("delete from scores");
     await pool.query("delete from memo_proposals");
+    await pool.query("delete from tenders where id <> all($1::uuid[])", [[MAIN_TENDER_ID, SAMPLE_TENDER_ID]]);
+    await pool.query("delete from offers where source <> 'seed'");
   } finally {
     await pool.end();
   }
