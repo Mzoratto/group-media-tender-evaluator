@@ -36,6 +36,9 @@ The seeded tender is DEMO-2027-01, "2027 group media buying for a multi-market b
 
 More to look at:
 - **`T/compliance`**: contract flags and Legal review.
+- **`T/negotiation`**: negotiation rounds per offer. Ombrevale's revised TV CPM waits for confirmation, with what the total and the saving against its first offer would be if confirmed.
+- **`T?view=clarifications`**: the clarifications log. A bidder's question answered to every bidder, a request to one bidder about its missing payment terms, and a legal question waiting for Legal.
+- **`/tenders/5b08a1df-57f0-58b1-b346-8231d9180ec9/auction`**: a recorded reverse e-auction on a separate sample tender, with its bid matrix and savings.
 - **`/benchmarks`**: rate benchmarks.
 - **`/contracts`**: signed contracts by notice deadline, including one whose deadline passed and which now renews automatically.
 - **`/audit`**: every change, with who made it and when.
@@ -57,10 +60,11 @@ More to look at:
 | Decision memo | Memo | Decision support: computed evidence kept apart from the person's proposal, then named approval |
 | Audit log | Audit log | Traceability: every change, by whom and when |
 | Contract tracker | Contracts | Renewal management: notice deadlines (end date minus notice period) in windows of 90 and 180 days, automatic renewals stated in words |
+| Negotiation and e-auction log | Negotiation, Auction | Negotiation: rounds per offer, revised figures that change a total only once a person confirms them, savings against each agency's own first offer; a recorded reverse e-auction with savings from the lowest opening bid to the lowest final bid |
+| Clarifications log | Workspace, "Clarifications log" | Fair communication with bidders: a bidder's question answered once to every bidder; a question to one bidder about its own offer, never revealing another bidder's figures, names or wording |
 | Country view | `?country=` on every tender page | Local stakeholders see their own market, with group-level items labelled |
 
 Planned (see [the plan](docs/plans/tender-evaluator/README.md#progress)):
-- negotiation and e-auction log;
 - reporting dashboard and exports;
 - blind scoring and score locking.
 
@@ -232,6 +236,8 @@ docker run --rm -p 3000:3000 -e DATABASE_URL -e DATABASE_URL_UNPOOLED -e CRON_SE
 - **Rate benchmarks compare medians per year,** and only for like-for-like records.
 - **The memo's PDF is the browser's print-to-PDF,** so its layout depends on the browser.
 - **The extraction checks used synthetic documents** (see above).
+- **The e-auction is a log** of an auction run in an external tool: there is no bidding engine.
+- **The bidder-text check is mechanical**: it blocks another bidder's numbers, names and passages of six or more words. A paraphrase of another bidder's terms is not caught, and a coincidental number can be blocked; the form says which part and why.
 - **A sleeping Neon branch** makes the first page after a quiet period take one to two seconds. Pages show a loading state, and retry by themselves if the database is slow to wake.
 
 ## Project layout

@@ -6,6 +6,7 @@ import { TenderStatus } from "@/components/tender-status";
 import { TenderSwitcher } from "@/components/tender-switcher";
 import { getTenderCountries, getTenderHeader, listTenders } from "@/db/queries/tenders";
 import { CATEGORY_LABELS, TENDER_TYPE_LABELS } from "@/domain/labels";
+import { getNegotiationCounts } from "@/db/queries/negotiation";
 import { getCurrentUser } from "@/lib/current-user";
 
 export default async function TenderLayout({ children, params }: LayoutProps<"/tenders/[id]">) {
@@ -13,6 +14,8 @@ export default async function TenderLayout({ children, params }: LayoutProps<"/t
   const { id } = await params;
   const [tender, countries, user, tenders] = await Promise.all([getTenderHeader(id), getTenderCountries(id), getCurrentUser(), listTenders()]);
   if (!tender) notFound();
+  // After the 404 check: the count's queries need a valid tender id.
+  const negotiation = await getNegotiationCounts(tender.id);
 
   return (
     <div className="space-y-4">
@@ -31,7 +34,7 @@ export default async function TenderLayout({ children, params }: LayoutProps<"/t
         <h1 className="text-2xl font-black tracking-tight 2xl:text-3xl print:text-sm">{tender.title}</h1>
         {countries.length > 1 && <CountrySwitch countries={countries} homeCountry={user.homeCountry} />}
         <div className="-mx-5 border-t border-line px-4 pt-3">
-          <TenderNav tenderId={tender.id} />
+          <TenderNav tenderId={tender.id} negotiationOpen={negotiation.awaitingReply + negotiation.pendingConfirmation} />
         </div>
       </header>
       {children}

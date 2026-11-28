@@ -1,4 +1,13 @@
 // Public surface of the pure maths module: no database, no LLM, no Next.js.
+export {
+  auctionSavings,
+  auctionSavingsInEur,
+  lowestPerRound,
+  type AuctionBid,
+  type AuctionSavings,
+  type AuctionSavingsEur,
+  type AuctionSavingsOptions,
+} from "./auction";
 export { compareToMedian, latestYearSample, median, quartiles, type MedianComparison, type Quartiles, type YearSample } from "./benchmark";
 export {
   CHANNEL_LABELS,

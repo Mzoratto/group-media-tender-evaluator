@@ -75,3 +75,44 @@ npm run dev   # walk: Auction → record a new auction with 2 rounds → close �
 
 - Auction log with savings in EUR and %; award still requires memo approval.
 - Tracker row 12 ticked; PR opened.
+
+## As built (PR #20)
+
+**Owner's spec and answers (D61, D62)** replace the plan above where they differ.
+
+**Negotiation** (`/tenders/[id]/negotiation`, the drawer's "Negotiation" section)
+- **Rounds per offer:** date, who logged it, the request text (checked, D62) and the reply date.
+- **A revised figure** (`negotiation_revisions`) holds the field, the old and new value and the source (document or note). It changes nothing until a person confirms it.
+- **Confirming** writes the new value into the offer field as `corrected` with the reason "Revised in round N: <source>", audits the field and the revision, and rebuilds the offer's benchmark records. A revised figure can be logged once the round's reply, or the clarification's answer, is recorded.
+- **Savings against the agency's own first offer:** the current field rows, with each revised field set back to the value before its earliest confirmed revision, go through `buildCountryTerms`/`buildGroupFees`/`offerCosts` at the expected scenario. No new maths.
+- **Preview:** a pending figure shows "If confirmed: total X, saving Y against the first offer", labelled as changing no total.
+- **Tab count:** the Negotiation tab counts rounds awaiting a reply plus figures awaiting confirmation.
+
+**Clarifications** (the workspace's clarifications view, two kinds)
+- **A bidder question's answer:** passes the check with no bidder data allowed. It is recorded as sent to every offer in the tender, one recipient row each, dated.
+- **A request to one bidder:** passes the check for that bidder and goes to it only. Its reply links to the Negotiation page to log the revised figure.
+- **Legal topics:** "Needs Legal review"; only the Legal role records their answer.
+- **Asker hidden:** a bidder question's asker is stored but never shown, on the audit page too.
+- **A "not stated" field** on the review screen can become a request.
+- **The memo:**
+  - Its open questions link to their clarification, or to "Ask as a clarification" for not-stated fields. These links are kept outside the hashed memo, so `Memo.openQuestions` and its hash are unchanged.
+  - "Figures used" (which round, or which clarification reply, an offer's figures come from) is added to the memo only once a revision is confirmed.
+
+**E-auction** (`/tenders/[id]/auction`)
+- **Recording:** an auction, its participants (admitted bidders only), rounds and bids; a closed auction is read-only.
+- **Savings:** lowest opening bid − lowest final bid, in the auction currency and in EUR at the tender's rate, and %, each with its formula.
+- **Ties:** the participant that reached the final amount first wins the tie, counting from the start of its last unchanged run of bids; otherwise alphabetical, with a note.
+- **Seeded example:** on the sample tender DEMO-YYYY-02 (three fictional production companies, names checked by web search): 140,000.00 CZK = 5,600.00 EUR, 5.88%. The word "winner" is not used.
+
+**Other changes**
+- **Migration 0020 (applied to dev and test only):** the seven tables.
+- **Demo reset:** covers them.
+- **Tender switcher:** an inactive sample tender shows only its reference, so the switcher stays on one line and the workspace keeps the four offers on the first screen at 1280 × 900. A second sample had pushed the cost row 4 px below it.
+- **Audit page:** names the agency and field for rounds, revised figures and requests.
+
+**Built by three parallel agents** on shared foundations (schema, seed wiring, the bidder-text check), integrated and reviewed. The review found one P1, three P2s and one P3, all fixed before the checks:
+- P1: a bidder question's asker was shown.
+- P2: a country view's pending count included other countries.
+- P2: the drawer saving lacked "expected scenario".
+- P2: "Ask as a clarification" appeared on stated fields.
+- P3: the auction tie-break started from the wrong round.

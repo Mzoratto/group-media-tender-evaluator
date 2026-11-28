@@ -1,5 +1,6 @@
 import type Decimal from "decimal.js";
 import type { FlagView } from "@/db/queries/compliance";
+import type { OfferNegotiation } from "@/db/queries/negotiation";
 import type { OfferSummary, ReviewField } from "@/db/queries/offers";
 import type { OfferScoring, TenderScoring } from "@/db/queries/scoring";
 import type { TenderCostInputs } from "@/db/queries/tenders";
@@ -25,6 +26,8 @@ export type WorkspaceOffer = {
   /** In the view: the country's flags and the whole-offer ones. */
   flags: FlagView[];
   fieldsToReview: number;
+  /** Rounds, revised figures and the saving against the first offer (in the view's scope). */
+  negotiation: OfferNegotiation | undefined;
 };
 
 export type Workspace = {
@@ -61,6 +64,7 @@ export function sourceLinks(ws: Pick<Workspace, "tenderId" | "countryParam" | "s
     weighted: () => at("/scoring", "#summary-heading"),
     criterion: (criterionId: string) => at("/scoring", `#criterion-${criterionId}`),
     compliance: () => at("/compliance"),
+    negotiation: (offerId: string) => at("/negotiation", `#offer-${offerId}`),
   };
 }
 export type SourceLinks = ReturnType<typeof sourceLinks>;

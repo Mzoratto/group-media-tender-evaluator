@@ -141,6 +141,13 @@
       "when": 1795855875968,
       "tag": "0019_contracts_renewal_check",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795866266897,
+      "tag": "0020_negotiation_auction_clarifications",
+      "breakpoints": true
     }
   ]
 }

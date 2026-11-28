@@ -1,6 +1,18 @@
 import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { agencies, auditLog, contracts, criteria, offerFields, offers, scoreSuggestions, tenders } from "@/db/schema";
+import {
+  agencies,
+  auditLog,
+  clarifications,
+  contracts,
+  criteria,
+  negotiationRevisions,
+  negotiationRounds,
+  offerFields,
+  offers,
+  scoreSuggestions,
+  tenders,
+} from "@/db/schema";
 
 export const AUDIT_PAGE_SIZE = 50;
 
@@ -16,7 +28,7 @@ export type AuditRow = {
   oldValue: unknown;
   newValue: unknown;
   note: string | null;
-  /** For offer and offer-field rows: whose offer and which field, so the row reads without ids. */
+  /** For offer, offer-field, negotiation and request rows: whose offer and which field, so the row reads without ids. */
   agencyName: string | null;
   fieldKey: string | null;
   fieldCountry: string | null;
@@ -63,10 +75,21 @@ export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]
     })
     .from(auditLog)
     .leftJoin(tenders, eq(tenders.id, auditLog.tenderId))
-    .leftJoin(offerFields, and(eq(auditLog.entity, "offer_field"), sql`${offerFields.id}::text = ${auditLog.entityId}`))
+    // Slice 12: rounds and revised figures name their offer (and field); a request to one bidder names its bidder.
+    // A bidder question's asker is never shown.
+    .leftJoin(negotiationRounds, and(eq(auditLog.entity, "negotiation_round"), sql`${negotiationRounds.id}::text = ${auditLog.entityId}`))
+    .leftJoin(negotiationRevisions, and(eq(auditLog.entity, "negotiation_revision"), sql`${negotiationRevisions.id}::text = ${auditLog.entityId}`))
+    .leftJoin(
+      clarifications,
+      and(eq(auditLog.entity, "clarification"), eq(clarifications.kind, "request_to_bidder"), sql`${clarifications.id}::text = ${auditLog.entityId}`),
+    )
+    .leftJoin(
+      offerFields,
+      sql`${offerFields.id}::text = coalesce(case when ${auditLog.entity} = 'offer_field' then ${auditLog.entityId} end, ${negotiationRevisions.offerFieldId}::text)`,
+    )
     .leftJoin(
       offers,
-      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} when ${auditLog.entity} in ('review_item', 'score', 'score_suggestion', 'flag_suggestion') then left(${auditLog.entityId}, 36) end)`,
+      sql`${offers.id}::text = coalesce(${offerFields.offerId}::text, ${negotiationRounds.offerId}::text, ${clarifications.offerId}::text, case when ${auditLog.entity} = 'offer' then ${auditLog.entityId} when ${auditLog.entity} in ('review_item', 'score', 'score_suggestion', 'flag_suggestion') then left(${auditLog.entityId}, 36) end)`,
     )
     .leftJoin(agencies, eq(agencies.id, offers.agencyId))
     // Scores: "<offer>:<criterion>:<scorer>"; suggestions: "<offer>:<suggestion>"; criteria (setup): "<criterion>".

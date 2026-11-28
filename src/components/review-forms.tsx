@@ -65,8 +65,8 @@ export function ConfirmForm({
   );
 }
 
-/** Kind-specific inputs, prefilled from the current value (or what the user typed before an error). */
-function ValueInputs({ kind, values, errors, currency }: { kind: FieldFormKind; values: Record<string, string>; errors: Record<string, string>; currency: string }) {
+/** Kind-specific inputs, prefilled from the current value (or what the user typed before an error). Also used for revised figures (slice 12). */
+export function ValueInputs({ kind, values, errors, currency }: { kind: FieldFormKind; values: Record<string, string>; errors: Record<string, string>; currency: string }) {
   const uid = useId();
   const text = (name: string, label: string, props: { inputMode?: "decimal" | "numeric"; hint?: string } = {}) => (
     <div className="space-y-1">

@@ -4,23 +4,26 @@ import { LinkPending } from "./link-pending";
 
 /**
  * One chip per tender (D48); the active one is carbon. Sample tenders sit apart and look secondary: they never
- * count in reports (D22).
+ * count in reports (D22). An inactive sample shows only its reference (title for screen readers and on hover), so the
+ * switcher stays on one line with several samples and the workspace keeps its first screen (slice 12).
  */
 export function TenderSwitcher({ tenders, activeId }: { tenders: TenderSummary[]; activeId: string }) {
   const chip = (t: TenderSummary) => {
     const active = t.id === activeId;
+    const compact = t.isSample && !active;
     return (
       <li key={t.id} className="min-w-0 max-w-full">
         <Link
           href={`/tenders/${t.id}`}
           aria-current={active ? "page" : undefined}
+          title={compact ? `${t.reference} — ${t.title}` : undefined}
           className={`inline-flex max-w-full items-center gap-2 rounded-control px-3 py-1.5 text-left text-xs font-bold ${
             active ? "bg-carbon text-on-carbon" : t.isSample ? "border border-dashed border-input-line text-muted hover:bg-card" : "border border-input-line bg-card hover:bg-subtle"
           }`}
         >
           <span className="sm:truncate">
             <span className={`font-black ${active ? "text-accent" : ""}`}>{t.reference}</span>
-            <span className="font-medium"> — {t.title}</span>
+            <span className={compact ? "sr-only" : "font-medium"}> — {t.title}</span>
           </span>
           <LinkPending />
         </Link>

@@ -24,13 +24,19 @@ async function query<T extends pg.QueryResultRow>(sql: string, params: unknown[]
   }
 }
 
-/** Every demo table: its rows as JSON, sorted. Benchmark records fed from offers get new ids each time: left out. */
+/** Every demo table: its rows as JSON, sorted, over one connection. Benchmark records fed from offers get new ids each time: left out. */
 async function fingerprint(): Promise<Record<string, string[]>> {
   const out: Record<string, string[]> = {};
-  for (const table of DEMO_TABLES_DELETE_ORDER) {
-    const name = getTableConfig(table).name;
-    const rows = await query<{ j: string }>(`select (to_jsonb(x)${name === "benchmark_records" ? " - 'id'" : ""})::text j from "${name}" x order by 1`);
-    out[name] = rows.map((r) => r.j);
+  const c = new pg.Client({ connectionString: url });
+  await c.connect();
+  try {
+    for (const table of DEMO_TABLES_DELETE_ORDER) {
+      const name = getTableConfig(table).name;
+      const { rows } = await c.query<{ j: string }>(`select (to_jsonb(x)${name === "benchmark_records" ? " - 'id'" : ""})::text j from "${name}" x order by 1`);
+      out[name] = rows.map((r) => r.j);
+    }
+  } finally {
+    await c.end();
   }
   return out;
 }
@@ -71,7 +77,8 @@ describe("resetDemo (D25)", () => {
     for (const name of Object.keys(seeded)) expect(reset[name], name).toEqual(seeded[name]);
     await resetDemo(url, NOW);
     expect(await fingerprint()).toEqual(reset);
-  });
+    // Three full resets and three fingerprints of every demo table.
+  }, 180_000);
 
   it("is one transaction: readers see the previous data until it commits, and a failure changes nothing", async () => {
     await visitorEdits();
@@ -118,7 +125,8 @@ describe("GET /api/demo/reset", () => {
     process.env.CRON_SECRET = "test-secret-for-the-reset-route";
     const response = await call("Bearer test-secret-for-the-reset-route");
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ ok: true, tenders: 2 });
+    // Main tender, planted-cases sample and e-auction sample (slice 12).
+    expect(await response.json()).toMatchObject({ ok: true, tenders: 3 });
     expect(await visitorTenders()).toBe(0);
   });
 });

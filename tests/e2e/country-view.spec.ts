@@ -18,6 +18,8 @@ const TABS: [string, string][] = [
   ["Scenarios", "/scenarios"],
   ["Scoring", "/scoring"],
   ["Compliance", "/compliance"],
+  ["Negotiation", "/negotiation"],
+  ["Auction", "/auction"],
   ["Memo", "/memo"],
   ["Workspace", ""],
 ];
@@ -87,18 +89,18 @@ for (const view of [
   test(`in the ${view.name} view no tab shows another country's figures outside labelled blocks`, async ({ page }) => {
     test.setTimeout(90_000);
     const others = [...COUNTRY_NAMES.filter((n) => n !== view.name), ...LOCAL_CURRENCIES.filter((c) => c !== view.currency)];
-    const pages = ["", "/offers", "/costs", "/scenarios", "/scoring", "/compliance", "/memo", `/offers/${offerId(view.offer)}`];
+    const pages = ["", "/offers", "/costs", "/scenarios", "/scoring", "/compliance", "/negotiation", "/auction", "/memo", "?view=clarifications", `/offers/${offerId(view.offer)}`];
     // Control: the same check finds other countries in the all-countries view, so it can fail.
     await page.goto(`${base}/costs?country=all`);
     await settled(page);
     expect(await filteredText(page)).toContain("Czech Republic");
     for (const path of pages) {
-      await page.goto(`${base}${path}?country=${view.code}`);
+      await page.goto(`${base}${path}${path.includes("?") ? "&" : "?"}country=${view.code}`);
       await expect(active(page)).toHaveAccessibleName(view.name);
       await settled(page);
       const text = await filteredText(page);
-      // The memo is group level as a whole; every other page shows the country itself.
-      if (path !== "/memo") expect(text, `${path || "/"} shows nothing of ${view.name}`).toMatch(new RegExp(`${view.name}|${view.currency}`));
+      // The memo and the e-auction are tender level as a whole; every other page shows the country itself.
+      if (path !== "/memo" && path !== "/auction") expect(text, `${path || "/"} shows nothing of ${view.name}`).toMatch(new RegExp(`${view.name}|${view.currency}`));
       for (const other of others) expect(text, `${path || "/"} shows ${other}`).not.toContain(other);
       // Whatever is not filtered says what it belongs to.
       for (const [scope, label] of [

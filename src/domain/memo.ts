@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type Decimal from "decimal.js";
-import { compareScores, dec, formatDecimal, formatMoney, formatPct, formatScore, pointsForCostGap, priceWeightSensitivity } from "@/domain/calc";
+import { compareScores, dec, formatCalendarDate, formatDecimal, formatMoney, formatPct, formatScore, pointsForCostGap, priceWeightSensitivity } from "@/domain/calc";
 import { canonicalJson } from "@/domain/canonical-json";
 import type { CriteriaStatus } from "@/domain/criteria-status";
 
@@ -44,6 +44,17 @@ export type MemoInputs = {
   criteria: CriteriaStatus | null;
   /** Entered by a person (procurement role), never computed. Null until someone enters one. */
   proposal: MemoProposal | null;
+  /**
+   * Slice 12: per offer, the confirmed revision its figures come from (the latest confirmed), or null for the first
+   * offer. Optional: absent or without any revision, the memo (and its hash) is as before.
+   */
+  figures?: { agencyName: string; revision: FigureSource | null }[];
+};
+
+export type FigureSource = {
+  origin: { kind: "round"; roundNo: number } | { kind: "clarification"; ref: string };
+  /** Calendar date the revision was confirmed. */
+  confirmedOn: string;
 };
 
 export type MemoProposal = {
@@ -83,6 +94,8 @@ export type Memo = {
    * when non-empty, so the hash of a memo without open points (and its approval) is unchanged.
    */
   openPoints?: string[];
+  /** Which figures each offer's numbers come from. Present only when a confirmed revision exists (slice 12). */
+  figuresUsed?: string[];
 };
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six"];
@@ -190,6 +203,16 @@ function savingsLines(options: MemoOption[], tender: MemoInputs["tender"]): stri
     });
 }
 
+/** "Ombrevale Media Network: Revised in round 2, confirmed 3 Dec 2026." Empty when no offer has a confirmed revision. */
+function figureLines(figures: MemoInputs["figures"]): string[] {
+  if (!figures?.some((f) => f.revision)) return [];
+  return figures.map(({ agencyName, revision: r }) => {
+    if (!r) return `${agencyName}: First offer.`;
+    const from = r.origin.kind === "round" ? `Revised in round ${r.origin.roundNo}` : `From the reply to clarification ${r.origin.ref}`;
+    return `${agencyName}: ${from}, confirmed ${formatCalendarDate(r.confirmedOn)}.`;
+  });
+}
+
 function openPointLines(criteria: CriteriaStatus | null): string[] {
   return criteria?.kind === "changed_after_offers"
     ? [`Evaluation criteria were changed on ${criteria.fixedOn}, after the first offer was received on ${criteria.firstReceivedOn}.`]
@@ -199,6 +222,7 @@ function openPointLines(criteria: CriteriaStatus | null): string[] {
 export function buildMemo(inputs: MemoInputs): Memo {
   const options: MemoOption[] = inputs.options.map((o) => ({ ...o, complete: o.totalEur !== null && o.score !== null }));
   const openPoints = openPointLines(inputs.criteria);
+  const figuresUsed = figureLines(inputs.figures);
   return {
     title: inputs.tender.title,
     scoreTolerancePoints: inputs.tender.scoreTolerancePoints,
@@ -220,6 +244,7 @@ export function buildMemo(inputs: MemoInputs): Memo {
     approvers: inputs.approvers,
     proposal: inputs.proposal,
     ...(openPoints.length > 0 ? { openPoints } : {}),
+    ...(figuresUsed.length > 0 ? { figuresUsed } : {}),
   };
 }
 
