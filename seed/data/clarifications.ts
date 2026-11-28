@@ -28,6 +28,8 @@ const ALL_OFFERS = ["ombrevale", "tessaride", "wrzosmark", "oltenvia"].map(offer
 export function seedClarifications(clock: SeedClock): ClarificationSeed {
   const answeredOn = clock.daysAgo(5);
   const requestedOn = clock.daysAgo(3);
+  // Explicit, so the demo reset restores exactly the seeded rows (the column would otherwise default to now()).
+  const at = (daysAgo: number, time: string) => new Date(`${clock.daysAgo(daysAgo)}T${time}Z`);
   return {
     clarifications: [
       {
@@ -42,6 +44,7 @@ export function seedClarifications(clock: SeedClock): ClarificationSeed {
         answeredBy: SEED_BUYER_ID,
         answeredOn,
         createdBy: SEED_BUYER_ID,
+        createdAt: at(6, "09:00:00"),
       },
       {
         id: SEED_CLARIFICATION_IDS.tessaridePayment,
@@ -54,6 +57,7 @@ export function seedClarifications(clock: SeedClock): ClarificationSeed {
         fieldKey: "payment_days",
         countryCode: null,
         createdBy: SEED_BUYER_ID,
+        createdAt: at(3, "11:00:00"),
       },
       {
         id: SEED_CLARIFICATION_IDS.liveSports,
@@ -64,6 +68,7 @@ export function seedClarifications(clock: SeedClock): ClarificationSeed {
         question: "In Romania, may betting brand creative run in the breaks of live football broadcasts, or should the media plan keep it away from live sports?",
         askedOn: clock.daysAgo(2),
         createdBy: SEED_BUYER_ID,
+        createdAt: at(2, "15:30:00"),
       },
     ],
     recipients: [

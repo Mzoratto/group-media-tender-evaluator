@@ -44,6 +44,8 @@ export function seedAuction(clock: SeedClock, now: Date) {
       createdBy: SEED_BUYER_ID,
       closedBy: SEED_BUYER_ID,
       closedAt: new Date(now.getTime() - 5 * 86_400_000),
+      // Explicit, so the demo reset restores exactly the seeded row (the column would otherwise default to now()).
+      createdAt: new Date(now.getTime() - 7 * 86_400_000),
     },
     participants: AUCTION_AGENCIES.map((a) => ({ id: participantId(a.key), auctionId: AUCTION_ID, agencyId: a.id })),
     bids: AUCTION_AGENCIES.flatMap((a) =>
