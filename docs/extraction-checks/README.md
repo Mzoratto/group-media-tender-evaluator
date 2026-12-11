@@ -35,3 +35,5 @@ Neither model was error-free with the earlier prompt: both raised "unclear owner
 - `2026-11-27-claude-haiku-5-5-claude-sonnet-5-5.md`, `2026-11-27-claude-haiku-5-5-claude-haiku-5-5.md`: the first two checks (outputs not saved; re-scored as far as their summaries allow).
 - `2026-11-28-flags-claude-haiku-5-5-run{1,2,3}.outputs.json`: the Haiku flags-only runs, as returned.
 - `2026-11-28-rescore.md`: every saved run re-scored with the current comparison (`npm run llm:rescore`), with the flags model comparison.
+
+`npm run llm:rescore` re-scores these saved outputs and makes no model calls. `npm run llm:check` makes live calls on the four offers and the planted sample, so it spends the API key.
