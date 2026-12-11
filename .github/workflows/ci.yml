@@ -35,9 +35,9 @@ jobs:
       - run: npm run lint
       - run: npx vitest run --project unit
 
-  # human-ok approves the commits the owner reviewed, so a push removes it. Its own job, with no needs and no
+  # human-ok approves the commit the owner labelled, so a push removes it. Its own job, with no needs and no
   # draft condition, so it runs at the start of every push's run, drafts included. gate does not rely on it:
-  # it counts the label only when added after the head commit appeared (scripts/ci/gate, LABELED_AT/PUSHED_AT).
+  # it counts the label only in the run that adding it started (LABEL_EVENT), whose head is the labelled commit.
   drop-human-ok:
     if: ${{ github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'human-ok') }}
     runs-on: ubuntu-latest
@@ -66,7 +66,6 @@ jobs:
       contents: write
       pull-requests: write
       statuses: read
-      checks: read  # the head commit's check suites: when it appeared
     steps:
       - uses: actions/checkout@v4
         with:
@@ -108,21 +107,14 @@ jobs:
       - name: gate
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
           VERIFY: ${{ needs.verify.result }}
           TIER: ${{ steps.tier.outputs.tier }}
           HUMAN_OK: ${{ contains(github.event.pull_request.labels.*.name, 'human-ok') }}
+          LABEL_EVENT: ${{ github.event.action == 'labeled' && github.event.label.name == 'human-ok' }}
           ACTION: ${{ github.event.action }}
         run: |
           REVIEW=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" \
             --jq '[.statuses[] | select(.context == "code-review")][0].state // ""') || REVIEW=""
-          LABELED_AT="" PUSHED_AT=""
-          if [ "$HUMAN_OK" = true ]; then  # a failed lookup leaves it empty, and gate then does not count the label
-            LABELED_AT=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/timeline" \
-              --jq '.[] | select(.event == "labeled" and .label.name == "human-ok") | .created_at' | tail -n 1)
-            PUSHED_AT=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-suites?per_page=100" \
-              --jq '[.check_suites[].created_at] | min // ""') || PUSHED_AT=""
-          fi
-          export REVIEW LABELED_AT PUSHED_AT
+          export REVIEW
           scripts/ci/gate
