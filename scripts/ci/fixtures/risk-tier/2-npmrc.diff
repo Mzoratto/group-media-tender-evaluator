@@ -1,0 +1,6 @@
+diff --git a/.npmrc b/.npmrc
+new file mode 100644
+--- /dev/null
++++ b/.npmrc
+@@ -0,0 +1 @@
++registry=https://example.invalid/

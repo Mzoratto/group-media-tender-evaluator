@@ -1,0 +1,4 @@
+diff --git a/docs/guide.md b/.github/guide.md
+similarity index 100%
+rename from docs/guide.md
+rename to .github/guide.md

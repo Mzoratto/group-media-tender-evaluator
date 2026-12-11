@@ -1,0 +1,6 @@
+diff --git a/src/db/schema/offers.ts b/src/db/schema/offers.ts
+new file mode 100644
+--- /dev/null
++++ b/src/db/schema/offers.ts
+@@ -0,0 +1 @@
++export {};

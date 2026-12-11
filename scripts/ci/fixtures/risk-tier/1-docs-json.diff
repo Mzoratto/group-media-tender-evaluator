@@ -1,0 +1,6 @@
+diff --git a/docs/extraction-checks/run.outputs.json b/docs/extraction-checks/run.outputs.json
+new file mode 100644
+--- /dev/null
++++ b/docs/extraction-checks/run.outputs.json
+@@ -0,0 +1 @@
++{}

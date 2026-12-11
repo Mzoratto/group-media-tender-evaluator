@@ -1,0 +1,96 @@
+# NEVER give this workflow secrets or caching (no `secrets.*`, no actions/cache, no setup-node `cache:`).
+# verify runs the PR's code (npm ci, eslint config, tests) under pull_request_target: a secret would be
+# readable by that code, and a cache it saved would land in main's cache scope for later runs to restore.
+name: ci
+# pull_request_target: GitHub runs main's copy of this file and main's scripts/ci/, so a PR can't change its own gate.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+permissions: {}
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs the PR's code: read-only token, and only for branches of this repo, never forks.
+  verify:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx vitest run --project unit
+
+  # The only required check. Never runs PR code: main's scripts/ci/, the PR's commits fetched as data only.
+  # The job is named gate: omp-skills' push route re-runs the job of that name after a review.
+  gate:
+    needs: [verify]
+    # !cancelled() rather than always(): runs when verify failed or was skipped (a fork), not in a run a newer push cancelled.
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: classify
+        id: tier
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          scripts/ci/test-risk-tier
+          scripts/ci/test-gate
+          git fetch -q --no-tags origin "refs/pull/$PR/head"
+          [ "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA" ] || { echo "::error::the PR head moved; the run for the newer push decides"; exit 1; }
+          tier=$(scripts/ci/risk-tier "origin/$BASE_REF" "$HEAD_SHA")
+          echo "tier=$tier" >> "$GITHUB_OUTPUT"
+      # Tier 0 merges itself: turn on auto-merge, and GitHub squash-merges once gate passes. Any other tier turns
+      # auto-merge off, so a push that raises a tier 0 PR can't ride an earlier enable. Never on a fork's PR.
+      - name: automerge
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          TIER: ${{ steps.tier.outputs.tier }}
+        run: |
+          if [ "$TIER" = 0 ]; then
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash
+            exit 0
+          fi
+          # A failed lookup must fail the job (and so gate), not read as "off".
+          on=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest != null') || exit 1
+          if [ "$on" = true ]; then
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --disable-auto
+          else
+            echo "tier $TIER: merged by the owner; auto-merge stays off"
+          fi
+      - name: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          VERIFY: ${{ needs.verify.result }}
+          TIER: ${{ steps.tier.outputs.tier }}
+          HUMAN_OK: ${{ contains(github.event.pull_request.labels.*.name, 'human-ok') }}
+        run: |
+          REVIEW=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" \
+            --jq '[.statuses[] | select(.context == "code-review")][0].state // ""') || REVIEW=""
+          export REVIEW
+          scripts/ci/gate

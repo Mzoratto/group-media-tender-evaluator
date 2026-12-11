@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Project conventions
 
-Plan and decisions: `docs/plans/tender-evaluator/README.md` (one file per slice next to it). Work one slice at a time, one branch and one PR per slice. No CI, no GitHub Actions.
+Plan and decisions: `docs/plans/tender-evaluator/README.md` (one file per slice next to it). Work one slice at a time, one branch and one PR per slice.
 
 - npm, Node 24, TypeScript strict, `@/*` → `src/*`. Next.js 16 App Router; Cache Components off (D13); pages that read the database call `await connection()`.
 - All cost, currency, scoring and date maths lives in `src/domain/calc/` (pure, imports only `decimal.js`; public surface `src/domain/calc/index.ts`). Never JS floats for money: `dec("…")` in code, Postgres `numeric` read as strings. Round only in `src/domain/calc/format.ts`.
@@ -20,6 +20,17 @@ Plan and decisions: `docs/plans/tender-evaluator/README.md` (one file per slice 
 - Seed: `seed/` is the single source of the fictional data; idempotent upserts by fixed ids (`seed/ids.ts`); dates relative to the seed day. Sample tenders (`is_sample`) never count in reports, savings or the benchmark (D22).
 - Tests: `npm test` (Vitest unit + integration on the `test` branch), `npm run test:e2e` (Playwright demo path, no API key; browsers in `node_modules`). Never print secrets; name missing variables only.
 - No real company, agency, brand or person names; every page shows "Demo with fictional data".
+
+# CI and risk tiers
+
+`.github/workflows/ci.yml` runs on every non-draft PR. `verify` runs `npm ci`, `npm run typecheck`, `npm run lint` and `npx vitest run --project unit`. `gate`, the only required check, classifies the PR with main's `scripts/ci/risk-tier` and runs `scripts/ci/gate`.
+
+- **Never give this workflow secrets or caching.** `verify` runs the PR's code under `pull_request_target`: that code could read any secret, and a cache it saved would land in main's cache scope.
+- **Tier 0:** only `docs/**/*.md`. It merges itself through auto-merge once `gate` passes.
+- **Tier 1:** everything else that isn't tier 2, `README.md` included. It needs the `code-review` commit status, set by the review that pushing starts (omp-skills' push route).
+- **Tier 2:** the paths listed in `scripts/ci/risk-tier` (CI and agent config, schema and migrations, `src/domain/calc/`, API routes, auth, LLM spend, the configs `verify` relies on, dependencies and deployment), or a binary change. It also needs the owner's `human-ok` label.
+- **Agents never merge, label, set statuses or change branch protection.** The owner merges tier 1 and 2. PRs from forks never pass `gate`.
+- The definition of done below still needs all five checks, run locally: CI's `verify` covers only part of them.
 
 # Definition of done
 
