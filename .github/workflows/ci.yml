@@ -3,6 +3,9 @@
 # readable by that code, and a cache it saved would land in main's cache scope for later runs to restore.
 name: ci
 # pull_request_target: GitHub runs main's copy of this file and main's scripts/ci/, so a PR can't change its own gate.
+# This repo is public, and GitHub blocks pull_request_target on public repos unless an Actions policy allows it.
+# Repository policy 29930 ("allow-pull-request-target-ci", active) allows it for .github/workflows/ci.yml only:
+# without it, or after renaming this file, every PR's run ends in startup_failure. See AGENTS.md "CI and risk tiers".
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
@@ -49,6 +52,18 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # human-ok approves the commits the owner reviewed. A push brings new ones, so the label goes, and
+      # scripts/ci/gate does not count it in this run (ACTION=synchronize); the owner adds it again after reviewing.
+      - name: drop human-ok on push
+        if: ${{ github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'human-ok') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/human-ok" --silent && exit 0
+          # Already gone (a run for an earlier push removed it) is fine; still there means the removal failed.
+          labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name') || exit 1
+          ! printf '%s\n' "$labels" | grep -qx human-ok
       - name: classify
         id: tier
         env:
@@ -89,6 +104,7 @@ jobs:
           VERIFY: ${{ needs.verify.result }}
           TIER: ${{ steps.tier.outputs.tier }}
           HUMAN_OK: ${{ contains(github.event.pull_request.labels.*.name, 'human-ok') }}
+          ACTION: ${{ github.event.action }}
         run: |
           REVIEW=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" \
             --jq '[.statuses[] | select(.context == "code-review")][0].state // ""') || REVIEW=""

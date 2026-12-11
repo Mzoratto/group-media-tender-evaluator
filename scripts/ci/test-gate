@@ -21,14 +21,19 @@ CASES = [
     ("tier 2, P1 review, human-ok", dict(TIER="2", REVIEW="failure", HUMAN_OK="true"), 1),
     ("tier empty (classifier failed)", dict(TIER="", REVIEW="success", HUMAN_OK="true"), 1),
     ("unknown tier", dict(TIER="3", REVIEW="success"), 1),
+    ("tier 2, clean review, human-ok, run started by a push", dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION="synchronize"), 1),
+    ("tier 2, clean review, human-ok just added", dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION="labeled"), 0),
+    ("tier 1, clean review, run started by a push", dict(TIER="1", REVIEW="success", ACTION="synchronize"), 0),
+    ("no ACTION input", dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION=None), 1),
 ]
 
 
 def main():
     fails = 0
     for name, env, want in CASES:
-        full = dict(os.environ, VERIFY="success", HUMAN_OK="false")
+        full = dict(os.environ, VERIFY="success", HUMAN_OK="false", ACTION="opened")
         full.update(env)
+        full = {k: v for k, v in full.items() if v is not None}
         got = subprocess.run([str(GATE)], env=full, capture_output=True, text=True).returncode
         fails += got != want
         print(f"{'ok  ' if got == want else 'FAIL'} exit {got} (want {want})  {name}")

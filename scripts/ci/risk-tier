@@ -38,6 +38,7 @@ TIER2_FILES = {
     "package.json", "package-lock.json", ".nvmrc", "dockerfile", "vercel.json",
 }
 TIER2_NAMES = {"agents.md", "claude.md", "claude.local.md", ".mcp.json", ".npmrc"}  # in any directory
+ENV_STEM = ".env"  # .env, .env.local, .env.example, .envrc: secrets, their names, or shell that direnv runs
 TIER2_DIRS = {".claude", ".omp", ".agents"}  # agent config, at any depth
 
 
@@ -50,13 +51,14 @@ def classify(entries):
         parts = path.lower().split("/")
         p = "/".join(parts)
         if (p.startswith(TIER2_PREFIXES) or p in TIER2_FILES or parts[-1] in TIER2_NAMES
-                or TIER2_DIRS.intersection(parts)
+                or parts[-1].startswith(ENV_STEM) or TIER2_DIRS.intersection(parts)
                 or (len(parts) == 1 and p.startswith(ROOT_STEMS))
                 or (len(parts) == 2 and parts[0] == "src" and parts[1].startswith(SRC_STEMS))
                 or (p.startswith("src/app/") and parts[-1].startswith(ROUTE_STEM))):
-            return 2, f"protected path: {path}"
+            # repr: a path is PR input, and a newline or escape in it must not forge or hide a line of this output
+            return 2, f"protected path: {path!r}"
         if added is None:
-            return 2, f"binary change: {path}"
+            return 2, f"binary change: {path!r}"
         total += added + deleted
     # Tier 0 merges itself: Markdown under docs/ only, never in a dot-directory, never the plan (docs/plans/ holds
     # the non-goals and the decision table).
