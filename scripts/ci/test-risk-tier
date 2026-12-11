@@ -21,6 +21,11 @@ BASE_FILES = {
     "docs/guide.md": "# Guide\n\nStep one.\n",
     "src/app/page.tsx": "export default function Page() {\n  return null;\n}\n",
 }
+# fixture stem -> the exact message: one line, the path quoted, so a newline or escape can't forge or hide output
+MESSAGES = {
+    "2-newline-in-path": "risk-tier: protected path: '.github/ci.yml\\nrisk-tier: docs only, 1 changed lines'",
+    "2-binary-escape-in-name": "risk-tier: binary change: 'docs/shot\\x1b[2K.webp'",
+}
 
 
 def git(repo, *args):
@@ -39,8 +44,13 @@ def make_base(repo):
     git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
 
 
+def run(repo, *base):
+    p = subprocess.run([sys.executable, RISK_TIER, *base], cwd=repo, capture_output=True, text=True)
+    return p.stdout.strip(), p.stderr.strip()
+
+
 def tier(repo, *base):
-    return subprocess.run([sys.executable, RISK_TIER, *base], cwd=repo, capture_output=True, text=True).stdout.strip()
+    return run(repo, *base)[0]
 
 
 def main():
@@ -54,6 +64,9 @@ def main():
             git(repo, "commit", "-qm", fx.stem)
             shas[fx.stem] = git(repo, "rev-parse", "HEAD").strip()
             cases.append((fx.name, fx.name.split("-", 1)[0], tier(repo)))
+            if fx.stem in MESSAGES:
+                msg = run(repo)[1]
+                cases.append((f"{fx.name} message {msg!r}", "quoted", "quoted" if msg == MESSAGES[fx.stem] else "raw"))
         # BASE HEAD arguments, as ci.yml calls it: a commit that is not checked out
         git(repo, "checkout", "-q", "--detach", "origin/main")
         for stem in ("0-docs-edit", "1-readme-edit", "2-workflow"):

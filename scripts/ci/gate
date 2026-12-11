@@ -5,9 +5,17 @@
 #   REVIEW    state of the "code-review" commit status on the PR head (success, failure, pending, error,
 #             or empty when there is none); set by the pre-push review (omp-skills' scripts/skill-router)
 #   HUMAN_OK  true when the PR has the human-ok label
+#   LABEL_EVENT  true when adding human-ok started this run: its head is the commit the owner labelled
+#   ACTION    the pull_request_target action that started the run (for the message)
+# The label counts only in the run that adding it started. Any other run (a push, a reopen, ready for review,
+# another label) does not count it, even with the label still on the PR: the owner adds it again.
 set -u
-echo "verify=$VERIFY tier=$TIER review=${REVIEW:-none} human-ok=$HUMAN_OK"
+echo "verify=$VERIFY tier=$TIER review=${REVIEW:-none} human-ok=$HUMAN_OK action=$ACTION label-event=$LABEL_EVENT"
 fail() { echo "::error::$1"; exit 1; }
+if [ "$HUMAN_OK" = true ] && [ "$LABEL_EVENT" != true ]; then
+  echo "human-ok not counted: this run was started by '$ACTION', not by adding the label"
+  HUMAN_OK=false
+fi
 [ "$VERIFY" = success ] || fail "verify did not succeed ($VERIFY)"
 case "$TIER" in
   0) exit 0 ;;
@@ -15,5 +23,5 @@ case "$TIER" in
          fail "tier $TIER: the code-review status on the head commit is '${REVIEW:-none}', not success (push from a clone with the pre-push route, or run ~/omp-skills/scripts/skill-router review origin/main <sha> <branch>)" ;;
   *) fail "unknown tier '$TIER'" ;;
 esac
-if [ "$TIER" = 2 ] && [ "$HUMAN_OK" != true ]; then fail "tier 2: needs the human-ok label after review"; fi
+if [ "$TIER" = 2 ] && [ "$HUMAN_OK" != true ]; then fail "tier 2: needs the human-ok label, added after the last push"; fi
 exit 0

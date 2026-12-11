@@ -3,6 +3,9 @@
 # readable by that code, and a cache it saved would land in main's cache scope for later runs to restore.
 name: ci
 # pull_request_target: GitHub runs main's copy of this file and main's scripts/ci/, so a PR can't change its own gate.
+# This repo is public, and GitHub blocks pull_request_target on public repos unless an Actions policy allows it.
+# Repository policy 29930 ("allow-pull-request-target-ci", active) allows it for .github/workflows/ci.yml only:
+# without it, or after renaming this file, every PR's run ends in startup_failure. See AGENTS.md "CI and risk tiers".
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
@@ -31,6 +34,25 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npx vitest run --project unit
+
+  # human-ok approves the commit the owner labelled, so a push removes it. Its own job, with no needs and no
+  # draft condition, so it runs at the start of every push's run, drafts included. gate does not rely on it:
+  # it counts the label only in the run that adding it started (LABEL_EVENT), whose head is the labelled commit.
+  drop-human-ok:
+    if: ${{ github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'human-ok') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/human-ok" --silent && exit 0
+          # Already gone (a run for an earlier push removed it) is fine; still there means the removal failed.
+          labels=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name') || exit 1
+          ! printf '%s\n' "$labels" | grep -qx human-ok
 
   # The only required check. Never runs PR code: main's scripts/ci/, the PR's commits fetched as data only.
   # The job is named gate: omp-skills' push route re-runs the job of that name after a review.
@@ -89,6 +111,8 @@ jobs:
           VERIFY: ${{ needs.verify.result }}
           TIER: ${{ steps.tier.outputs.tier }}
           HUMAN_OK: ${{ contains(github.event.pull_request.labels.*.name, 'human-ok') }}
+          LABEL_EVENT: ${{ github.event.action == 'labeled' && github.event.label.name == 'human-ok' }}
+          ACTION: ${{ github.event.action }}
         run: |
           REVIEW=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" \
             --jq '[.statuses[] | select(.context == "code-review")][0].state // ""') || REVIEW=""

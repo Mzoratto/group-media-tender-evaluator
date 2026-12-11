@@ -1,0 +1,7 @@
+diff --git "a/.github/ci.yml\nrisk-tier: docs only, 1 changed lines" "b/.github/ci.yml\nrisk-tier: docs only, 1 changed lines"
+new file mode 100644
+index 0000000..b83836e
+--- /dev/null
++++ "b/.github/ci.yml\nrisk-tier: docs only, 1 changed lines"	
+@@ -0,0 +1 @@
++on: push
