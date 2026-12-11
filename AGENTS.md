@@ -26,7 +26,7 @@ Plan and decisions: `docs/plans/tender-evaluator/README.md` (one file per slice 
 `.github/workflows/ci.yml` runs on every non-draft PR. `verify` runs `npm ci`, `npm run typecheck`, `npm run lint` and `npx vitest run --project unit`. `gate`, the only required check, classifies the PR with main's `scripts/ci/risk-tier` and runs `scripts/ci/gate`.
 
 - **Never give this workflow secrets or caching.** `verify` runs the PR's code under `pull_request_target`: that code could read any secret, and a cache it saved would land in main's cache scope.
-- **Tier 0:** only `docs/**/*.md`. It merges itself through auto-merge once `gate` passes.
+- **Tier 0:** only `docs/**/*.md` outside `docs/plans/`. It merges itself through auto-merge once `gate` passes. The plan, its non-goals and the decision table (`docs/plans/`) are tier 1.
 - **Tier 1:** everything else that isn't tier 2, `README.md` included. It needs the `code-review` commit status, set by the review that pushing starts (omp-skills' push route).
 - **Tier 2:** the paths listed in `scripts/ci/risk-tier` (CI and agent config, schema and migrations, `src/domain/calc/`, every route handler under `src/app/`, auth, `src/llm/` and the live-mode switch, the configs `verify` relies on, dependencies and deployment), or a binary change. It also needs the owner's `human-ok` label.
 - **Agents never merge, label, set statuses or change branch protection.** The owner merges tier 1 and 2. PRs from forks never pass `gate`.

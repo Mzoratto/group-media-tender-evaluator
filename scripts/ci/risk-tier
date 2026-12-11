@@ -4,7 +4,7 @@
   scripts/ci/risk-tier [BASE [HEAD]]
 
 Tier 2: a path in TIER2_*, a binary change, an empty diff, or a diff that cannot be read.
-Tier 0: only Markdown under docs/ (it merges itself). Tier 1: everything else. No size limit: slices are
+Tier 0: only Markdown under docs/, outside docs/plans/ (it merges itself). Tier 1: everything else. No size limit: slices are
 large by design. The reason goes to stderr. A copy of omp-skills' scripts/risk-tier with this repo's rules;
 the tiers are described in AGENTS.md.
 """
@@ -53,8 +53,9 @@ def classify(entries):
         if added is None:
             return 2, f"binary change: {path}"
         total += added + deleted
-    # Tier 0 merges itself: Markdown under docs/ only, never in a dot-directory.
-    if all(p.lower().startswith("docs/") and p.lower().endswith(".md")
+    # Tier 0 merges itself: Markdown under docs/ only, never in a dot-directory, never the plan (docs/plans/ holds
+    # the non-goals and the decision table).
+    if all(p.lower().startswith("docs/") and not p.lower().startswith("docs/plans/") and p.lower().endswith(".md")
            and not any(s.startswith(".") for s in p.split("/")) for _, _, p in entries):
         return 0, f"docs only, {total} changed lines"
     return 1, f"{len(entries)} files, {total} changed lines"

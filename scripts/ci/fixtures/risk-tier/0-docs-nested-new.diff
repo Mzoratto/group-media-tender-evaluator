@@ -1,6 +1,6 @@
-diff --git a/docs/plans/tender-evaluator/slice-14-x.md b/docs/plans/tender-evaluator/slice-14-x.md
+diff --git a/docs/extraction-checks/2026-12-11-run.md b/docs/extraction-checks/2026-12-11-run.md
 new file mode 100644
 --- /dev/null
-+++ b/docs/plans/tender-evaluator/slice-14-x.md
++++ b/docs/extraction-checks/2026-12-11-run.md
 @@ -0,0 +1 @@
-+# Slice 14
++# Run
