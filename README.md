@@ -163,6 +163,8 @@ npm run test:e2e      # the demo path in a browser, against a production build i
 
 `npm run demo:reset` puts the dev branch back to the seeded state.
 
+Pull requests run part of this in CI: `verify` (typecheck, lint and the unit tests, without a database) and `gate` (the risk tiers in `AGENTS.md`). Integration and end-to-end tests run only locally.
+
 ## Deployment
 
 The app is one Next.js server with no host-specific code. It needs:
