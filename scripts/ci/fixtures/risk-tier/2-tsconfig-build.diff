@@ -1,0 +1,6 @@
+diff --git a/tsconfig.build.json b/tsconfig.build.json
+new file mode 100644
+--- /dev/null
++++ b/tsconfig.build.json
+@@ -0,0 +1 @@
++{}

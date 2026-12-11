@@ -1,0 +1,6 @@
+diff --git a/next.config.mjs b/next.config.mjs
+new file mode 100644
+--- /dev/null
++++ b/next.config.mjs
+@@ -0,0 +1 @@
++export default {};

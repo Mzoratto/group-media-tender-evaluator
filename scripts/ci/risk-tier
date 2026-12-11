@@ -19,21 +19,23 @@ TIER2_PREFIXES = (
     "src/app/api/",                                        # routes outside the pages (cron reset, export)
     "src/llm/",                                            # API key, model calls, token and hourly call limits
 )
-ROUTE_HANDLERS = {"route.ts", "route.js"}  # under src/app/: run on request, e.g. the paid extraction upload
+# By stem, any extension: a sibling with another extension (next.config.mjs, route.tsx) can take over from the file.
+ROOT_STEMS = (
+    "next.config.", "eslint.config.", "vitest.config.", "vite.config.", "playwright.config.", "drizzle.config.",
+    "tsconfig",                                            # what verify checks, and the schema/migration config
+    "proxy.", "middleware.",                               # Next.js proxy (formerly middleware): none exists yet
+)
+SRC_STEMS = ("proxy.", "middleware.")                     # the proxy may also live directly in src/
+ROUTE_STEM = "route."                                      # route handlers under src/app/, e.g. the paid extraction upload
 TIER2_FILES = {
     # Neon branches and the guards that keep tests and seeds off production
-    "drizzle.config.ts", "neon.ts", "src/db/target.ts", "src/db/branches.ts", "seed/guard.ts", "seed/branch.ts",
+    "neon.ts", "src/db/target.ts", "src/db/branches.ts", "seed/guard.ts", "seed/branch.ts",
     "seed/env.ts", "seed/migrate-production.ts", "seed/migrate-production-cli.ts", "seed/reset.ts",
     "seed/reset-cli.ts", "tests/support/test-db.ts",
     # who the user is; whether live (paid) LLM calls are on
     "src/lib/current-user.ts", "src/lib/mode.ts",
-    # Next.js proxy (formerly middleware), run before every request: none exists yet
-    "proxy.ts", "proxy.js", "src/proxy.ts", "src/proxy.js",
-    "middleware.ts", "middleware.js", "src/middleware.ts", "src/middleware.js",
-    # what verify checks
-    "tsconfig.json", "eslint.config.mjs", "vitest.config.mts", "playwright.config.ts",
     # supply chain and deployment
-    "package.json", "package-lock.json", ".nvmrc", "dockerfile", "vercel.json", "next.config.ts",
+    "package.json", "package-lock.json", ".nvmrc", "dockerfile", "vercel.json",
 }
 TIER2_NAMES = {"agents.md", "claude.md", "claude.local.md", ".mcp.json", ".npmrc"}  # in any directory
 TIER2_DIRS = {".claude", ".omp", ".agents"}  # agent config, at any depth
@@ -48,7 +50,10 @@ def classify(entries):
         parts = path.lower().split("/")
         p = "/".join(parts)
         if (p.startswith(TIER2_PREFIXES) or p in TIER2_FILES or parts[-1] in TIER2_NAMES
-                or TIER2_DIRS.intersection(parts) or (p.startswith("src/app/") and parts[-1] in ROUTE_HANDLERS)):
+                or TIER2_DIRS.intersection(parts)
+                or (len(parts) == 1 and p.startswith(ROOT_STEMS))
+                or (len(parts) == 2 and parts[0] == "src" and parts[1].startswith(SRC_STEMS))
+                or (p.startswith("src/app/") and parts[-1].startswith(ROUTE_STEM))):
             return 2, f"protected path: {path}"
         if added is None:
             return 2, f"binary change: {path}"
