@@ -20,3 +20,15 @@ Plan and decisions: `docs/plans/tender-evaluator/README.md` (one file per slice 
 - Seed: `seed/` is the single source of the fictional data; idempotent upserts by fixed ids (`seed/ids.ts`); dates relative to the seed day. Sample tenders (`is_sample`) never count in reports, savings or the benchmark (D22).
 - Tests: `npm test` (Vitest unit + integration on the `test` branch), `npm run test:e2e` (Playwright demo path, no API key; browsers in `node_modules`). Never print secrets; name missing variables only.
 - No real company, agency, brand or person names; every page shows "Demo with fictional data".
+
+# Definition of done
+
+A slice or fix is done when its pull request is open and its body names the commit SHA the checks ran on and shows, for that commit:
+
+1. The five checks, in this order, each with its exit code: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run test:e2e`, `npm run build`. Rerun a failure caused by a network outage (Neon connect errors) and say so in the PR body; fix any other failure first.
+2. UI changes: one screenshot per width (390, 768 and 1440 px) for each changed page, and each new control reachable and operable by keyboard with a visible focus outline.
+3. Report or export changes: the XLSX total and the dashboard total, written side by side.
+
+Changes that touch only Markdown skip the checks; say so in the PR body.
+
+Then stop: do not merge, and do not start the next slice until the owner says so.
