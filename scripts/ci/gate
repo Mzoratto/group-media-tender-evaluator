@@ -5,14 +5,22 @@
 #   REVIEW    state of the "code-review" commit status on the PR head (success, failure, pending, error,
 #             or empty when there is none); set by the pre-push review (omp-skills' scripts/skill-router)
 #   HUMAN_OK  true when the PR has the human-ok label
-#   ACTION    the pull_request_target action that started the run; on synchronize (a push) the label predates
-#             the new commits, so it does not count (ci.yml removes it in the same run)
+#   ACTION    the pull_request_target action that started the run; a push's run (synchronize) never counts
+#             the label (ci.yml's drop-human-ok removes it)
+#   LABELED_AT  when human-ok was last added (issue timeline, ISO 8601 UTC); empty if unknown
+#   PUSHED_AT   when GitHub first saw the head commit (its earliest check suite); empty if unknown
+# The label counts only when added after the head commit appeared: that also covers a push the drop job missed
+# (a draft, a closed PR, a run cancelled early). Unknown times: not counted.
 set -u
 echo "verify=$VERIFY tier=$TIER review=${REVIEW:-none} human-ok=$HUMAN_OK action=$ACTION"
 fail() { echo "::error::$1"; exit 1; }
-if [ "$ACTION" = synchronize ] && [ "$HUMAN_OK" = true ]; then
-  echo "human-ok was added before this push: not counted"
-  HUMAN_OK=false
+if [ "$HUMAN_OK" = true ]; then
+  labeled=${LABELED_AT:-} pushed=${PUSHED_AT:-} why=""
+  if [ "$ACTION" = synchronize ]; then why="this run was started by a push"
+  elif [ -z "$labeled" ] || [ -z "$pushed" ]; then why="when it was added (${labeled:-unknown}) or when the head appeared (${pushed:-unknown}) is unknown"
+  elif ! [[ "$labeled" > "$pushed" ]]; then why="it was added at $labeled, before the head commit appeared at $pushed"
+  fi
+  if [ -n "$why" ]; then echo "human-ok not counted: $why"; HUMAN_OK=false; fi
 fi
 [ "$VERIFY" = success ] || fail "verify did not succeed ($VERIFY)"
 case "$TIER" in

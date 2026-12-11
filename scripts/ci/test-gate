@@ -7,6 +7,7 @@ import sys
 
 GATE = pathlib.Path(__file__).resolve().parent / "gate"
 # (name, environment, expected exit code)
+T0, T1 = "2026-12-11T09:00:00Z", "2026-12-11T10:00:00Z"  # issue timeline and check suite times
 CASES = [
     ("tier 0, verify passed, no review", dict(TIER="0", REVIEW=""), 0),
     ("tier 0, verify failed", dict(TIER="0", REVIEW="", VERIFY="failure"), 1),
@@ -22,16 +23,23 @@ CASES = [
     ("tier empty (classifier failed)", dict(TIER="", REVIEW="success", HUMAN_OK="true"), 1),
     ("unknown tier", dict(TIER="3", REVIEW="success"), 1),
     ("tier 2, clean review, human-ok, run started by a push", dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION="synchronize"), 1),
-    ("tier 2, clean review, human-ok just added", dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION="labeled"), 0),
+    ("tier 2, clean review, human-ok added after the head appeared", dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION="labeled"), 0),
     ("tier 1, clean review, run started by a push", dict(TIER="1", REVIEW="success", ACTION="synchronize"), 0),
     ("no ACTION input", dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION=None), 1),
+    ("tier 2, human-ok older than the head (draft push, closed-PR push, cancelled run), marked ready",
+     dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION="ready_for_review", LABELED_AT=T0, PUSHED_AT=T1), 1),
+    ("tier 2, human-ok older than the head, PR reopened",
+     dict(TIER="2", REVIEW="success", HUMAN_OK="true", ACTION="reopened", LABELED_AT=T0, PUSHED_AT=T1), 1),
+    ("tier 2, human-ok, when it was added unknown", dict(TIER="2", REVIEW="success", HUMAN_OK="true", LABELED_AT=""), 1),
+    ("tier 2, human-ok, when the head appeared unknown", dict(TIER="2", REVIEW="success", HUMAN_OK="true", PUSHED_AT=None), 1),
+    ("tier 2, human-ok added the same second the head appeared", dict(TIER="2", REVIEW="success", HUMAN_OK="true", LABELED_AT=T1, PUSHED_AT=T1), 1),
 ]
 
 
 def main():
     fails = 0
     for name, env, want in CASES:
-        full = dict(os.environ, VERIFY="success", HUMAN_OK="false", ACTION="opened")
+        full = dict(os.environ, VERIFY="success", HUMAN_OK="false", ACTION="opened", LABELED_AT=T1, PUSHED_AT=T0)
         full.update(env)
         full = {k: v for k, v in full.items() if v is not None}
         got = subprocess.run([str(GATE)], env=full, capture_output=True, text=True).returncode
