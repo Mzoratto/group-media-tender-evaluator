@@ -17,14 +17,16 @@ TIER2_PREFIXES = (
     "drizzle/", "src/db/schema/",                          # schema and migrations of the production data
     "src/domain/calc/",                                    # money, currency and scoring maths
     "src/app/api/",                                        # routes outside the pages (cron reset, export)
+    "src/llm/",                                            # API key, model calls, token and hourly call limits
 )
+ROUTE_HANDLERS = {"route.ts", "route.js"}  # under src/app/: run on request, e.g. the paid extraction upload
 TIER2_FILES = {
     # Neon branches and the guards that keep tests and seeds off production
     "drizzle.config.ts", "neon.ts", "src/db/target.ts", "src/db/branches.ts", "seed/guard.ts", "seed/branch.ts",
     "seed/env.ts", "seed/migrate-production.ts", "seed/migrate-production-cli.ts", "seed/reset.ts",
     "seed/reset-cli.ts", "tests/support/test-db.ts",
-    # who the user is; the API key and paid LLM usage
-    "src/lib/current-user.ts", "src/llm/config.ts", "src/llm/metered.ts", "src/llm/provider.ts",
+    # who the user is; whether live (paid) LLM calls are on
+    "src/lib/current-user.ts", "src/lib/mode.ts",
     # Next.js proxy (formerly middleware), run before every request: none exists yet
     "proxy.ts", "proxy.js", "src/proxy.ts", "src/proxy.js",
     "middleware.ts", "middleware.js", "src/middleware.ts", "src/middleware.js",
@@ -45,7 +47,8 @@ def classify(entries):
     for added, deleted, path in entries:
         parts = path.lower().split("/")
         p = "/".join(parts)
-        if p.startswith(TIER2_PREFIXES) or p in TIER2_FILES or parts[-1] in TIER2_NAMES or TIER2_DIRS.intersection(parts):
+        if (p.startswith(TIER2_PREFIXES) or p in TIER2_FILES or parts[-1] in TIER2_NAMES
+                or TIER2_DIRS.intersection(parts) or (p.startswith("src/app/") and parts[-1] in ROUTE_HANDLERS)):
             return 2, f"protected path: {path}"
         if added is None:
             return 2, f"binary change: {path}"

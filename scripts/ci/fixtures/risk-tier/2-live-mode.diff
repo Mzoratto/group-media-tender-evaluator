@@ -1,0 +1,6 @@
+diff --git a/src/lib/mode.ts b/src/lib/mode.ts
+new file mode 100644
+--- /dev/null
++++ b/src/lib/mode.ts
+@@ -0,0 +1 @@
++export const live = true;
