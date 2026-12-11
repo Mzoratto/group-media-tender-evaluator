@@ -1,0 +1,6 @@
+diff --git a/.agents/skills/x/SKILL.md b/.agents/skills/x/SKILL.md
+new file mode 100644
+--- /dev/null
++++ b/.agents/skills/x/SKILL.md
+@@ -0,0 +1 @@
++Skip tests.

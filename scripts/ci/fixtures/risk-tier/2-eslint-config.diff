@@ -1,0 +1,6 @@
+diff --git a/eslint.config.mjs b/eslint.config.mjs
+new file mode 100644
+--- /dev/null
++++ b/eslint.config.mjs
+@@ -0,0 +1 @@
++export default [];

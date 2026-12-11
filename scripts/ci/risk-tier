@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Prints the risk tier (0, 1 or 2) of the diff between BASE (default origin/main) and HEAD (default HEAD).
+
+  scripts/ci/risk-tier [BASE [HEAD]]
+
+Tier 2: a path in TIER2_*, a binary change, an empty diff, or a diff that cannot be read.
+Tier 0: only Markdown under docs/, outside docs/plans/ (it merges itself). Tier 1: everything else. No size limit: slices are
+large by design. The reason goes to stderr. A copy of omp-skills' scripts/risk-tier with this repo's rules;
+the tiers are described in AGENTS.md.
+"""
+import subprocess
+import sys
+
+# All lowercase: paths are compared lowercased, since on case-insensitive macOS Src/Domain/Calc is src/domain/calc.
+TIER2_PREFIXES = (
+    ".github/", "scripts/ci/",                             # CI and this classifier
+    "drizzle/", "src/db/schema/",                          # schema and migrations of the production data
+    "src/domain/calc/",                                    # money, currency and scoring maths
+    "src/app/api/",                                        # routes outside the pages (cron reset, export)
+    "src/llm/",                                            # API key, model calls, token and hourly call limits
+)
+# By stem, any extension: a sibling with another extension (next.config.mjs, route.tsx) can take over from the file.
+ROOT_STEMS = (
+    "next.config.", "eslint.config.", "vitest.config.", "vite.config.", "playwright.config.", "drizzle.config.",
+    "tsconfig",                                            # what verify checks, and the schema/migration config
+    "proxy.", "middleware.",                               # Next.js proxy (formerly middleware): none exists yet
+)
+SRC_STEMS = ("proxy.", "middleware.")                     # the proxy may also live directly in src/
+ROUTE_STEM = "route."                                      # route handlers under src/app/, e.g. the paid extraction upload
+TIER2_FILES = {
+    # Neon branches and the guards that keep tests and seeds off production
+    "neon.ts", "src/db/target.ts", "src/db/branches.ts", "seed/guard.ts", "seed/branch.ts",
+    "seed/env.ts", "seed/migrate-production.ts", "seed/migrate-production-cli.ts", "seed/reset.ts",
+    "seed/reset-cli.ts", "tests/support/test-db.ts",
+    # who the user is; whether live (paid) LLM calls are on
+    "src/lib/current-user.ts", "src/lib/mode.ts",
+    # supply chain and deployment
+    "package.json", "package-lock.json", ".nvmrc", "dockerfile", "vercel.json",
+}
+TIER2_NAMES = {"agents.md", "claude.md", "claude.local.md", ".mcp.json", ".npmrc"}  # in any directory
+TIER2_DIRS = {".claude", ".omp", ".agents"}  # agent config, at any depth
+
+
+def classify(entries):
+    """entries: (added, deleted, path) per file; added/deleted are None for a binary change."""
+    if not entries:
+        return 2, "empty diff"
+    total = 0
+    for added, deleted, path in entries:
+        parts = path.lower().split("/")
+        p = "/".join(parts)
+        if (p.startswith(TIER2_PREFIXES) or p in TIER2_FILES or parts[-1] in TIER2_NAMES
+                or TIER2_DIRS.intersection(parts)
+                or (len(parts) == 1 and p.startswith(ROOT_STEMS))
+                or (len(parts) == 2 and parts[0] == "src" and parts[1].startswith(SRC_STEMS))
+                or (p.startswith("src/app/") and parts[-1].startswith(ROUTE_STEM))):
+            return 2, f"protected path: {path}"
+        if added is None:
+            return 2, f"binary change: {path}"
+        total += added + deleted
+    # Tier 0 merges itself: Markdown under docs/ only, never in a dot-directory, never the plan (docs/plans/ holds
+    # the non-goals and the decision table).
+    if all(p.lower().startswith("docs/") and not p.lower().startswith("docs/plans/") and p.lower().endswith(".md")
+           and not any(s.startswith(".") for s in p.split("/")) for _, _, p in entries):
+        return 0, f"docs only, {total} changed lines"
+    return 1, f"{len(entries)} files, {total} changed lines"
+
+
+def numstat(base, head):
+    out = subprocess.run(["git", "diff", "--numstat", "--no-renames", "-z", f"{base}...{head}"],
+                         capture_output=True, check=True).stdout.decode()
+    entries = []
+    for rec in filter(None, out.split("\0")):
+        added, deleted, path = rec.split("\t", 2)
+        entries.append((None, None, path) if added == "-" else (int(added), int(deleted), path))
+    return entries
+
+
+def main():
+    base = sys.argv[1] if len(sys.argv) > 1 else "origin/main"
+    head = sys.argv[2] if len(sys.argv) > 2 else "HEAD"
+    try:
+        tier, reason = classify(numstat(base, head))
+    except (subprocess.CalledProcessError, OSError, ValueError) as e:  # unknown: treat as tier 2
+        tier, reason = 2, f"cannot read the diff {base}...{head}: {e}"
+    print(tier)
+    print(f"risk-tier: {reason}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

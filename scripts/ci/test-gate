@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Tests scripts/ci/gate: every tier against the verify result and the code-review status a review leaves."""
+import os
+import pathlib
+import subprocess
+import sys
+
+GATE = pathlib.Path(__file__).resolve().parent / "gate"
+# (name, environment, expected exit code)
+CASES = [
+    ("tier 0, verify passed, no review", dict(TIER="0", REVIEW=""), 0),
+    ("tier 0, verify failed", dict(TIER="0", REVIEW="", VERIFY="failure"), 1),
+    ("tier 0, verify skipped (fork)", dict(TIER="0", REVIEW="", VERIFY="skipped"), 1),
+    ("tier 1, clean review (success)", dict(TIER="1", REVIEW="success"), 0),
+    ("tier 1, P1 review (failure)", dict(TIER="1", REVIEW="failure"), 1),
+    ("tier 1, crashed review (pending)", dict(TIER="1", REVIEW="pending"), 1),
+    ("tier 1, no review status", dict(TIER="1", REVIEW=""), 1),
+    ("tier 1, clean review, verify failed", dict(TIER="1", REVIEW="success", VERIFY="failure"), 1),
+    ("tier 2, clean review, no human-ok", dict(TIER="2", REVIEW="success"), 1),
+    ("tier 2, clean review, human-ok", dict(TIER="2", REVIEW="success", HUMAN_OK="true"), 0),
+    ("tier 2, P1 review, human-ok", dict(TIER="2", REVIEW="failure", HUMAN_OK="true"), 1),
+    ("tier empty (classifier failed)", dict(TIER="", REVIEW="success", HUMAN_OK="true"), 1),
+    ("unknown tier", dict(TIER="3", REVIEW="success"), 1),
+]
+
+
+def main():
+    fails = 0
+    for name, env, want in CASES:
+        full = dict(os.environ, VERIFY="success", HUMAN_OK="false")
+        full.update(env)
+        got = subprocess.run([str(GATE)], env=full, capture_output=True, text=True).returncode
+        fails += got != want
+        print(f"{'ok  ' if got == want else 'FAIL'} exit {got} (want {want})  {name}")
+    print(f"{len(CASES) - fails}/{len(CASES)} passed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

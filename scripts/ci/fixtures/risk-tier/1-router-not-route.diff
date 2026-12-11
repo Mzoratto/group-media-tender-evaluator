@@ -1,0 +1,6 @@
+diff --git a/src/app/tenders/[id]/router.tsx b/src/app/tenders/[id]/router.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/app/tenders/[id]/router.tsx
+@@ -0,0 +1 @@
++export {};

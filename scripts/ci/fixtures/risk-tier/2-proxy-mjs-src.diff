@@ -1,0 +1,6 @@
+diff --git a/src/proxy.mjs b/src/proxy.mjs
+new file mode 100644
+--- /dev/null
++++ b/src/proxy.mjs
+@@ -0,0 +1 @@
++export function proxy() {}

@@ -1,0 +1,6 @@
+diff --git a/.mcp.json b/.mcp.json
+new file mode 100644
+--- /dev/null
++++ b/.mcp.json
+@@ -0,0 +1 @@
++{}

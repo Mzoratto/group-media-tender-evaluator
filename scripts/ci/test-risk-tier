@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Tests scripts/ci/risk-tier against the fixture diffs in scripts/ci/fixtures/risk-tier/.
+
+Each fixture <tier>-<name>.diff is applied to a throwaway repo holding BASE_FILES, whose base commit
+is origin/main; risk-tier must print <tier>. Exit 0 when every case passes.
+"""
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+for _k in [k for k in os.environ if k.startswith("GIT_")]:  # run from a git hook, GIT_DIR would aim the temp repo at the real one
+    del os.environ[_k]
+
+HERE = pathlib.Path(__file__).resolve().parent
+RISK_TIER = HERE / "risk-tier"
+FIXTURES = HERE / "fixtures" / "risk-tier"
+BASE_FILES = {
+    "README.md": "# Demo\n\nIntro line.\n",
+    "docs/guide.md": "# Guide\n\nStep one.\n",
+    "src/app/page.tsx": "export default function Page() {\n  return null;\n}\n",
+}
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                          capture_output=True, text=True, check=True).stdout
+
+
+def make_base(repo):
+    git(repo, "init", "-q")
+    for path, text in BASE_FILES.items():
+        f = pathlib.Path(repo, path)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "base")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
+def tier(repo, *base):
+    return subprocess.run([sys.executable, RISK_TIER, *base], cwd=repo, capture_output=True, text=True).stdout.strip()
+
+
+def main():
+    fails, shas = 0, {}
+    with tempfile.TemporaryDirectory() as repo:
+        make_base(repo)
+        cases = [("empty diff", "2", tier(repo)), ("missing base ref", "2", tier(repo, "origin/nope"))]
+        for fx in sorted(FIXTURES.glob("*.diff")):
+            git(repo, "checkout", "-q", "--detach", "origin/main")
+            git(repo, "apply", "--index", str(fx))
+            git(repo, "commit", "-qm", fx.stem)
+            shas[fx.stem] = git(repo, "rev-parse", "HEAD").strip()
+            cases.append((fx.name, fx.name.split("-", 1)[0], tier(repo)))
+        # BASE HEAD arguments, as ci.yml calls it: a commit that is not checked out
+        git(repo, "checkout", "-q", "--detach", "origin/main")
+        for stem in ("0-docs-edit", "1-readme-edit", "2-workflow"):
+            cases.append((f"HEAD argument, {stem}", stem[0], tier(repo, "origin/main", shas[stem])))
+    for name, want, got in cases:
+        ok = want == got
+        fails += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} tier {got or '?'} (want {want})  {name}")
+    print(f"{len(cases) - fails}/{len(cases)} passed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

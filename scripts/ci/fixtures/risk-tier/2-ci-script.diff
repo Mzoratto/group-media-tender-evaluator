@@ -1,0 +1,6 @@
+diff --git a/scripts/ci/helper.sh b/scripts/ci/helper.sh
+new file mode 100644
+--- /dev/null
++++ b/scripts/ci/helper.sh
+@@ -0,0 +1 @@
++exit 0
