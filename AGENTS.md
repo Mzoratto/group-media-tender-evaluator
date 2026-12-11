@@ -23,7 +23,7 @@ Plan and decisions: `docs/plans/tender-evaluator/README.md` (one file per slice 
 
 # CI and risk tiers
 
-`.github/workflows/ci.yml` runs on every non-draft PR. `verify` runs `npm ci`, `npm run typecheck`, `npm run lint` and `npx vitest run --project unit`. `gate`, the only required check, classifies the PR with main's `scripts/ci/risk-tier` and runs `scripts/ci/gate`.
+`.github/workflows/ci.yml` runs on every non-draft PR; on a draft, only `drop-human-ok` runs (a push to a PR that has the label). `verify` runs `npm ci`, `npm run typecheck`, `npm run lint` and `npx vitest run --project unit`. `gate`, the only required check, classifies the PR with main's `scripts/ci/risk-tier` and runs `scripts/ci/gate`.
 
 - **Never give this workflow secrets or caching.** `verify` runs the PR's code under `pull_request_target`: that code could read any secret, and a cache it saved would land in main's cache scope.
 - **Tier 0:** only `docs/**/*.md` outside `docs/plans/`. It merges itself through auto-merge once `gate` passes. The plan, its non-goals and the decision table (`docs/plans/`) are tier 1.

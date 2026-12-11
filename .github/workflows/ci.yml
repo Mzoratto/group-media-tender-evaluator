@@ -51,7 +51,7 @@ jobs:
         run: |
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/human-ok" --silent && exit 0
           # Already gone (a run for an earlier push removed it) is fine; still there means the removal failed.
-          labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name') || exit 1
+          labels=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name') || exit 1
           ! printf '%s\n' "$labels" | grep -qx human-ok
 
   # The only required check. Never runs PR code: main's scripts/ci/, the PR's commits fetched as data only.
