@@ -291,3 +291,5 @@ Built with an AI coding assistant. I wrote the brief, made the decisions recorde
 Marco Zoratto. Contact: _to be added_.
 
 [MIT](LICENSE).
+
+<!-- owner-only proof, to be closed -->
