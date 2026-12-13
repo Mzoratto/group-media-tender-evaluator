@@ -1,27 +1,44 @@
 #!/usr/bin/env bash
 # The PR gate; ci.yml runs main's copy (a copy of omp-skills' scripts/gate). Inputs (environment):
-#   VERIFY    result of the verify job (skipped for forks and drafts, so those never pass)
-#   TIER      0, 1 or 2 from scripts/ci/risk-tier
-#   REVIEW    state of the "code-review" commit status on the PR head (success, failure, pending, error,
-#             or empty when there is none); set by the pre-push review (omp-skills' scripts/skill-router)
-#   HUMAN_OK  true when the PR has the human-ok label
-#   LABEL_EVENT  true when adding human-ok started this run: its head is the commit the owner labelled
-#   ACTION    the pull_request_target action that started the run (for the message)
-# The label counts only in the run that adding it started. Any other run (a push, a reopen, ready for review,
-# another label) does not count it, even with the label still on the PR: the owner adds it again.
+#   VERIFY           result of the verify job (skipped for forks and drafts, so those never pass)
+#   AUTOMERGE        result of the automerge job (if turning auto-merge off failed, gate must not pass)
+#   TIER             0, 1 or 2 from scripts/ci/risk-tier
+#   REVIEW           state of the latest "code-review" commit status on the PR head (success, failure, pending,
+#                    error, or empty when there is none); set by the owner's review (omp-skills' scripts/skill-router)
+#   REVIEW_CREATOR   login of the account that set that status (empty when it can't be read)
+#   HUMAN_OK         true when the PR has the human-ok label
+#   LABEL_EVENT      true when adding human-ok started this run: its head is the commit the owner labelled
+#   LABEL_SENDER     login of the account whose event started this run (github.event.sender.login)
+#   OWNER            the repository owner (github.repository_owner), the only account whose label and status count
+#   ACTION           the pull_request_target action that started the run (for the message)
+# The label counts only in the run that the owner adding it started. Any other run (a push, a reopen, ready for
+# review, another label, a collaborator adding it) does not count it, even with the label still on the PR: the owner
+# adds it again. A code-review status set by anyone but the owner, or whose creator can't be read, counts as missing.
 set -u
-echo "verify=$VERIFY tier=$TIER review=${REVIEW:-none} human-ok=$HUMAN_OK action=$ACTION label-event=$LABEL_EVENT"
+echo "verify=$VERIFY automerge=$AUTOMERGE tier=$TIER review=${REVIEW:-none} review-by=${REVIEW_CREATOR:-} human-ok=$HUMAN_OK action=$ACTION label-event=$LABEL_EVENT sender=${LABEL_SENDER:-} owner=${OWNER:-}"
 fail() { echo "::error::$1"; exit 1; }
+# Without it an unreadable creator or sender ("") would equal the owner.
+[ -n "${OWNER:-}" ] || fail "no OWNER input"
 if [ "$HUMAN_OK" = true ] && [ "$LABEL_EVENT" != true ]; then
   echo "human-ok not counted: this run was started by '$ACTION', not by adding the label"
   HUMAN_OK=false
+elif [ "$HUMAN_OK" = true ] && [ "${LABEL_SENDER:-}" != "$OWNER" ]; then
+  echo "human-ok not counted: added by '${LABEL_SENDER:-unknown}', not by the owner $OWNER"
+  HUMAN_OK=false
 fi
-[ "$VERIFY" = success ] || fail "verify did not succeed ($VERIFY)"
+if [ -n "${REVIEW:-}" ] && [ -z "${REVIEW_CREATOR:-}" ]; then
+  echo "code-review status '$REVIEW' not counted: its creator can't be read"
+  REVIEW=""
+elif [ -n "${REVIEW:-}" ] && [ "$REVIEW_CREATOR" != "$OWNER" ]; then
+  echo "code-review status '$REVIEW' not counted: set by '$REVIEW_CREATOR', not by the owner $OWNER"
+  REVIEW=""
+fi
+[ "$VERIFY" = success ] && [ "$AUTOMERGE" = success ] || fail "a needed job did not succeed"
 case "$TIER" in
   0) exit 0 ;;
   1|2) [ "${REVIEW:-}" = success ] ||
-         fail "tier $TIER: the code-review status on the head commit is '${REVIEW:-none}', not success (push from a clone with the pre-push route, or run ~/omp-skills/scripts/skill-router review origin/main <sha> <branch>)" ;;
+         fail "tier $TIER: the owner's code-review status on the head commit is '${REVIEW:-none}', not success (push from the owner's clone with the pre-push route, or run ~/omp-skills/scripts/skill-router review there; see AGENTS.md)" ;;
   *) fail "unknown tier '$TIER'" ;;
 esac
-if [ "$TIER" = 2 ] && [ "$HUMAN_OK" != true ]; then fail "tier 2: needs the human-ok label, added after the last push"; fi
+if [ "$TIER" = 2 ] && [ "$HUMAN_OK" != true ]; then fail "tier 2: needs the human-ok label, added by the owner after the last push"; fi
 exit 0
