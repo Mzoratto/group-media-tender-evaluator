@@ -57,14 +57,14 @@ jobs:
   # The only required check. Never runs PR code: main's scripts/ci/, the PR's commits fetched as data only.
   # The job is named gate: omp-skills' push route re-runs the job of that name after a review.
   gate:
-    needs: [verify]
+    # automerge too: if turning auto-merge off failed, gate must not go green under a stale auto-merge.
+    needs: [verify, automerge]
     # !cancelled() rather than always(): runs when verify failed or was skipped (a fork), not in a run a newer push cancelled.
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       statuses: read
     steps:
       - uses: actions/checkout@v4
@@ -84,37 +84,51 @@ jobs:
           [ "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA" ] || { echo "::error::the PR head moved; the run for the newer push decides"; exit 1; }
           tier=$(scripts/ci/risk-tier "origin/$BASE_REF" "$HEAD_SHA")
           echo "tier=$tier" >> "$GITHUB_OUTPUT"
-      # Tier 0 merges itself: turn on auto-merge, and GitHub squash-merges once gate passes. Any other tier turns
-      # auto-merge off, so a push that raises a tier 0 PR can't ride an earlier enable. Never on a fork's PR.
-      - name: automerge
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          TIER: ${{ steps.tier.outputs.tier }}
-        run: |
-          if [ "$TIER" = 0 ]; then
-            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash
-            exit 0
-          fi
-          # A failed lookup must fail the job (and so gate), not read as "off".
-          on=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest != null') || exit 1
-          if [ "$on" = true ]; then
-            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --disable-auto
-          else
-            echo "tier $TIER: merged by the owner; auto-merge stays off"
-          fi
+      # REVIEW, REVIEW_CREATOR: the latest "code-review" commit status on the PR head and who set it (see
+      # AGENTS.md). GraphQL, because the combined REST status has no creator. A failed call leaves both
+      # empty: missing, which fails tier 1 and 2.
       - name: gate
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          OWNER: ${{ github.repository_owner }}
+          LABEL_SENDER: ${{ github.event.sender.login }}
           VERIFY: ${{ needs.verify.result }}
           TIER: ${{ steps.tier.outputs.tier }}
           HUMAN_OK: ${{ contains(github.event.pull_request.labels.*.name, 'human-ok') }}
           LABEL_EVENT: ${{ github.event.action == 'labeled' && github.event.label.name == 'human-ok' }}
           ACTION: ${{ github.event.action }}
+          AUTOMERGE: ${{ needs.automerge.result }}
         run: |
-          REVIEW=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" \
-            --jq '[.statuses[] | select(.context == "code-review")][0].state // ""') || REVIEW=""
-          export REVIEW
+          # shellcheck disable=SC2016 # $owner, $name and $sha in the query are GraphQL variables
+          latest=$(gh api graphql -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -f sha="$SHA" \
+            -f query='query($owner: String!, $name: String!, $sha: GitObjectID!) { repository(owner: $owner, name: $name) {
+              object(oid: $sha) { ... on Commit { status { context(name: "code-review") { state creator { login } } } } } } }' \
+            --jq '.data.repository.object.status.context // empty | "\(.state | ascii_downcase)\t\(.creator.login // "")"') ||
+            latest=""
+          REVIEW=${latest%%$'\t'*}
+          REVIEW_CREATOR=${latest#*$'\t'}
+          export REVIEW REVIEW_CREATOR
           scripts/ci/gate
+
+  # Turns auto-merge off when it is on, at every tier, and never turns it on: the owner merges every PR.
+  # gate needs this job. No checkout: only gh calls on the PR number, so no PR code runs here.
+  automerge:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # A failed lookup must fail the job (and so gate), not read as "off".
+          on=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest != null') || exit 1
+          if [ "$on" = true ]; then
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --disable-auto
+          else
+            echo "merged by the owner; auto-merge stays off"
+          fi
